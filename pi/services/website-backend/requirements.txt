@@ -19,7 +19,7 @@ pydantic==2.6.1
 pydantic-settings==2.1.0
 
 # Image processing
-Pillow==11.1.0
+Pillow==13.0.0
 pillow-heif==1.4.0
 
 # File uploads
