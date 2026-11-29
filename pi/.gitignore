@@ -82,3 +82,7 @@ backup-*.log
 # Restic repository data (if local testing)
 .restic/
 restic-repo/
+
+# hand-made backups of env files and databases
+*.env.bak*
+.env.bak*
