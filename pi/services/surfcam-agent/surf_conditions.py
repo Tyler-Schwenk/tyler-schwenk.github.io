@@ -36,10 +36,10 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
-from typing import Callable, Optional
+from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 MOP_URL_TEMPLATE = "https://thredds.cdip.ucsd.edu/thredds/dodsC/cdip/model/MOP_alongshore/{point}_nowcast.nc"
@@ -122,7 +122,7 @@ class SurfSpot:
 
     site: Site
     mop_point: str
-    wind_station: Optional[WindStation] = None
+    wind_station: WindStation | None = None
 
 
 @dataclass(frozen=True)
@@ -130,7 +130,7 @@ class Metric:
     """one line of the overlay. source is set when the reading isn't from the cam's own spot."""
 
     text: str
-    source: Optional[str] = None
+    source: str | None = None
 
 
 @dataclass(frozen=True)
@@ -149,7 +149,7 @@ class Wind:
 
     speed_mph: float
     direction_deg: float
-    gusts_mph: Optional[float]
+    gusts_mph: float | None
     note: str  # where it's from, like "measured at Scripps Pier"
 
 
@@ -165,7 +165,7 @@ class Tide:
     rising: bool
     next_turn_kind: str  # "high" or "low"
     next_turn_at: datetime
-    source: Optional[str]
+    source: str | None
     now: datetime  # when this was worked out; the graph's "now" marker
     window_start: datetime
     window_end: datetime
@@ -178,9 +178,9 @@ class Tide:
 class Conditions:
     """everything known about a spot right now. a reading that couldn't be had is None."""
 
-    waves: Optional[Waves]
-    wind: Optional[Wind]
-    tide: Optional[Tide]
+    waves: Waves | None
+    wind: Wind | None
+    tide: Tide | None
 
 
 # the measured wind on the end of the scripps pier (noaa's la jolla tide station). ndbc's
@@ -196,7 +196,7 @@ _failures: dict[str, tuple[float, Exception]] = {}
 _cache_lock = threading.Lock()
 
 
-def stale_or_raise(entry: Optional[tuple[float, object]], error: Exception, max_stale_s: float, key: str) -> object:
+def stale_or_raise(entry: tuple[float, object] | None, error: Exception, max_stale_s: float, key: str) -> object:
     """falls back to an old cached value if it's still young enough, else re-raises.
 
     args:
@@ -254,7 +254,7 @@ def cached(key: str, fetch: Callable[[], object], max_stale_s: float = STALE_MAX
     return value
 
 
-def fetch_text(url: str, params: Optional[dict] = None) -> str:
+def fetch_text(url: str, params: dict | None = None) -> str:
     """gets a text document, raising a readable error on any failure.
 
     args:
@@ -337,7 +337,7 @@ def parse_opendap_ascii(text: str) -> dict[str, float]:
     """
     body = OPENDAP_SEPARATOR_PATTERN.split(text)[-1]
     lines = [line.strip() for line in body.splitlines() if line.strip()]
-    return {label.split("[")[0]: float(value) for label, value in zip(lines[::2], lines[1::2])}
+    return {label.split("[")[0]: float(value) for label, value in zip(lines[::2], lines[1::2], strict=False)}
 
 
 def fetch_waves(spot: SurfSpot) -> Waves:
@@ -391,7 +391,7 @@ def fetch_measured_wind(station: WindStation) -> Wind:
     reading = {name: latest[index] for name, index in columns.items()}
     observed_at = datetime(
         int(reading["YY"]), int(reading["MM"]), int(reading["DD"]),
-        int(reading["hh"]), int(reading["mm"]), tzinfo=timezone.utc,
+        int(reading["hh"]), int(reading["mm"]), tzinfo=UTC,
     )
     age_s = time.time() - observed_at.timestamp()
     if age_s > WIND_OBSERVATION_MAX_AGE_S:
@@ -490,7 +490,7 @@ def fetch_tide_extremes() -> list[tuple[datetime, float, str]]:
     return [(datetime.strptime(p["t"], "%Y-%m-%d %H:%M"), float(p["v"]), p["type"]) for p in predictions]
 
 
-def interpolate_height(curve: list[tuple[datetime, float]], moment: datetime) -> Optional[float]:
+def interpolate_height(curve: list[tuple[datetime, float]], moment: datetime) -> float | None:
     """linearly interpolates a height curve at a moment.
 
     args:
@@ -500,7 +500,7 @@ def interpolate_height(curve: list[tuple[datetime, float]], moment: datetime) ->
     returns:
         the height, or None when the curve doesn't cover the moment.
     """
-    for (t0, h0), (t1, h1) in zip(curve, curve[1:]):
+    for (t0, h0), (t1, h1) in zip(curve, curve[1:], strict=False):
         if t0 <= moment <= t1:
             return h0 + (h1 - h0) * (moment - t0) / (t1 - t0)
     return None
@@ -511,8 +511,8 @@ def build_tide(
     curve: list[tuple[datetime, float]],
     observed: list[tuple[datetime, float]],
     now: datetime,
-    source: Optional[str],
-) -> Optional[Tide]:
+    source: str | None,
+) -> Tide | None:
     """puts the tide now and its graph together from the noaa series.
 
     the height now is the gauge's latest reading when it's fresh (it catches surge that
@@ -548,7 +548,7 @@ def build_tide(
     )
 
 
-def fetch_tide(site: Site) -> Optional[Tide]:
+def fetch_tide(site: Site) -> Tide | None:
     """the tide now and its graph, tagged with the station's name when it isn't at the cam.
 
     the measured line is optional: if the gauge feed fails, the graph just shows predictions.

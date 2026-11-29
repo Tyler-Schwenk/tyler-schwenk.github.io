@@ -1145,12 +1145,8 @@ Names or describes a firing, during it or after: `{ "name": "Bisque #4", "descri
 clears one. `name` is up to 100 characters, `description` up to 5000. Both are always public, like
 the firing. Returns the firing summary, or 404 if there's no such firing.
 
-**Migration**: the columns came after `kiln_firings`, so an existing database needs them added
-once (safe to re-run):
-
-```bash
-docker exec -it website-backend-api python scripts/migrate_add_kiln_firing_name.py
-```
+**Migration**: the columns came after `kiln_firings`; the backend's schema migrations add them
+to an existing database on startup.
 
 ### GET `/kiln/firings/{id}/notes`
 
@@ -1296,7 +1292,7 @@ Updates everyone's last-seen time and notes arrivals. A `null` keeps what the ba
 
 The house fly kill counter on `/flies`. No auth: anyone can add a kill for anyone or take one back. Each kill is a row in `fly_kills` (`killer`, `killed_at`), so a count is a row count and taking one back deletes that person's newest row. See `website/docs/FLIES.md`.
 
-`{killer}` is one of `jude`, `dax`, `tyler`, `joel` (`FlyKiller` in `app/schemas.py`). Anything else is a `422`.
+`{killer}` is one of `jude`, `dax`, `tyler`, `joel` (`FlyKiller` in `app/schemas/fly_kills.py`). Anything else is a `422`.
 
 All three endpoints answer with the tally, everyone in that order plus the total:
 

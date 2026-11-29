@@ -7,11 +7,12 @@ renders it on the display.
 """
 
 import time
-import requests
+
+import adafruit_ssd1306
 import board
 import busio
+import requests
 from PIL import Image, ImageDraw, ImageFont
-import adafruit_ssd1306
 
 # Display dimensions (pixels)
 DISPLAY_WIDTH = 128

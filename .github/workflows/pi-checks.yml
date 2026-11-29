@@ -1,0 +1,48 @@
+name: Pi checks
+
+# separate from deploy.yml so a python failure never blocks a website deploy
+on:
+  push:
+    paths:
+      - 'pi/**'
+      - '.github/workflows/pi-checks.yml'
+  pull_request:
+    paths:
+      - 'pi/**'
+      - '.github/workflows/pi-checks.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          # matches the backend Dockerfile
+          python-version: '3.11'
+
+      - name: Lint
+        run: |
+          pip install ruff
+          ruff check pi/
+
+      - name: Install backend dependencies
+        working-directory: ./pi/services/website-backend
+        run: pip install -r requirements-dev.txt
+
+      - name: Import check
+        working-directory: ./pi/services/website-backend
+        env:
+          JWT_SECRET: ci-test-secret
+          IP_HASH_SALT: ci-test-salt
+        run: python -c "from app.main import app"
+
+      - name: Tests
+        working-directory: ./pi/services/website-backend
+        run: python -m pytest

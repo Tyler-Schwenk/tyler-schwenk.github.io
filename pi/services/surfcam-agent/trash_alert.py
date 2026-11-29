@@ -23,7 +23,6 @@ import threading
 import time
 import urllib.error
 import urllib.request
-from typing import Optional
 
 from kiosk_control import LONG_POLL_TIMEOUT_S, now_ms
 
@@ -93,11 +92,11 @@ class TrashWatcher:
         self._changed = threading.Condition()
         self._version = 0
         self._alert = False
-        self._confirmed_at_ms: Optional[int] = None
+        self._confirmed_at_ms: int | None = None
         # bumps on every confirm, so a poll that set off before one can't undo it on arrival
         self._confirms = 0
 
-    def _apply(self, status: dict, confirms_seen: Optional[int] = None) -> None:
+    def _apply(self, status: dict, confirms_seen: int | None = None) -> None:
         """takes in a status from fart-pi, waking the pages if anything changed.
 
         args:
@@ -127,7 +126,7 @@ class TrashWatcher:
             self._changed.notify_all()
         log.warning("trash: alert dropped, fart-pi unreachable for %d s", TRASH_UNREACHABLE_GIVE_UP_S)
 
-    def _thanks_until_ms(self) -> Optional[int]:
+    def _thanks_until_ms(self) -> int | None:
         """when the thanks screen ends, or None when it isn't up. call with the lock held."""
         if self._confirmed_at_ms is None:
             return None
@@ -189,7 +188,7 @@ class TrashWatcher:
         doesn't fill the log. while fart-pi's unreachable the last status stands, for up
         to TRASH_UNREACHABLE_GIVE_UP_S.
         """
-        failing_since: Optional[float] = None
+        failing_since: float | None = None
         while True:
             with self._changed:
                 confirms_seen = self._confirms

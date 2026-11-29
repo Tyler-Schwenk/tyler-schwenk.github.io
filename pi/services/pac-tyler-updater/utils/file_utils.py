@@ -3,7 +3,7 @@
 import json
 import logging
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any
 
 from config import GEOJSON_FILE, JSON_INDENT
 
@@ -20,7 +20,7 @@ def ensure_parent_dir(file_path: Path) -> None:
     file_path.parent.mkdir(parents=True, exist_ok=True)
 
 
-def save_geojson(geojson: Dict[str, Any], filename: Path = GEOJSON_FILE) -> None:
+def save_geojson(geojson: dict[str, Any], filename: Path = GEOJSON_FILE) -> None:
     """Save GeoJSON data to disk.
 
     Args:
@@ -36,7 +36,7 @@ def save_geojson(geojson: Dict[str, Any], filename: Path = GEOJSON_FILE) -> None
     logging.info("Saved GeoJSON to %s", filename)
 
 
-def save_json_data(data: Dict[str, Any], filename: Path) -> None:
+def save_json_data(data: dict[str, Any], filename: Path) -> None:
     """Save arbitrary JSON data to disk.
 
     Args:
@@ -52,7 +52,7 @@ def save_json_data(data: Dict[str, Any], filename: Path) -> None:
     logging.info("Saved JSON data to %s", filename)
 
 
-def load_existing_geojson(filename: Path = GEOJSON_FILE) -> Dict[str, Any]:
+def load_existing_geojson(filename: Path = GEOJSON_FILE) -> dict[str, Any]:
     """Load an existing GeoJSON file, or return an empty FeatureCollection.
 
     Args:

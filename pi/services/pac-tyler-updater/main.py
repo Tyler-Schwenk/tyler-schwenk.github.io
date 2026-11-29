@@ -7,10 +7,8 @@ bootstrap the token file.
 
 import logging
 import os
-from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, List, Optional, Set
-
-from dotenv import load_dotenv
+from datetime import UTC, datetime, timedelta
+from typing import Any
 
 from config import (
     ACTIVITY_DATE_INCREMENT_SECONDS,
@@ -24,8 +22,9 @@ from config import (
     SILENCE_TOKEN_WARNINGS_ENV_VAR,
     TOKEN_FILE,
 )
-from utils.file_utils import load_existing_geojson, save_geojson
+from dotenv import load_dotenv
 from utils.activity_dataset import save_activity_dataset
+from utils.file_utils import load_existing_geojson, save_geojson
 from utils.geojson_cleaner import clean_geojson
 from utils.separate_pauses import split_activities
 from utils.strava_client import StravaClient, activities_to_geojson
@@ -122,12 +121,12 @@ def ensure_timezone_aware(value: datetime) -> datetime:
         datetime: Timezone-aware datetime (UTC if none was set).
     """
     if value.tzinfo is None:
-        return value.replace(tzinfo=timezone.utc)
+        return value.replace(tzinfo=UTC)
     return value
 
 
 def get_most_recent_activity_date(
-    existing_geojson: Dict[str, Any],
+    existing_geojson: dict[str, Any],
     fallback_days: int = DEFAULT_LOOKBACK_DAYS,
 ) -> datetime:
     """Determine the most recent activity date from existing GeoJSON.
@@ -141,9 +140,9 @@ def get_most_recent_activity_date(
     """
     features = existing_geojson.get("features", [])
     if not features:
-        return datetime.now(timezone.utc) - timedelta(days=fallback_days)
+        return datetime.now(UTC) - timedelta(days=fallback_days)
 
-    dates: List[datetime] = []
+    dates: list[datetime] = []
     for feature in features:
         try:
             date_value = datetime.fromisoformat(feature["properties"]["date"])
@@ -152,13 +151,13 @@ def get_most_recent_activity_date(
         dates.append(date_value)
 
     if not dates:
-        return datetime.now(timezone.utc) - timedelta(days=fallback_days)
+        return datetime.now(UTC) - timedelta(days=fallback_days)
 
     return ensure_timezone_aware(max(dates))
 
 
 def get_start_date(
-    existing_geojson: Dict[str, Any],
+    existing_geojson: dict[str, Any],
     lookback_days: int = RECENT_ACTIVITY_LOOKBACK_DAYS,
 ) -> datetime:
     """Compute the start date for fetching new activities.
@@ -183,7 +182,7 @@ def get_start_date(
     return most_recent_date + timedelta(seconds=ACTIVITY_DATE_INCREMENT_SECONDS)
 
 
-def build_activity_key(properties: Dict[str, Any]) -> str:
+def build_activity_key(properties: dict[str, Any]) -> str:
     """Build a stable identifier for a GeoJSON activity feature.
 
     Args:
@@ -202,7 +201,7 @@ def build_activity_key(properties: Dict[str, Any]) -> str:
     return f"meta:{name}|{date_value}|{distance}"
 
 
-def get_existing_activity_keys(existing_geojson: Dict[str, Any]) -> Set[str]:
+def get_existing_activity_keys(existing_geojson: dict[str, Any]) -> set[str]:
     """Collect de-duplication keys for all features in the GeoJSON.
 
     Args:
@@ -211,7 +210,7 @@ def get_existing_activity_keys(existing_geojson: Dict[str, Any]) -> Set[str]:
     Returns:
         set: Keys representing already-stored activities.
     """
-    keys: Set[str] = set()
+    keys: set[str] = set()
     for feature in existing_geojson.get("features", []):
         properties = feature.get("properties", {})
         keys.add(build_activity_key(properties))
@@ -219,9 +218,9 @@ def get_existing_activity_keys(existing_geojson: Dict[str, Any]) -> Set[str]:
 
 
 def filter_new_features(
-    features: List[Dict[str, Any]],
-    existing_keys: Set[str],
-) -> List[Dict[str, Any]]:
+    features: list[dict[str, Any]],
+    existing_keys: set[str],
+) -> list[dict[str, Any]]:
     """Filter out features we already have in the GeoJSON.
 
     Args:
@@ -231,7 +230,7 @@ def filter_new_features(
     Returns:
         list: Only the genuinely new features.
     """
-    new_features: List[Dict[str, Any]] = []
+    new_features: list[dict[str, Any]] = []
     for feature in features:
         properties = feature.get("properties", {})
         key = build_activity_key(properties)
@@ -243,9 +242,9 @@ def filter_new_features(
 
 
 def process_activity_batch(
-    activities: List[Dict[str, Any]],
-    combined_geojson: Dict[str, Any],
-    existing_keys: Set[str],
+    activities: list[dict[str, Any]],
+    combined_geojson: dict[str, Any],
+    existing_keys: set[str],
 ) -> int:
     """Convert a batch of activities to GeoJSON, dedupe, and write to disk.
 
@@ -272,8 +271,8 @@ def process_activity_batch(
 
 def update_geojson(
     strava: StravaClient,
-    existing_geojson: Dict[str, Any],
-) -> Dict[str, Any]:
+    existing_geojson: dict[str, Any],
+) -> dict[str, Any]:
     """Fetch new activities from Strava and save an updated GeoJSON file.
 
     Args:
@@ -297,12 +296,12 @@ def update_geojson(
     }
     existing_keys = get_existing_activity_keys(existing_geojson)
 
-    batch: List[Dict[str, Any]] = []
+    batch: list[dict[str, Any]] = []
     new_feature_count = 0
     fetched_any = False
     fetched_count = 0
-    earliest_fetched: Optional[datetime] = None
-    latest_fetched: Optional[datetime] = None
+    earliest_fetched: datetime | None = None
+    latest_fetched: datetime | None = None
 
     for activity in strava.iter_detailed_activities(start_date):
         fetched_any = True
@@ -346,7 +345,7 @@ def update_geojson(
     return combined_geojson
 
 
-def main() -> Optional[Dict[str, Any]]:
+def main() -> dict[str, Any] | None:
     """Run the headless Pac-Tyler update workflow.
 
     loads a saved strava token, refreshes it if needed, fetches new

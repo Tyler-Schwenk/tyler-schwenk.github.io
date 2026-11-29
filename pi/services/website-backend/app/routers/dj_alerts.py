@@ -15,16 +15,19 @@ later like any set). Every email is html styled like the den with a plain text f
 import logging
 import secrets
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
-from sqlalchemy.orm import Session
-
 from app.config import settings
 from app.database import get_db
-from app.dj_alert_email import alert_html, alert_text
 from app.dependencies import DjActor, require_admin, require_dj_or_admin
-from app.kiln_firings import utc_now_naive
-from app.mailer import MailNotConfiguredError, MailServerError, OutgoingEmail, mail_configured, send_emails
+from app.dj_alert_email import alert_html, alert_text
 from app.dj_stream import watcher
+from app.kiln_firings import utc_now_naive
+from app.mailer import (
+    MailNotConfiguredError,
+    MailServerError,
+    OutgoingEmail,
+    mail_configured,
+    send_emails,
+)
 from app.models import DjAlertSubscriber, DjSet
 from app.rate_limit import limiter
 from app.schemas import (
@@ -35,6 +38,9 @@ from app.schemas import (
     DjAlertSignupResult,
     DjAlertSubscriberRead,
 )
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi.concurrency import run_in_threadpool
+from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
 
@@ -133,7 +139,7 @@ async def send_or_raise(emails: list[OutgoingEmail]) -> list[str]:
 
 @router.post("/signup", response_model=DjAlertSignupResult, status_code=status.HTTP_202_ACCEPTED)
 @limiter.limit(SIGNUP_RATE_LIMIT)
-async def sign_up(request: Request, signup: DjAlertSignup, db: Session = Depends(get_db)) -> DjAlertSignupResult:
+def sign_up(request: Request, signup: DjAlertSignup, db: Session = Depends(get_db)) -> DjAlertSignupResult:
     """
     Puts an address on the live alerts list. Nothing's emailed; the next alert is the
     first they hear. Answers the same whether it's new or already on the list.
@@ -163,7 +169,7 @@ async def sign_up(request: Request, signup: DjAlertSignup, db: Session = Depends
 
 
 @router.post("/unsubscribe", status_code=status.HTTP_204_NO_CONTENT)
-async def unsubscribe(token: str, db: Session = Depends(get_db)) -> None:
+def unsubscribe(token: str, db: Session = Depends(get_db)) -> None:
     """
     Unsubscribes, from the site's page or a mail app's one-click button (which posts
     `List-Unsubscribe=One-Click` as a form; the body's ignored). Answers the same if
@@ -185,7 +191,7 @@ async def unsubscribe(token: str, db: Session = Depends(get_db)) -> None:
 
 
 @router.get("/subscribers", response_model=list[DjAlertSubscriberRead], dependencies=[Depends(require_admin)])
-async def list_subscribers(db: Session = Depends(get_db)) -> list[DjAlertSubscriber]:
+def list_subscribers(db: Session = Depends(get_db)) -> list[DjAlertSubscriber]:
     """
     Everyone signed up, newest first (admin only).
 
@@ -199,7 +205,7 @@ async def list_subscribers(db: Session = Depends(get_db)) -> list[DjAlertSubscri
 
 
 @router.delete("/subscribers/{subscriber_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(require_admin)])
-async def delete_subscriber(subscriber_id: int, db: Session = Depends(get_db)) -> None:
+def delete_subscriber(subscriber_id: int, db: Session = Depends(get_db)) -> None:
     """
     Takes someone off the list (admin only).
 
@@ -295,7 +301,7 @@ def all_subscribers(db: Session) -> list[DjAlertSubscriber]:
 
 
 @router.get("/audience", response_model=DjAlertAudience)
-async def get_audience(
+def get_audience(
     actor: DjActor = Depends(require_dj_or_admin),
     db: Session = Depends(get_db),
 ) -> DjAlertAudience:
@@ -313,6 +319,55 @@ async def get_audience(
     return DjAlertAudience(subscribers=len(all_subscribers(db)))
 
 
+def _prepare_send(db: Session, alert: DjAlertSend, actor: DjActor) -> tuple[list[OutgoingEmail], int | None, str, DjSet | None]:
+    """
+    Everything an alert needs from the db before it goes out: checks a guest may send,
+    labels the live set, builds each subscriber's email, and marks a guest's alert as
+    sent. Runs in the threadpool so none of it blocks the event loop.
+
+    Args:
+        db: Database session.
+        alert: The subject and message.
+        actor: Who's sending.
+
+    Returns:
+        The emails, the id of the set that got labelled (if any), who's sending (for
+        the log), and the guest's set (None for the admin).
+
+    Raises:
+        HTTPException: 409 with nobody signed up, or for a guest who's off air or already
+            sent one this set.
+    """
+    guest_set = None if actor.is_admin else guest_alert_set(db, actor)
+    labelled_set_id = label_live_set(db, alert)
+    subscribers = all_subscribers(db)
+    if not subscribers:
+        raise HTTPException(status_code=409, detail="nobody's signed up yet, so there's no one to send to")
+    default_subject = DEFAULT_ALERT_SUBJECT if actor.is_admin else GUEST_ALERT_SUBJECT.format(name=actor.guest.name)
+    subject = alert.subject or default_subject
+    # marked before sending, so a guest can't send twice by clicking again while it's going out
+    if guest_set is not None:
+        guest_set.guest_link.alert_sent_at = utc_now_naive()
+        db.commit()
+    # built after the commit on purpose: that expires the subscribers, and reading them here
+    # reloads them on this thread instead of on the event loop
+    emails = [alert_email(subscriber, subject, alert.body) for subscriber in subscribers]
+    sender = "admin" if actor.is_admin else actor.guest.username
+    return emails, labelled_set_id, f"{sender} sent {subject!r}", guest_set
+
+
+def _undo_guest_mark(db: Session, guest_set: DjSet) -> None:
+    """
+    Gives a guest their alert back after nothing went out.
+
+    Args:
+        db: Database session.
+        guest_set: The guest's set that was marked as alerted.
+    """
+    guest_set.guest_link.alert_sent_at = None
+    db.commit()
+
+
 @router.post("/send", response_model=DjAlertSendResult)
 async def send_alert(
     alert: DjAlertSend,
@@ -324,7 +379,8 @@ async def send_alert(
     once per set). Each gets their own copy with their own unsubscribe link. Takes about
     SEND_INTERVAL_S per subscriber, so the request stays open until they've all gone. If
     a set's recording, the subject and message become its title and description first
-    (label_live_set), whether or not the emails then go out.
+    (label_live_set), whether or not the emails then go out. The db work runs in the
+    threadpool (_prepare_send); only the mail sending is awaited here.
 
     Args:
         alert: The subject (blank for the default) and what to say.
@@ -340,29 +396,17 @@ async def send_alert(
             sent one this set, 503 if mail isn't configured, 502 if the mail server can't
             be reached.
     """
-    guest_set = None if actor.is_admin else guest_alert_set(db, actor)
-    labelled_set_id = label_live_set(db, alert)
-    subscribers = all_subscribers(db)
-    if not subscribers:
-        raise HTTPException(status_code=409, detail="nobody's signed up yet, so there's no one to send to")
-    default_subject = DEFAULT_ALERT_SUBJECT if actor.is_admin else GUEST_ALERT_SUBJECT.format(name=actor.guest.name)
-    subject = alert.subject or default_subject
-    # marked before sending, so a guest can't send twice by clicking again while it's going out
-    if guest_set is not None:
-        guest_set.guest_link.alert_sent_at = utc_now_naive()
-        db.commit()
+    emails, labelled_set_id, summary, guest_set = await run_in_threadpool(_prepare_send, db, alert, actor)
     try:
-        failed = await send_or_raise([alert_email(subscriber, subject, alert.body) for subscriber in subscribers])
+        failed = await send_or_raise(emails)
     except HTTPException:
         # nothing went out, so the guest gets to try again
         if guest_set is not None:
-            guest_set.guest_link.alert_sent_at = None
-            db.commit()
+            await run_in_threadpool(_undo_guest_mark, db, guest_set)
         raise
-    sender = "admin" if actor.is_admin else actor.guest.username
-    logger.info(f"dj alerts: {sender} sent {subject!r} to {len(subscribers) - len(failed)} of {len(subscribers)}")
+    logger.info(f"dj alerts: {summary} to {len(emails) - len(failed)} of {len(emails)}")
     return DjAlertSendResult(
-        sent=len(subscribers) - len(failed),
+        sent=len(emails) - len(failed),
         failed=failed if actor.is_admin else [],
         failed_count=len(failed),
         labelled_set_id=labelled_set_id,

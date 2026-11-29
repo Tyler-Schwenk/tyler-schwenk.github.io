@@ -81,6 +81,8 @@ export const functionName = async (paramName) => {
 
 After any file modifications:
 
+A `PostToolUse` hook (`.claude/hooks/lint-edited-file.mjs`) runs eslint on edited `website/` TS files and ruff on edited `pi/` Python files automatically. It does not replace `tsc --noEmit`, which still needs to run by hand before a task is finished.
+
 1. Run type checks / linters on changed files (`tsc --noEmit` for TypeScript, `ruff` or `mypy` for Python).
 2. Re-read the modified file to verify:
    - No bracket/brace mismatches
@@ -107,7 +109,7 @@ After any file modifications:
 - SQLite database — do not switch to another DB without updating `pi/docs/architecture.md`
 - Modular architecture — separate routers, services, and models
 - Always catch and log errors with context
-- Use modern async/await patterns throughout
+- Routes that use the sync SQLAlchemy session are plain `def` (FastAPI runs them in its threadpool). Use `async def` only when the route awaits real async I/O (reading an upload, sending mail, calling another service), and there push all of the request's DB work into one sync helper called with `await run_in_threadpool(...)`. A DB call directly inside an `async def` blocks every other request.
 
 ## Infrastructure
 

@@ -29,7 +29,7 @@ SAMPLE_INTERVAL_S = 5
 SEND_INTERVAL_S = 5
 SEND_RETRY_DELAY_S = 10
 HEARTBEAT_INTERVAL_S = 300
-# matches MAX_KILN_BATCH_SIZE in the backend's schemas.py
+# matches MAX_KILN_BATCH_SIZE in the backend's app/schemas/kiln.py
 MAX_BATCH_SIZE = 500
 # a week of readings at 5 s, tens of MB at most. outlasts any outage during a firing
 MAX_BUFFERED_READINGS = 120960

@@ -1,0 +1,168 @@
+"""
+Smoke tests: every router answers its main read endpoint, admin-only endpoints turn away
+anonymous callers, and the public write flows (Public Square, RSVPs) work end to end.
+"""
+
+from pathlib import Path
+
+import pytest
+from app.config import settings
+
+from tests.conftest import TEST_ADMIN_EMAIL
+
+# routers with an open read endpoint: (name, path)
+PUBLIC_READS = [
+    ("galleries", "/galleries"),
+    ("videos", "/videos"),
+    ("recipes", "/recipes"),
+    ("recipe tags", "/recipes/tags"),
+    ("public square", "/public-square/posts"),
+    ("fly kills", "/fly-kills"),
+    ("kiln status", "/kiln/status"),
+    ("kiln firings", "/kiln/firings"),
+    ("monitor", "/monitor"),
+    ("dj status", "/dj/status"),
+    ("dj sets", "/dj/sets"),
+    ("dj chat", "/dj/chat"),
+    ("dj room", "/dj/room"),
+]
+
+# endpoints that need the admin's token: (name, method, path)
+ADMIN_ONLY = [
+    ("rsvps", "get", "/events/rsvp"),
+    ("presence", "get", "/presence"),
+    ("display control state", "get", "/display-control/state"),
+    ("entrance status", "get", "/entrance/status"),
+    ("kiln readings", "get", "/kiln/readings"),
+    ("dj alert subscribers", "get", "/dj/alerts/subscribers"),
+    ("dj alert audience", "get", "/dj/alerts/audience"),
+    ("dj room photos", "get", "/dj/room/photos"),
+    ("delete post", "delete", "/public-square/posts/1"),
+]
+
+
+def test_health(client):
+    response = client.get("/health")
+    assert response.status_code == 200
+    assert response.json()["status"] == "healthy"
+
+
+def test_root(client):
+    assert client.get("/").json()["docs"] == "/docs"
+
+
+@pytest.mark.parametrize(("name", "path"), PUBLIC_READS, ids=[name for name, _ in PUBLIC_READS])
+def test_public_read_endpoints(client, name, path):
+    response = client.get(path)
+    assert response.status_code == 200, response.text
+
+
+@pytest.mark.parametrize(("name", "method", "path"), ADMIN_ONLY, ids=[name for name, _, _ in ADMIN_ONLY])
+def test_admin_endpoints_reject_anonymous(client, name, method, path):
+    response = getattr(client, method)(path)
+    assert response.status_code == 401, response.text
+
+
+def test_admin_endpoints_accept_admin(client, admin_headers):
+    assert client.get("/events/rsvp", headers=admin_headers).status_code == 200
+    assert client.get("/presence", headers=admin_headers).status_code == 200
+
+
+def test_login_rejects_bad_credentials(client, admin_headers):
+    response = client.post("/auth/login", data={"username": TEST_ADMIN_EMAIL, "password": "wrong"})
+    assert response.status_code == 401
+
+
+def test_login_rejects_unknown_user(client):
+    response = client.post("/auth/login", data={"username": "nobody@example.com", "password": "x"})
+    assert response.status_code == 401
+
+
+def test_kiosk_commands_need_the_kiosk_token(client):
+    assert client.get("/display-control/kiosk/commands").status_code == 401
+    ok = client.get("/display-control/kiosk/commands", headers={"X-Kiosk-Token": "test-kiosk-token"})
+    assert ok.status_code == 200, ok.text
+
+
+def test_kiln_readings_post_needs_the_kiln_token(client):
+    response = client.post("/kiln/readings", json={"readings": []}, headers={"X-Kiln-Token": "wrong"})
+    assert response.status_code == 401
+
+
+def test_guest_dj_me_needs_login(client):
+    assert client.get("/dj/guests/me").status_code == 401
+
+
+def test_kiln_notes_for_missing_firing_is_404(client):
+    assert client.get("/kiln/firings/999/notes").status_code == 404
+
+
+def test_pac_tyler_without_data_is_unavailable(client):
+    assert client.get("/pac-tyler/coverage").status_code == 503
+
+
+def test_pac_tyler_serves_its_data_file(client):
+    data_dir = Path(settings.PAC_TYLER_DATA_DIR)
+    data_dir.mkdir(parents=True, exist_ok=True)
+    (data_dir / "pac-tyler-coverage.json").write_text('{"percent_ridden": 12.5}')
+    response = client.get("/pac-tyler/coverage")
+    assert response.status_code == 200
+    assert response.json() == {"percent_ridden": 12.5}
+
+
+def test_mallard_count_proxies_upstream(client, monkeypatch):
+    class FakeResponse:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"count": 7}
+
+    class FakeClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+
+        async def get(self, url):
+            return FakeResponse()
+
+    monkeypatch.setattr("app.routers.mallard.httpx.AsyncClient", FakeClient)
+    response = client.get("/mallard-count")
+    assert response.status_code == 200
+    assert response.json() == {"count": 7}
+
+
+def test_rsvp_create_is_public_and_listed_for_admin(client, admin_headers):
+    created = client.post(
+        "/events/rsvp",
+        json={"event_slug": "test-event", "name": "Pat", "contact_type": "email", "contact_value": "pat@example.com"},
+    )
+    assert created.status_code == 201, created.text
+    listed = client.get("/events/rsvp", headers=admin_headers)
+    assert [rsvp["name"] for rsvp in listed.json()] == ["Pat"]
+
+
+def test_public_square_post_can_be_created_then_listed(client):
+    created = client.post(
+        "/public-square/posts",
+        json={"title": "hello", "content": "first post", "nickname": "tester"},
+    )
+    assert created.status_code == 201, created.text
+    listed = client.get("/public-square/posts")
+    assert listed.status_code == 200
+    body = listed.json()
+    assert body["total"] == 1
+    assert body["posts"][0]["title"] == "hello"
+
+
+def test_public_square_vote_and_comment(client):
+    post = client.post("/public-square/posts", json={"title": "t", "content": "c"}).json()
+    comment = client.post(f"/public-square/posts/{post['id']}/comments", json={"content": "nice"})
+    assert comment.status_code == 201, comment.text
+    vote = client.post(f"/public-square/posts/{post['id']}/vote", json={"value": 1})
+    assert vote.status_code == 200, vote.text

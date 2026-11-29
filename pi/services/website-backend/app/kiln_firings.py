@@ -11,14 +11,12 @@ signal: hot readings within FIRING_WINDOW_S of each other are always the same fi
 """
 
 import math
-from datetime import datetime, timedelta, timezone
-from typing import Optional
-
-from sqlalchemy import Integer, cast, func
-from sqlalchemy.orm import Session
+from datetime import UTC, datetime, timedelta
 
 from app.kiln_weather import get_outdoor_forecast_c
 from app.models import KilnFiring, KilnReading
+from sqlalchemy import Integer, cast, func
+from sqlalchemy.orm import Session
 
 
 def fahrenheit_to_celsius(temp_f: float) -> float:
@@ -64,7 +62,7 @@ def utc_now_naive() -> datetime:
     Returns:
         datetime: Now, naive, in UTC.
     """
-    return datetime.now(timezone.utc).replace(tzinfo=None)
+    return datetime.now(UTC).replace(tzinfo=None)
 
 
 def utc_naive(moment: datetime) -> datetime:
@@ -79,7 +77,7 @@ def utc_naive(moment: datetime) -> datetime:
     """
     if moment.tzinfo is None:
         return moment
-    return moment.astimezone(timezone.utc).replace(tzinfo=None)
+    return moment.astimezone(UTC).replace(tzinfo=None)
 
 
 def _open_firing(db: Session, recorded_at: datetime) -> KilnFiring:
@@ -134,7 +132,7 @@ def _apply_reading(firing: KilnFiring, recorded_at: datetime, temp_c: float) -> 
         firing.ended_at = recorded_at
 
 
-def track_firings(db: Session, readings: list[tuple[datetime, Optional[float]]]) -> None:
+def track_firings(db: Session, readings: list[tuple[datetime, float | None]]) -> None:
     """
     Updates firings for newly stored readings. The caller commits.
 
@@ -178,7 +176,7 @@ def close_idle_firings(db: Session) -> None:
         db.commit()
 
 
-def _rise_rate_c_per_h(db: Session, latest: KilnReading, window_s: int) -> Optional[float]:
+def _rise_rate_c_per_h(db: Session, latest: KilnReading, window_s: int) -> float | None:
     """
     Works out how fast the temperature's been changing over a recent window.
 

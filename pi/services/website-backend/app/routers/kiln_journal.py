@@ -17,14 +17,14 @@ import logging
 from dataclasses import asdict
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
-from fastapi.responses import FileResponse
-from fastapi.security import OAuth2PasswordRequestForm
-from sqlalchemy.orm import Session
-
 from app.config import settings
 from app.database import get_db
-from app.dependencies import KILN_EDITOR_SCOPE, is_kiln_editor, kiln_editor_subject, require_kiln_editor
+from app.dependencies import (
+    KILN_EDITOR_SCOPE,
+    is_kiln_editor,
+    kiln_editor_subject,
+    require_kiln_editor,
+)
 from app.image_utils import delete_photo_files, store_photo
 from app.kiln_firings import utc_naive
 from app.models import KilnEditor, KilnFiring, KilnNote, KilnPhoto
@@ -40,6 +40,10 @@ from app.schemas import (
     KilnPhotoRead,
     KilnPhotoUpdate,
 )
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
+from fastapi.responses import FileResponse
+from fastapi.security import OAuth2PasswordRequestForm
+from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
 

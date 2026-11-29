@@ -11,9 +11,8 @@ import logging
 import os
 import webbrowser
 
-from dotenv import load_dotenv
-
 from config import DOTENV_FILE, REDIRECT_URI, TOKEN_FILE
+from dotenv import load_dotenv
 from utils.oauth_server import run_server
 from utils.strava_client import StravaClient
 

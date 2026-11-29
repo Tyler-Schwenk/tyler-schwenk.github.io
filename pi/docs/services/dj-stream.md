@@ -247,9 +247,9 @@ The free tiers cap a day's sending (Resend's at 100). An alert to more people th
 gets cut off partway, and the admin tab lists who it didn't reach.
 
 The `dj_alert_subscribers` table is created on startup. A database from when signups
-needed confirming still has `confirm_sent_at` and `confirmed_at` columns, which make new
-signups fail; drop them once (safe to rerun, keeps everyone on the list):
-`docker exec website-backend-api python scripts/migrate_drop_alert_confirmation.py`.
+needed confirming still has `confirm_sent_at` and `confirmed_at` columns; the backend's
+schema migrations drop them on startup (see `pi/docs/architecture.md`), keeping everyone
+on the list.
 
 ## DJ laptop setup (Windows)
 

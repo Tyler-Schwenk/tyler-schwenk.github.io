@@ -9,17 +9,16 @@ same as gallery photo management.
 
 from dataclasses import asdict
 from pathlib import Path
-from typing import List, Optional
-
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
-from fastapi.responses import FileResponse
-from sqlalchemy import func
-from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import get_db
 from app.dependencies import require_admin
-from app.image_utils import delete_photo_files, fix_legacy_orientation, read_upload_capped, store_photo
+from app.image_utils import (
+    delete_photo_files,
+    fix_legacy_orientation,
+    read_upload_capped,
+    store_photo,
+)
 from app.models import Recipe, RecipePhoto, Tag
 from app.rate_limit import limiter
 from app.schemas import (
@@ -32,6 +31,11 @@ from app.schemas import (
     TagWithCount,
     normalize_recipe_link,
 )
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse
+from sqlalchemy import func
+from sqlalchemy.orm import Session
 
 router = APIRouter(prefix="/recipes", tags=["Recipes"])
 
@@ -43,7 +47,7 @@ RECIPE_PHOTO_ADD_RATE_LIMIT = "30/hour"
 MAX_RECIPE_PHOTO_BYTES = 40 * 1024 * 1024
 
 
-def _split_tag_names(raw: Optional[str]) -> List[str]:
+def _split_tag_names(raw: str | None) -> list[str]:
     """
     Parse a comma-separated tag string into clean, deduped names.
 
@@ -67,7 +71,7 @@ def _split_tag_names(raw: Optional[str]) -> List[str]:
     return names[:MAX_TAGS_PER_RECIPE]
 
 
-def _get_or_create_tags(db: Session, tag_names: List[str]) -> List[Tag]:
+def _get_or_create_tags(db: Session, tag_names: list[str]) -> list[Tag]:
     """
     Resolve tag names to Tag rows, creating any that don't exist yet.
 
@@ -92,7 +96,7 @@ def _get_or_create_tags(db: Session, tag_names: List[str]) -> List[Tag]:
     return tags
 
 
-def _apply_recipe_filters(query, search: Optional[str], tags: Optional[str]):
+def _apply_recipe_filters(query, search: str | None, tags: str | None):
     """
     Apply search/tag filters shared by list and random endpoints.
 
@@ -132,31 +136,50 @@ def _save_recipe_photo(recipe_id: int, file_content: bytes, filename: str) -> Re
     return RecipePhoto(recipe_id=recipe_id, filename=filename, **asdict(stored))
 
 
-async def _add_recipe_photos(db: Session, recipe_id: int, files: List[UploadFile], first_order: int) -> None:
+async def _read_uploads(files: list[UploadFile]) -> list[tuple[int, bytes, str]]:
     """
-    Saves a batch of uploaded photos for a recipe, all or nothing: if one is too big or
-    isn't an image, the ones already written to disk are deleted again and the session is
-    rolled back, so a failed upload leaves no files without rows.
+    Reads a batch of uploads into memory (the async part of saving recipe photos).
+
+    Args:
+        files: The uploads. Ones without a filename (empty form fields) are skipped.
+
+    Returns:
+        list of (offset, bytes, filename), where offset is the upload's position in the
+        form so display_order keeps counting through skipped fields.
+
+    Raises:
+        HTTPException: 413 if one's too big. Nothing's been written yet at that point.
+    """
+    uploads = []
+    for offset, upload in enumerate(files):
+        if not upload.filename:
+            continue
+        uploads.append((offset, await read_upload_capped(upload, MAX_RECIPE_PHOTO_BYTES), upload.filename))
+    return uploads
+
+
+def _add_recipe_photos(db: Session, recipe_id: int, uploads: list[tuple[int, bytes, str]], first_order: int) -> None:
+    """
+    Saves a batch of already-read photos for a recipe, all or nothing: if one isn't an
+    image, the ones already written to disk are deleted again and the session is rolled
+    back, so a failed upload leaves no files without rows.
 
     Args:
         db: Database session. The photos are added to it; the caller commits.
         recipe_id: Recipe the photos belong to.
-        files: The uploads. Ones without a filename (empty form fields) are skipped.
+        uploads: What _read_uploads returned.
         first_order: display_order for the first upload, counting up from there.
 
     Raises:
-        HTTPException: 413 if one's too big, 400 if one isn't a decodable image.
+        HTTPException: 400 if one isn't a decodable image.
 
     Side effects:
         Writes each photo and its thumbnail under RECIPE_PHOTOS_DIR.
     """
-    saved: List[RecipePhoto] = []
+    saved: list[RecipePhoto] = []
     try:
-        for offset, upload in enumerate(files):
-            if not upload.filename:
-                continue
-            file_content = await read_upload_capped(upload, MAX_RECIPE_PHOTO_BYTES)
-            photo = _save_recipe_photo(recipe_id, file_content, upload.filename)
+        for offset, file_content, filename in uploads:
+            photo = _save_recipe_photo(recipe_id, file_content, filename)
             photo.display_order = first_order + offset
             saved.append(photo)
             db.add(photo)
@@ -168,10 +191,10 @@ async def _add_recipe_photos(db: Session, recipe_id: int, files: List[UploadFile
         raise
 
 
-@router.get("", response_model=List[RecipeRead])
-async def list_recipes(
-    search: Optional[str] = None,
-    tags: Optional[str] = None,
+@router.get("", response_model=list[RecipeRead])
+def list_recipes(
+    search: str | None = None,
+    tags: str | None = None,
     skip: int = 0,
     limit: int = 200,
     db: Session = Depends(get_db),
@@ -194,9 +217,9 @@ async def list_recipes(
 
 
 @router.get("/random", response_model=RecipeRead)
-async def random_recipe(
-    search: Optional[str] = None,
-    tags: Optional[str] = None,
+def random_recipe(
+    search: str | None = None,
+    tags: str | None = None,
     db: Session = Depends(get_db),
 ):
     """
@@ -220,8 +243,8 @@ async def random_recipe(
     return recipe
 
 
-@router.get("/tags", response_model=List[TagWithCount])
-async def list_tags(db: Session = Depends(get_db)):
+@router.get("/tags", response_model=list[TagWithCount])
+def list_tags(db: Session = Depends(get_db)):
     """
     List every tag currently in use, alphabetically, with recipe counts.
 
@@ -245,7 +268,7 @@ async def list_tags(db: Session = Depends(get_db)):
 
 
 @router.get("/{recipe_id}", response_model=RecipeRead)
-async def get_recipe(recipe_id: int, db: Session = Depends(get_db)):
+def get_recipe(recipe_id: int, db: Session = Depends(get_db)):
     """
     Get a single recipe with its tags and photos.
 
@@ -265,15 +288,53 @@ async def get_recipe(recipe_id: int, db: Session = Depends(get_db)):
     return recipe
 
 
+def _create_recipe(
+    db: Session,
+    name: str | None,
+    description: str | None,
+    link: str | None,
+    tags: str | None,
+    uploads: list[tuple[int, bytes, str]],
+) -> RecipeRead:
+    """
+    Saves a new recipe with its tags and photos. All the blocking work lives here so the
+    route can run it in the threadpool in one go.
+
+    Args:
+        db: Database session.
+        name: Recipe name.
+        description: Recipe description/instructions.
+        link: Optional external source URL (normalized here).
+        tags: Comma-separated tag names; unknown ones are created.
+        uploads: Photos, as returned by _read_uploads.
+
+    Returns:
+        The created recipe with its tags and photos.
+
+    Raises:
+        HTTPException: 400 if one of the photos isn't a decodable image.
+    """
+    recipe = Recipe(name=name or None, description=description or None, link=normalize_recipe_link(link))
+    recipe.tags = _get_or_create_tags(db, _split_tag_names(tags))
+    db.add(recipe)
+    db.flush()
+    _add_recipe_photos(db, recipe.id, uploads, first_order=0)
+    db.commit()
+    db.refresh(recipe)
+    # serialized here, not by the route: reading the tags and photos lazy-loads them from
+    # the db, which has to happen on this thread and not on the event loop
+    return RecipeRead.model_validate(recipe)
+
+
 @router.post("", response_model=RecipeRead, status_code=status.HTTP_201_CREATED)
 @limiter.limit(RECIPE_CREATE_RATE_LIMIT)
 async def create_recipe(
     request: Request,
-    name: Optional[str] = Form(None),
-    description: Optional[str] = Form(None),
-    link: Optional[str] = Form(None, max_length=MAX_RECIPE_LINK_LENGTH),
-    tags: Optional[str] = Form(None, description="Comma-separated tag names"),
-    files: List[UploadFile] = File(default=[]),
+    name: str | None = Form(None),
+    description: str | None = Form(None),
+    link: str | None = Form(None, max_length=MAX_RECIPE_LINK_LENGTH),
+    tags: str | None = Form(None, description="Comma-separated tag names"),
+    files: list[UploadFile] = File(default=[]),
     db: Session = Depends(get_db),
 ):
     """
@@ -306,18 +367,12 @@ async def create_recipe(
             detail=f"too many photos -- attach at most {MAX_PHOTOS_PER_RECIPE}",
         )
 
-    recipe = Recipe(name=name or None, description=description or None, link=normalize_recipe_link(link))
-    recipe.tags = _get_or_create_tags(db, _split_tag_names(tags))
-    db.add(recipe)
-    db.flush()
-    await _add_recipe_photos(db, recipe.id, files, first_order=0)
-    db.commit()
-    db.refresh(recipe)
-    return recipe
+    uploads = await _read_uploads(files)
+    return await run_in_threadpool(_create_recipe, db, name, description, link, tags, uploads)
 
 
 @router.patch("/{recipe_id}", response_model=RecipeRead)
-async def update_recipe(
+def update_recipe(
     recipe_id: int,
     recipe_update: RecipeUpdate,
     db: Session = Depends(get_db),
@@ -354,7 +409,7 @@ async def update_recipe(
 
 
 @router.delete("/{recipe_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_recipe(
+def delete_recipe(
     recipe_id: int,
     db: Session = Depends(get_db),
     _: None = Depends(require_admin),
@@ -381,12 +436,64 @@ async def delete_recipe(
     db.commit()
 
 
+def _next_photo_order(db: Session, recipe_id: int, new_count: int) -> int:
+    """
+    Checks a recipe can take more photos and works out where they'd start.
+
+    Args:
+        db: Database session.
+        recipe_id: Recipe ID.
+        new_count: How many photos are being added.
+
+    Returns:
+        display_order for the first new photo.
+
+    Raises:
+        HTTPException: 404 if the recipe doesn't exist, 400 if the total photo count
+            would exceed MAX_PHOTOS_PER_RECIPE.
+    """
+    recipe = db.query(Recipe).filter(Recipe.id == recipe_id).first()
+    if not recipe:
+        raise HTTPException(status_code=404, detail="Recipe not found")
+
+    if len(recipe.photos) + new_count > MAX_PHOTOS_PER_RECIPE:
+        raise HTTPException(
+            status_code=400,
+            detail=f"too many photos -- a recipe can have at most {MAX_PHOTOS_PER_RECIPE}",
+        )
+
+    return max((p.display_order for p in recipe.photos), default=-1) + 1
+
+
+def _append_recipe_photos(db: Session, recipe_id: int, uploads: list[tuple[int, bytes, str]], first_order: int) -> RecipeRead:
+    """
+    Saves photos onto an existing recipe and returns it with its updated photo list.
+
+    Args:
+        db: Database session.
+        recipe_id: Recipe ID.
+        uploads: Photos, as returned by _read_uploads.
+        first_order: display_order for the first new photo.
+
+    Returns:
+        The recipe, serialized here so lazy loads stay off the event loop.
+
+    Raises:
+        HTTPException: 400 if one of the photos isn't a decodable image.
+    """
+    recipe = db.query(Recipe).filter(Recipe.id == recipe_id).first()
+    _add_recipe_photos(db, recipe.id, uploads, first_order=first_order)
+    db.commit()
+    db.refresh(recipe)
+    return RecipeRead.model_validate(recipe)
+
+
 @router.post("/{recipe_id}/photos", response_model=RecipeRead)
 @limiter.limit(RECIPE_PHOTO_ADD_RATE_LIMIT)
 async def add_recipe_photos(
     request: Request,
     recipe_id: int,
-    files: List[UploadFile] = File(...),
+    files: list[UploadFile] = File(...),
     db: Session = Depends(get_db),
     _: None = Depends(require_admin),
 ):
@@ -406,25 +513,13 @@ async def add_recipe_photos(
         HTTPException: 404 if not found, 400 if the total photo count would
             exceed MAX_PHOTOS_PER_RECIPE.
     """
-    recipe = db.query(Recipe).filter(Recipe.id == recipe_id).first()
-    if not recipe:
-        raise HTTPException(status_code=404, detail="Recipe not found")
-
-    if len(recipe.photos) + len(files) > MAX_PHOTOS_PER_RECIPE:
-        raise HTTPException(
-            status_code=400,
-            detail=f"too many photos -- a recipe can have at most {MAX_PHOTOS_PER_RECIPE}",
-        )
-
-    next_order = max((p.display_order for p in recipe.photos), default=-1) + 1
-    await _add_recipe_photos(db, recipe.id, files, first_order=next_order)
-    db.commit()
-    db.refresh(recipe)
-    return recipe
+    next_order = await run_in_threadpool(_next_photo_order, db, recipe_id, len(files))
+    uploads = await _read_uploads(files)
+    return await run_in_threadpool(_append_recipe_photos, db, recipe_id, uploads, next_order)
 
 
 @router.delete("/{recipe_id}/photos/{photo_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_recipe_photo(
+def delete_recipe_photo(
     recipe_id: int,
     photo_id: int,
     db: Session = Depends(get_db),
@@ -455,7 +550,7 @@ async def delete_recipe_photo(
 
 
 @router.post("/{recipe_id}/photos/{photo_id}/thumbnail", response_model=RecipeRead)
-async def set_recipe_thumbnail(
+def set_recipe_thumbnail(
     recipe_id: int,
     photo_id: int,
     db: Session = Depends(get_db),
@@ -502,7 +597,7 @@ async def set_recipe_thumbnail(
 
 
 @router.get("/photos/{photo_id}/file")
-async def get_recipe_photo_file(photo_id: int, thumbnail: bool = False, db: Session = Depends(get_db)):
+def get_recipe_photo_file(photo_id: int, thumbnail: bool = False, db: Session = Depends(get_db)):
     """
     Serve a recipe photo file (original or thumbnail).
 

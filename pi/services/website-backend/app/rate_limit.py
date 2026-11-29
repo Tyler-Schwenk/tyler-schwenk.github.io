@@ -10,11 +10,10 @@ import logging
 import socket
 import time
 
+from app.config import settings
 from fastapi import Request
 from slowapi import Limiter
 from slowapi.util import get_remote_address
-
-from app.config import settings
 
 logger = logging.getLogger(__name__)
 
