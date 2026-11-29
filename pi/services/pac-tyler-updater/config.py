@@ -48,21 +48,31 @@ MAX_LONGITUDE = 180.0
 JSON_INDENT = 4
 METERS_PER_MILE = 1609.34
 
-# --- street coverage (what % of san diego's streets have been ridden) ---
+# --- street coverage (what % of the streets in each tier have been ridden) ---
 
-# OSM relation for the official City of San Diego limits
-COVERAGE_BOUNDARY_RELATION_ID = 253832
-COVERAGE_BOUNDARY_NAME = "City of San Diego"
+# hand-drawn tier polygons and no-go areas (bases, ...) cut out of every tier.
+# they live in the repo, not DATA_DIR, so they're versioned and deploy with a git pull.
+COVERAGE_TIERS_FILE = Path(__file__).resolve().parent / "coverage-tiers.geojson"
+COVERAGE_EXCLUSIONS_FILE = Path(__file__).resolve().parent / "coverage-exclusions.geojson"
 
-# boundary + street network pulled from OSM, cached so it's only fetched on --refresh-streets
+# street network pulled from OSM for the area around all tiers, cached until a
+# tier grows past it or --refresh-streets is passed
 STREET_NETWORK_FILE = DATA_DIR / "san-diego-streets.geojson"
 COVERAGE_SUMMARY_FILE = DATA_DIR / "pac-tyler-coverage.json"
-# hand-drawn no-go areas (bases, airport, ...) cut out of the boundary. lives in
-# the repo, not DATA_DIR, so it's versioned and deploys with a git pull.
-COVERAGE_EXCLUSIONS_FILE = Path(__file__).resolve().parent / "coverage-exclusions.geojson"
 STREET_STATUS_FILE = DATA_DIR / "pac-tyler-street-status.geojson"
+# extra margin around the tiers when fetching streets (~1 km), so small tier
+# edits don't need a refetch
+STREET_FETCH_MARGIN_DEG = 0.01
+# tier outlines in the summary are simplified to this tolerance (~10 m) to keep it small
+TIER_OUTLINE_TOLERANCE_DEG = 0.0001
+TIER_OUTLINE_DECIMALS = 5
 
-OVERPASS_URL = "https://overpass-api.de/api/interpreter"
+# public Overpass servers, tried in order -- the main one often 502s under load
+OVERPASS_URLS = (
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.kumi.systems/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
+)
 OVERPASS_USER_AGENT = "pac-tyler-street-coverage/1.0"
 # server-side query budget, plus a bit of slack for the http read
 OVERPASS_QUERY_TIMEOUT_S = 300

@@ -29,7 +29,7 @@ Main page component containing:
 - Retro arcade-style title bar (1UP, PAC-TYLER, HI SCORE)
 - Project description
 - Pac-Tom inspiration credit
-- PacTylerCoverage panel (streets ridden %)
+- PacTylerCoverage panel (streets ridden % per tier)
 - PacTylerMap component integration
 - Technical details section
 
@@ -39,7 +39,9 @@ Main page component containing:
 - Responsive layout with Tailwind
 
 ### 2. `components/PacTylerCoverage.tsx`
-"Streets Eaten" panel above the map. Fetches `https://api.tyler-schwenk.com/pac-tyler/coverage` and shows `percent_ridden` big, ridden/total miles, and a progress bar where the unridden part is a row of pac-dots. If the request fails it shows a one-line "isn't available" message instead, so the rest of the page is unaffected. The number is computed on the Pi by `pi/services/pac-tyler-updater/update_coverage.py` -- see that README for what counts as a street and how rides are matched.
+"Streets Eaten" panel above the map: one row per coverage tier (Central, Coast & College, Greater San Diego) with the tier's percent ridden, ridden/total miles, and a progress bar whose unridden part is a row of pac-dots. Each tier's label and bar border use its ghost color (`tierColor()`), matching its outline on the map. If the request fails it shows a one-line "isn't available" message instead, so the rest of the page is unaffected.
+
+The data comes from `lib/pacTylerCoverage.ts`, which fetches `GET /pac-tyler/coverage` once per page load and shares the result with the map. The numbers and tier shapes are computed on the Pi by `pi/services/pac-tyler-updater/update_coverage.py` from the hand-drawn `coverage-tiers.geojson` -- see that README for how to redraw the tiers and what counts as a street.
 
 ### 3. `components/PacTylerMap.tsx`
 Wrapper component that dynamically loads the map to avoid SSR issues.
@@ -59,6 +61,7 @@ Client-side map implementation with full Leaflet integration.
 - Fetch derived activity dataset from `https://api.tyler-schwenk.com/pac-tyler/activities`
 - Calculate statistics from activity data
 - Render GPS tracks in Pac-Man gold (#E3B800)
+- Draw each coverage tier's outline as a dashed line in its ghost color (cyan, pink, orange, red by tier), with legend entries. Outlines don't take clicks, so route popups still work
 - Display interactive popups with activity details
 - Show retro-styled statistics dashboard
 - Render a monthly distance chart
@@ -130,16 +133,21 @@ interface ActivityDatasetEntry {
 - **Last Activity**: Most recent date in dataset
 
 ### Street Coverage
-Served separately at `GET /pac-tyler/coverage` (see `pi/docs/api/website-backend-api.md`):
+Served separately at `GET /pac-tyler/coverage` (see `pi/docs/api/website-backend-api.md`). Types live in `lib/pacTylerCoverage.ts`:
 
 ```typescript
-interface CoverageSummary {
-  boundary_name: string;   // "City of San Diego"
-  percent_ridden: number;  // 0-100, two decimals
+interface CoverageTier {
+  tier: number;           // 1 is the innermost; each tier includes the lower ones
+  name: string;           // e.g. "Central"
+  percent_ridden: number; // 0-100, two decimals
   ridden_miles: number;
   total_miles: number;
-  excluded_areas: string[]; // names of hand-drawn no-go areas cut out of the city limits
-  by_highway_type: Record<string, { total_miles: number; ridden_miles: number; percent_ridden: number }>;
+  outline: TierOutline;   // simplified GeoJSON Polygon/MultiPolygon in [lon, lat]
+}
+
+interface CoverageSummary {
+  generated_at: string;
+  tiers: CoverageTier[];  // sorted innermost first by fetchCoverage()
 }
 ```
 

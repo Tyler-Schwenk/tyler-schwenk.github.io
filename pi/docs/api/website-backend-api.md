@@ -75,26 +75,30 @@ No authentication required. Data is written by the `pac-tyler-updater` systemd s
 
 **Endpoint:** `GET /pac-tyler/coverage`
 
-**Response:** `200 OK` — what percent of the city's streets have been ridden, written by the updater's `update_coverage.py` (see `pi/services/pac-tyler-updater/README.md` for what counts). Lengths are in meters and miles; `by_highway_type` is keyed by OSM `highway` value.
+**Response:** `200 OK` — what percent of the streets in each hand-drawn coverage tier have been ridden, written by the updater's `update_coverage.py` (see `pi/services/pac-tyler-updater/README.md` for the tiers and what counts). Each tier includes every lower tier. `outline` is a simplified GeoJSON polygon of the tier for drawing on a map; `by_highway_type` is keyed by OSM `highway` value with the same length fields as the tier.
 
 ```json
 {
-  "generated_at": "2026-11-29T16:00:00+00:00",
-  "boundary_name": "City of San Diego",
-  "boundary_relation_id": 253832,
-  "streets_fetched_at": "2026-11-29T15:42:16+00:00",
-  "excluded_areas": ["Miramar"],
+  "generated_at": "2026-11-29T21:03:11+00:00",
+  "streets_fetched_at": "2026-11-29T21:03:03+00:00",
+  "excluded_areas": [],
   "settings": { "match_distance_m": 20.0, "piece_length_m": 10.0, "...": "..." },
   "activities_counted": 568,
-  "street_count": 35828,
-  "total_length_m": 5482476.1,
-  "ridden_length_m": 620063.4,
-  "total_miles": 3406.7,
-  "ridden_miles": 385.3,
-  "percent_ridden": 11.31,
-  "by_highway_type": {
-    "residential": { "total_miles": 1796.1, "ridden_miles": 96.0, "percent_ridden": 5.35 }
-  }
+  "tiers": [
+    {
+      "tier": 1,
+      "name": "Central",
+      "total_length_m": 455680.3,
+      "ridden_length_m": 242328.7,
+      "total_miles": 283.1,
+      "ridden_miles": 150.6,
+      "percent_ridden": 53.18,
+      "by_highway_type": {
+        "residential": { "total_length_m": 182693.1, "ridden_length_m": 64893.8, "total_miles": 113.5, "ridden_miles": 40.3, "percent_ridden": 35.52 }
+      },
+      "outline": { "type": "Polygon", "coordinates": [[[-117.201, 32.7585], "..."]] }
+    }
+  ]
 }
 ```
 

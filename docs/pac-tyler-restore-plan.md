@@ -189,8 +189,9 @@ Steps if trying it:
 
 ## Open questions
 
-- The challenge stays "every street in the City of San Diego" (official city
-  limits). `update_coverage.py` in the updater measures it. Once the inbox
+- The challenge is measured in three hand-drawn tiers (Central, Coast &
+  College, Greater San Diego) instead of the official city limits.
+  `update_coverage.py` in the updater measures it. Once the inbox
   ingest works, run it after each ingest and serve `pac-tyler-coverage.json`
   next to the other two files.
 - Strava hid the start and end near home on public views. Pac-Tyler never
