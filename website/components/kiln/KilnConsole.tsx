@@ -13,12 +13,11 @@ import {
   type KilnStatus,
 } from "@/app/kiln/kilnApi";
 import {
+  firingLabel,
   formatAgo,
-  formatDate,
   formatDateTime,
   formatDuration,
   formatRate,
-  formatShortDate,
   formatTemp,
   NO_VALUE,
 } from "@/app/kiln/kilnFormat";
@@ -27,9 +26,11 @@ import Navigation from "@/components/Navigation";
 import { useAdminAuth } from "@/lib/useAdminAuth";
 import { usePolling } from "@/lib/usePolling";
 import CompareFirings, { useComparedFirings } from "./CompareFirings";
+import FiringAbout from "./FiringAbout";
 import FiringCard from "./FiringCard";
 import FiringNotes, { numberPinnedNotes } from "./FiringNotes";
 import FiringPhotos from "./FiringPhotos";
+import { ChoiceChips, type Choice } from "./JournalControls";
 import KilnCalculator from "./KilnCalculator";
 import KilnEditorLogin from "./KilnEditorLogin";
 import ReadingsTable from "./ReadingsTable";
@@ -47,19 +48,48 @@ const KILN_ART_WIDTH_PX = 672;
 const KILN_ART_HEIGHT_PX = 979;
 const JUDE_INSTAGRAM_URL = "https://www.instagram.com/judecastilloceramics/";
 
+type RateWindow = "30m" | "60m";
+
+const RATE_WINDOW_CHOICES: Choice<RateWindow>[] = [
+  { value: "30m", label: "30 min" },
+  { value: "60m", label: "1 hr" },
+];
+
 /**
  * one number in the row under the title.
  *
  * @param {object} props - component props.
  * @param {string} props.label - what the number is.
  * @param {string} props.value - the formatted number.
+ * @param {string} [props.detail] - small print under the number, so the label can stay short.
  * @returns {JSX.Element} the stat.
  */
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({ label, value, detail }: { label: string; value: string; detail?: string }) {
   return (
     <div className="kiln-stat">
       <div className="kiln-stat-label">{label}</div>
       <div className="kiln-stat-value">{value}</div>
+      {detail && <div className="kiln-stat-detail">{detail}</div>}
+    </div>
+  );
+}
+
+/**
+ * the rate of change, over the last 30 minutes or the last hour, with a toggle between them.
+ * one stat instead of two keeps the readout short on a phone.
+ *
+ * @param {object} props - component props.
+ * @param {KilnStatus | null} props.status - the live readout, null before it's loaded.
+ * @returns {JSX.Element} the stat.
+ */
+function RateStat({ status }: { status: KilnStatus | null }) {
+  const [rateWindow, setRateWindow] = useState<RateWindow>("30m");
+  const rate = rateWindow === "30m" ? status?.rise_30m_c_per_h : status?.rise_60m_c_per_h;
+  return (
+    <div className="kiln-stat kiln-stat-rate">
+      <div className="kiln-stat-label">Rate of change</div>
+      <div className="kiln-stat-value">{formatRate(rate ?? null)}</div>
+      <ChoiceChips label="Rate measured over" choices={RATE_WINDOW_CHOICES} value={rateWindow} onChange={setRateWindow} />
     </div>
   );
 }
@@ -216,14 +246,25 @@ export default function KilnConsole() {
     () =>
       compared.map(({ slot, curve }) => ({
         id: curve.firing.id,
-        label: formatShortDate(curve.firing.started_at),
+        label: firingLabel(curve.firing, true),
         slot,
         points: curve.points,
         bucketS: curve.bucket_s,
       })),
     [compared],
   );
-  const mainLabel = isLiveView || !shownFiring ? "This firing" : formatShortDate(shownFiring.started_at);
+  const mainLabel = isLiveView || !shownFiring ? "This firing" : firingLabel(shownFiring, true);
+
+  /**
+   * puts a just-saved name or description on the page right away, rather than waiting for
+   * the next poll.
+   *
+   * @param {KilnFiring} updated - the firing as saved.
+   */
+  const applyFiringUpdate = (updated: KilnFiring) => {
+    setCurve((previous) => (previous && previous.firing.id === updated.id ? { ...previous, firing: updated } : previous));
+    setFirings((previous) => previous.map((firing) => (firing.id === updated.id ? updated : firing)));
+  };
 
   const auth = useAdminAuth(KILN_TOKEN_KEY, KILN_LOGIN_PATH);
   const journal = useFiringJournal(shownCurve ? shownCurve.firing.id : null, auth.token);
@@ -242,7 +283,7 @@ export default function KilnConsole() {
   // from the first reading to the hottest. while it's live and still rising, the peak isn't final
   const startTempC = shownCurve?.points.find((point) => point.thermocouple_c !== null)?.thermocouple_c ?? null;
   const stillClimbing = isLiveView && (status?.rise_30m_c_per_h ?? 0) > 0;
-  const toPeakLabel = startTempC === null ? "Time to peak" : `Time to peak, from ${formatTemp(startTempC)}`;
+  const toPeakDetail = startTempC === null ? undefined : `from ${formatTemp(startTempC)}`;
   let toPeakValue = NO_VALUE;
   if (shownFiring && stillClimbing) toPeakValue = "Still climbing";
   if (shownFiring && !stillClimbing) {
@@ -277,16 +318,15 @@ export default function KilnConsole() {
                 <div className="kiln-stat-label">Current temperature</div>
                 <div className="kiln-stat-value">{formatTemp(status?.thermocouple_c ?? null)}</div>
               </div>
-              <Stat label="Rate of Change, last 30 min" value={formatRate(status?.rise_30m_c_per_h ?? null)} />
-              <Stat label="Rate of Change, last hour" value={formatRate(status?.rise_60m_c_per_h ?? null)} />
+              <RateStat status={status} />
               <Stat label="Firing time" value={elapsedMs === null ? NO_VALUE : formatDuration(elapsedMs)} />
               <Stat label="Peak" value={formatTemp(status?.firing?.peak_c ?? null)} />
-              <Stat label={toPeakLabel} value={toPeakValue} />
+              <Stat label="Time to peak" value={toPeakValue} detail={toPeakDetail} />
             </div>
           </div>
         ) : (
           <>
-            <h1 className="kiln-title">{shownFiring ? formatDate(shownFiring.started_at) : "Firing"}</h1>
+            <h1 className="kiln-title">{shownFiring ? firingLabel(shownFiring) : "Firing"}</h1>
             <p className="kiln-status">
               <Link href="/kiln" className="kiln-back">
                 Back to live
@@ -296,14 +336,25 @@ export default function KilnConsole() {
             <div className="kiln-stats">
               <Stat label="Peak" value={formatTemp(shownFiring?.peak_c ?? null)} />
               <Stat label="Firing time" value={elapsedMs === null ? NO_VALUE : formatDuration(elapsedMs)} />
-              <Stat label={toPeakLabel} value={toPeakValue} />
-              <Stat label="Started"value={shownFiring ? formatDateTime(shownFiring.started_at) : NO_VALUE} />
+              <Stat label="Time to peak" value={toPeakValue} detail={toPeakDetail} />
+              <Stat label="Started" value={shownFiring ? formatDateTime(shownFiring.started_at) : NO_VALUE} />
               <Stat
                 label="Finished"
                 value={shownFiring?.ended_at ? formatDateTime(shownFiring.ended_at) : shownFiring ? "In progress" : NO_VALUE}
               />
             </div>
           </>
+        )}
+
+        {shownCurve && (
+          <FiringAbout
+            key={shownCurve.firing.id}
+            firing={shownCurve.firing}
+            showName={isLiveView}
+            token={auth.token}
+            onChanged={applyFiringUpdate}
+            onAuthExpired={auth.logout}
+          />
         )}
 
         <section className="kiln-section" aria-label="Temperature over time">
