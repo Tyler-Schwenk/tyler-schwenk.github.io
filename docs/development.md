@@ -8,21 +8,15 @@ Push to main and GitHub Actions deploys the site automatically.
 
 ## Backend deploy
 
-SSH to fart-pi (see CLAUDE.md for the address), then run the deploy script. It
-pulls main and rebuilds or restarts only the services that changed:
+Push to main, then from your own machine (home or away, over Tailscale):
 
 ```bash
-pi/scripts/deploy.sh                      # everything that changed since its last deploy
-pi/scripts/deploy.sh website-backend      # just this service
+pi/scripts/deploy-remote.sh                    # everything that changed since its last deploy
+pi/scripts/deploy-remote.sh website-backend    # just this service
 ```
 
-Check the result:
+It pulls main on the pi, backs up the database (keeps the last 10), runs `pi/scripts/deploy.sh`, waits for the API to answer and smoke tests the public endpoints. It exits non-zero if anything fails.
 
-```bash
-cd ~/tyler-schwenk.github.io/pi/services/website-backend
-docker compose ps
-docker compose logs -f    # Ctrl+C to stop tailing
-curl http://localhost:8000/health
-```
+On the pi itself, `pi/scripts/deploy.sh [service...]` does the pull and rebuild without the backup or checks.
 
 Full procedure and first-time setup: [pi/docs/internal/deployment.md](../pi/docs/internal/deployment.md).

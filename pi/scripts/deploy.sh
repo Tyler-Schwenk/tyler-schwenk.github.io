@@ -40,9 +40,10 @@ STATE_DIR="$SCRIPT_DIR/.deploy-state"
 
 cd "$REPO_ROOT"
 
-if [[ -n "$(git status --porcelain)" ]]; then
-    echo "error: repo has local changes -- commit or stash them before deploying" >&2
-    git status --short
+# untracked files (like .env backups on the pi) don't affect a pull, so only tracked changes block
+if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then
+    echo "error: repo has local changes to tracked files -- commit or stash them before deploying" >&2
+    git status --short --untracked-files=no
     exit 1
 fi
 
