@@ -1,3 +1,4 @@
+import type { KilnFiring } from "@/app/kiln/kilnApi";
 import { API_BASE } from "@/lib/api";
 
 /** the kiln editor login (pi/services/website-backend/app/routers/kiln_journal.py). */
@@ -99,6 +100,20 @@ async function sendJson<T>(path: string, token: string, method: string, body: un
   });
   return res.json();
 }
+
+/**
+ * names or describes a firing. only the fields given change, and null or blank clears one.
+ *
+ * @param {number} firingId - the firing's id.
+ * @param {Partial<Pick<KilnFiring, "name" | "description">>} changes - the new values.
+ * @param {string} token - the kiln editor's jwt.
+ * @returns {Promise<KilnFiring>} the firing as it is now.
+ */
+export const updateKilnFiring = (
+  firingId: number,
+  changes: Partial<Pick<KilnFiring, "name" | "description">>,
+  token: string,
+): Promise<KilnFiring> => sendJson(`/firings/${firingId}`, token, "PATCH", changes);
 
 /**
  * gets a firing's notes. without a token, only the public ones.

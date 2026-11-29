@@ -610,7 +610,7 @@ class KilnReadingRead(BaseModel):
 
 
 class KilnFiringRead(BaseModel):
-    """A firing's summary. ended_at is null while it's in progress."""
+    """A firing's summary. ended_at is null while it's in progress, name and description until Jude writes them."""
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -619,6 +619,8 @@ class KilnFiringRead(BaseModel):
     last_reading_at: datetime
     peak_c: float
     peak_at: datetime
+    name: Optional[str] = None
+    description: Optional[str] = None
 
     @field_validator("started_at", "ended_at", "last_reading_at", "peak_at")
     @classmethod
@@ -672,8 +674,10 @@ class KilnStatus(BaseModel):
         return as_utc(value)
 
 
-# Kiln journal schemas: notes and photos on a firing, written by the kiln editor login
+# Kiln journal schemas: a firing's name, and notes and photos on it, written by the kiln editor login
 MAX_KILN_NOTE_LENGTH = 5000
+# long enough for "Glaze firing, cone 10 reduction, the big plates"
+MAX_KILN_FIRING_NAME_LENGTH = 100
 
 
 def clean_note_body(value: Optional[str]) -> Optional[str]:
@@ -695,6 +699,36 @@ def clean_note_body(value: Optional[str]) -> Optional[str]:
     if not trimmed:
         raise ValueError("the note is empty -- write something, or delete the note instead")
     return trimmed
+
+
+def clean_optional_text(value: Optional[str]) -> Optional[str]:
+    """
+    Trims a firing's name or description, turning blank into None so it clears.
+
+    Args:
+        value: The text as sent, or None.
+
+    Returns:
+        Optional[str]: The trimmed text, or None if there's nothing left.
+    """
+    if value is None:
+        return None
+    return value.strip() or None
+
+
+class KilnFiringUpdate(BaseModel):
+    """
+    Jude's name and description for a firing. Only the fields sent change, and null or
+    blank clears one.
+    """
+    name: Optional[str] = Field(default=None, max_length=MAX_KILN_FIRING_NAME_LENGTH)
+    description: Optional[str] = Field(default=None, max_length=MAX_KILN_NOTE_LENGTH)
+
+    @field_validator("name", "description")
+    @classmethod
+    def trim(cls, value: Optional[str]) -> Optional[str]:
+        """Trims the text, and makes blank mean cleared."""
+        return clean_optional_text(value)
 
 
 class KilnNoteCreate(BaseModel):

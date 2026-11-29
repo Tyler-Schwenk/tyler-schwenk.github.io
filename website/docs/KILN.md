@@ -1,7 +1,7 @@
 # Kiln Page
 
 `/kiln` is the public console for the kiln: current temperature, rate of rise, the current
-firing's curve, every past firing, and Jude's notes and photos on each firing. The home page links to it with the kiln sprite. The
+firing's curve, every past firing, and Jude's name, description, notes and photos on each firing. The home page links to it with the kiln sprite. The
 sprite and the art on this page both show flames and smoke while a firing's in progress, and a cold
 kiln otherwise.
 
@@ -21,10 +21,11 @@ side, and [the API docs](../../pi/docs/api/website-backend-api.md#kiln) for the 
 | `app/kiln/kilnForecast.ts` | The calculator's predictions. No React, so they can be replayed against real data |
 | `components/kiln/KilnConsole.tsx` | Page layout, polling, live and past firing views |
 | `components/kiln/TemperatureChart.tsx` | Full-width SVG line chart, with crosshair and tooltip, and comparison lines |
-| `components/kiln/CompareFirings.tsx` | The "Compare with" chips, and the hook that tracks and loads compared firings |
+| `components/kiln/CompareFirings.tsx` | The "Compare with past firings" button and its chips, and the hook that tracks and loads compared firings |
 | `components/kiln/ReadingsTable.tsx` | The readings as a table, with adjustable spacing, sorting and CSV download |
 | `components/kiln/KilnCalculator.tsx` | Estimates how long until a temperature, and how hot it'll be later |
 | `components/kiln/FiringCard.tsx` | A past firing's tile in the grid |
+| `components/kiln/FiringAbout.tsx` | "About this firing": the firing's name and description, and the editor's form for them |
 | `components/kiln/useFiringJournal.ts` | Loads and polls the shown firing's notes and photos, with the editor's token if logged in |
 | `components/kiln/FiringNotes.tsx` | The notes list, the add and edit form, and `numberPinnedNotes` for the chart's markers |
 | `components/kiln/FiringPhotos.tsx` | The photo grid, the upload form, and the full-size viewer |
@@ -40,14 +41,14 @@ side, and [the API docs](../../pi/docs/api/website-backend-api.md#kiln) for the 
 ## Views
 
 - **`/kiln`**: the live view. Status line, a "What's this?" dropdown saying who it's for and how the
-  readings get here, current temperature, rise over the last 30 minutes and
-  hour, firing time, peak, time to peak, and the current firing's curve
+  readings get here, current temperature, rate of change (one stat, with a "30 min / 1 hr" toggle
+  for its window, starting on 30 min), firing time, peak, time to peak, and the current firing's curve
 - **`/kiln?firing=<id>`**: one firing, with its peak, duration, time to peak, start and finish. It's a query
   parameter rather than a path because a static export can't generate pages for firings that
   don't exist yet
 
-**Time to peak** runs from the firing's first reading to its hottest one (`peak_at`), and its label
-gives the first reading's temperature, since logging can start partway up. In the live view it says
+**Time to peak** runs from the firing's first reading to its hottest one (`peak_at`), and the small
+print under it gives the first reading's temperature, since logging can start partway up. In the live view it says
 "Still climbing" while the 30 minute rate is positive, because the peak isn't final yet.
 
 Both show the past firings grid. The status line separates live, no firing in progress, probe
@@ -82,8 +83,11 @@ a fault or there's a hole in the data, rather than drawing a slope across it.
 
 ### Comparing firings
 
-A "Compare with" row of chips sits above the chart, one per other firing, in both views. Turning
-one on draws it over the main curve. Up to 3 at once, since more lines get hard to tell apart.
+A "Compare with past firings" button sits above the chart, in both views. It's closed to start, so
+the chips don't crowd the chart. Opening it shows a chip per other firing, and turning one on draws
+it over the main curve straight away. Up to 3 at once, since more lines get hard to tell apart.
+While it's open the button says "Done". Closed with comparisons on, it says "Comparing 2, change",
+and the legend names what's drawn.
 
 - **Lined up by starting temperature**: logging can start partway into a firing, so start times
   alone don't line firings up. With any comparison on, the firing whose first reading was coldest
@@ -119,6 +123,17 @@ logs it out everywhere straight away. The token's kept in localStorage under
 page logs out and shows the login again. Logging in or out reloads the notes and photos, to add or
 drop the private ones.
 
+**Name and description**: "About this firing" sits right above the chart, on whichever firing is
+showing, so Jude can name one while it's going or after. Logged in, he gets "Name this firing" (or
+"Edit name and description"), which opens a name field (up to 100 characters) and a description
+box. Blank clears either one. Both are always public, like the firing, so there's no private
+toggle. Saving updates the page straight away rather than waiting for the next poll. The name
+replaces the date wherever a firing's named: a past firing's page title, the compare chips, the
+chart legend (`firingLabel` in `kilnFormat.ts`), and it's added above the date on its card. In the
+live view the section shows the name, since the title there is "Kiln". In a past firing's view the
+name's already the title, so the section only shows the description. Viewers who aren't logged in
+only see the section when there's something in it.
+
 **Notes**: the form has the text, then "When": General (about the whole firing), Right now, or
 Pick a time (a date and time in the viewer's timezone), then "Who sees it": Private or Public.
 New notes start private. The list puts general notes first, then pinned ones in time order. Each
@@ -139,7 +154,8 @@ New photos start private. Tiles are square thumbnails, and clicking one opens it
 or a click closes it). Public photos load straight from their url. Private ones need the token,
 which an `img` tag can't send, so they're fetched and shown from a blob url instead.
 
-**On a phone**: Jude mostly uses this from his phone. Under 640px the form labels sit above their
+**On a phone**: Jude mostly uses this from his phone, and so do most viewers. Under 640px the
+stats sit in two even columns (current temperature takes a full row), with smaller numbers. A past firing card's peak and duration go on their own lines. The form labels sit above their
 chips, the main buttons stretch across the form, and the login fields go full width. On touch
 screens (`pointer: coarse`) every chip, button and text action is at least 44px tall.
 

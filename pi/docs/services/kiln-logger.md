@@ -72,7 +72,7 @@ Everything's in the backend's SQLite database, and nothing gets deleted:
 - **`kiln_readings`**: every raw reading, one row each, 17,280 rows per day of logging. This is the
   permanent record. Graphs are drawn from it, so there are no saved images, and later analysis can
   use the full data
-- **`kiln_firings`**: one row per firing, a time range plus its peak
+- **`kiln_firings`**: one row per firing, a time range plus its peak, and Jude's name and description for it
 - **`kiln_notes`**, **`kiln_photos`**: Jude's notes and photos on a firing, and **`kiln_editors`**
   his login. See [the API docs](../api/website-backend-api.md#kiln-journal)
 

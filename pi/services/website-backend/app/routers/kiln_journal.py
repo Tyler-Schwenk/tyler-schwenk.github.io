@@ -1,7 +1,7 @@
 """
-Kiln journal router -- Jude's notes and photos on firings, and the login he writes them with.
+Kiln journal router -- Jude's names, notes and photos on firings, and the login he writes them with.
 
-A note is either general (about the whole firing) or pinned to a moment in it, and a photo
+A firing's name and description are always public, since the firing itself is. A note is either general (about the whole firing) or pinned to a moment in it, and a photo
 is usually of what came out. Each one is public or private, and that can be flipped later.
 
 Who can do what:
@@ -31,7 +31,15 @@ from app.models import KilnEditor, KilnFiring, KilnNote, KilnPhoto
 from app.rate_limit import LOGIN_RATE_LIMIT, limiter
 from app.routers.auth import create_access_token, verify_password
 from app.routers.kiln import PUBLIC_READ_RATE_LIMIT
-from app.schemas import KilnNoteCreate, KilnNoteRead, KilnNoteUpdate, KilnPhotoRead, KilnPhotoUpdate
+from app.schemas import (
+    KilnFiringRead,
+    KilnFiringUpdate,
+    KilnNoteCreate,
+    KilnNoteRead,
+    KilnNoteUpdate,
+    KilnPhotoRead,
+    KilnPhotoUpdate,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -116,6 +124,31 @@ def login(
         )
     token = create_access_token(kiln_editor_subject(editor.username), scope=KILN_EDITOR_SCOPE)
     return {"access_token": token, "token_type": "bearer"}
+
+
+@router.patch("/firings/{firing_id}", response_model=KilnFiringRead, dependencies=[Depends(require_kiln_editor)])
+def update_firing(firing_id: int, changes: KilnFiringUpdate, db: Session = Depends(get_db)) -> KilnFiring:
+    """
+    Names or describes a firing, during it or after. Kiln editor only. Both are public.
+
+    Args:
+        firing_id: The firing's id.
+        changes: Only the fields sent change. Null or blank clears one.
+        db: Database session.
+
+    Returns:
+        KilnFiringRead: The firing as it is now.
+
+    Raises:
+        HTTPException: 404 if there's no firing with that id.
+    """
+    firing = _get_firing(db, firing_id)
+    for field, value in changes.model_dump(exclude_unset=True).items():
+        setattr(firing, field, value)
+    db.commit()
+    db.refresh(firing)
+    logger.info(f"kiln journal: updated firing {firing_id}'s name or description")
+    return firing
 
 
 @router.get("/firings/{firing_id}/notes", response_model=list[KilnNoteRead])
