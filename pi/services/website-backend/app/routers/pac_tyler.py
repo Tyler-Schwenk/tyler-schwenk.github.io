@@ -1,10 +1,10 @@
 """
 Pac-Tyler router for serving Strava activity data.
 
-Serves the GeoJSON track file and derived activity dataset produced by the
-pac-tyler-updater. That updater is archived (Strava cut off free-tier API
-access in June 2026), so these files are a frozen snapshot rather than a
-daily feed. Data lives at PAC_TYLER_DATA_DIR on the host, mounted into the
+Serves the GeoJSON track file, derived activity dataset and street coverage
+summary produced by the pac-tyler-updater. The Strava fetch is archived
+(Strava cut off free-tier API access in June 2026), so these files are a
+frozen snapshot rather than a daily feed. Data lives at PAC_TYLER_DATA_DIR on the host, mounted into the
 container as a read-only volume.
 """
 
@@ -19,6 +19,7 @@ router = APIRouter(prefix="/pac-tyler", tags=["Pac-Tyler"])
 
 GEOJSON_FILENAME = "cleaned_output.geojson"
 ACTIVITIES_FILENAME = "pac-tyler-activities.json"
+COVERAGE_FILENAME = "pac-tyler-coverage.json"
 
 
 def _get_data_file(filename: str) -> Path:
@@ -66,4 +67,19 @@ async def get_activities() -> FileResponse:
         FileResponse: JSON file with activity list and summary stats.
     """
     path = _get_data_file(ACTIVITIES_FILENAME)
+    return FileResponse(path, media_type="application/json")
+
+
+@router.get("/coverage", summary="Street coverage summary")
+async def get_coverage() -> FileResponse:
+    """
+    Return what percent of San Diego's streets have been ridden.
+
+    written by the updater's update_coverage.py.
+
+    Returns:
+        FileResponse: JSON with percent_ridden, ridden/total miles, and a
+            per-highway-type breakdown.
+    """
+    path = _get_data_file(COVERAGE_FILENAME)
     return FileResponse(path, media_type="application/json")
