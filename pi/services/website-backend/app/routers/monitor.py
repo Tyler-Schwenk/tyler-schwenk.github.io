@@ -12,12 +12,11 @@ See pi/docs/services/monitor-agent.md.
 import hmac
 import logging
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
-
 from app.config import settings
 from app.monitor import store
 from app.rate_limit import limiter
 from app.schemas import MonitorReport, MonitorState
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 
 logger = logging.getLogger(__name__)
 

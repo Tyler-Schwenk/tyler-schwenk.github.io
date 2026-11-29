@@ -17,7 +17,7 @@ The counts live in the website backend on fart-pi. See
 | File | What it does |
 |---|---|
 | `app/flies/page.tsx` | Route and metadata |
-| `app/flies/flyKillsApi.ts` | The people (`FLY_KILLERS`, which has to match `FlyKiller` in the backend's `schemas.py`), types, and fetchers for `/fly-kills` |
+| `app/flies/flyKillsApi.ts` | The people (`FLY_KILLERS`, which has to match `FlyKiller` in the backend's `app/schemas/fly_kills.py`), types, and fetchers for `/fly-kills` |
 | `app/flies/flyPile.ts` | Lays out the pile. No React |
 | `lib/useFlyKills.ts` | Loads and polls the tally, and applies clicks straight away |
 | `components/flies/FlyKillCounter.tsx` | Page layout: wall, scoreboard, floor. `display` renders it read-only for `/display` |
@@ -79,7 +79,7 @@ Falling flies pass over the scoreboard, so the floor doesn't clip them. `.room` 
 
 ## Adding someone
 
-Add the name to `FlyKiller` in `pi/services/website-backend/app/schemas.py` and to
+Add the name to `FlyKiller` in `pi/services/website-backend/app/schemas/fly_kills.py` and to
 `FLY_KILLERS` and `FLY_KILLER_NAMES` in `app/flies/flyKillsApi.ts`, deploy the backend, then
 push the site. The scoreboard is 2 columns on phones and 4 from 768px up, so a fifth person
 would want a grid change too.

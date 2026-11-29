@@ -4,8 +4,8 @@ Configuration settings for Website Backend API.
 Loads environment variables and provides typed configuration objects.
 """
 
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from typing import List
 
 
 class Settings(BaseSettings):
@@ -119,7 +119,7 @@ class Settings(BaseSettings):
     API_DESCRIPTION: str = "Backend API for Public Square (forum) and photo galleries"
 
     @property
-    def cors_origins_list(self) -> List[str]:
+    def cors_origins_list(self) -> list[str]:
         """Parse CORS origins from comma-separated string."""
         if not self.CORS_ORIGINS:
             return []

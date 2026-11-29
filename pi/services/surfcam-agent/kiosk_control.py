@@ -14,7 +14,6 @@ so every morning starts on the standard rotation. an agent restart clears it too
 import re
 import threading
 import time
-from typing import Optional
 
 # key names the pages understand. xbindkeys maps the physical keys onto these
 # (see setup-displaytop.sh): tab, esc, backspace, ] and [, the digit row, and b (the
@@ -65,7 +64,7 @@ class ControlLog:
         self._version = 0
         self._session_ms = now_ms()
         self._events: list[dict] = []
-        self._presets: dict[str, Optional[str]] = dict.fromkeys(PRESET_SCREENS)
+        self._presets: dict[str, str | None] = dict.fromkeys(PRESET_SCREENS)
         # bumps on log changes and preset reports alike: what the remote push waits on
         self._push_version = 0
 
@@ -87,7 +86,7 @@ class ControlLog:
             self._push_version += 1
             self._changed.notify_all()
 
-    def set_preset(self, name: Optional[str], screen: str) -> None:
+    def set_preset(self, name: str | None, screen: str) -> None:
         """records the milkdrop preset playing on a screen (None when milkdrop closes there).
 
         args:

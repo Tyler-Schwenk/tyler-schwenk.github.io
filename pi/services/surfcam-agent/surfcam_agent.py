@@ -52,7 +52,6 @@ import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import Optional
 
 from kiosk_control import CONTROL_KEYS, PRESET_SCREENS, ControlLog
 from remote_control import start_remote_control
@@ -89,9 +88,9 @@ class Cam:
     """
 
     spot: SurfSpot
-    page_url: Optional[str] = None
-    stream_url: Optional[str] = None
-    referrer: Optional[str] = None
+    page_url: str | None = None
+    stream_url: str | None = None
+    referrer: str | None = None
 
 
 def surfline_cam(alias: str, spot: SurfSpot) -> Cam:
@@ -210,7 +209,7 @@ _state_lock = threading.Lock()
 # is orphaned: its socket gets taken over, so stop can never reach it
 _cam_locks = {cam: threading.Lock() for cam in CAMS}
 # cam -> token of the page mount that last asked to show it (see stop_player)
-_shown_tokens: dict[str, Optional[str]] = {}
+_shown_tokens: dict[str, str | None] = {}
 # stands in for "no entry" when a token itself may be None
 _NOT_SHOWN = object()
 control_log = ControlLog()
@@ -453,7 +452,7 @@ def terminate_process(process: subprocess.Popen) -> None:
         process.kill()
 
 
-def stop_player(cam: str, token: Optional[str] = None) -> None:
+def stop_player(cam: str, token: str | None = None) -> None:
     """kills a cam's mpv if it's running. safe to call when nothing's running.
 
     a stop carrying the token of an older show is ignored: the page's stop for a cam it's
@@ -575,13 +574,13 @@ def wait_for_first_frame(cam: str) -> None:
     )
 
 
-def is_shown_for(cam: str, token: Optional[str]) -> bool:
+def is_shown_for(cam: str, token: str | None) -> bool:
     """true while the show with this token is still the one the page wants up."""
     with _state_lock:
         return _shown_tokens.get(cam, _NOT_SHOWN) == token
 
 
-def show_player(cam: str, token: Optional[str] = None, claim: bool = True) -> None:
+def show_player(cam: str, token: str | None = None, claim: bool = True) -> None:
     """unpauses a cam's mpv and brings it fullscreen once it has a picture. prepares it first if needed.
 
     if the cam is stopped while it's starting up, its window is never brought up.
@@ -622,7 +621,7 @@ def show_player(cam: str, token: Optional[str] = None, claim: bool = True) -> No
         threading.Thread(target=restart_if_dropped, args=(cam, token, process), daemon=True).start()
 
 
-def restart_if_dropped(cam: str, token: Optional[str], process: subprocess.Popen) -> None:
+def restart_if_dropped(cam: str, token: str | None, process: subprocess.Popen) -> None:
     """waits for a shown cam's mpv to exit, and shows the cam again if it wasn't stopped on purpose.
 
     a held cam can stay up for hours, long enough for the stream to drop or its url
@@ -751,7 +750,7 @@ class AgentHandler(BaseHTTPRequestHandler):
         control_log.set_preset(preset if isinstance(preset, str) else None, screen)
         self._send_json(200, {"ok": True})
 
-    def _run_cam_action(self, path: str, token: Optional[str]) -> None:
+    def _run_cam_action(self, path: str, token: str | None) -> None:
         """runs prepare/show/stop for a cam, from a /cams/<cam>/<action> path.
 
         args:

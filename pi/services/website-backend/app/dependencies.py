@@ -17,16 +17,14 @@ turning a guest off (scripts/create_dj_guest.py --disable) works straight away.
 """
 
 from dataclasses import dataclass
-from typing import Optional
-
-from fastapi import Depends, HTTPException, status
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from jose import JWTError, jwt
-from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import get_db
 from app.models import DjGuest, KilnEditor
+from fastapi import Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from jose import JWTError, jwt
+from sqlalchemy.orm import Session
 
 # the scope claim on kiln editor tokens, and how their subject starts (the username
 # follows). admin tokens have no scope at all
@@ -179,7 +177,7 @@ def require_kiln_editor(
 
 
 def is_admin(
-    credentials: Optional[HTTPAuthorizationCredentials] = Depends(optional_bearer_scheme),
+    credentials: HTTPAuthorizationCredentials | None = Depends(optional_bearer_scheme),
 ) -> bool:
     """
     Says whether a request to a public endpoint comes from the admin, so it can see
@@ -203,7 +201,7 @@ def is_admin(
 
 
 def is_kiln_editor(
-    credentials: Optional[HTTPAuthorizationCredentials] = Depends(optional_bearer_scheme),
+    credentials: HTTPAuthorizationCredentials | None = Depends(optional_bearer_scheme),
     db: Session = Depends(get_db),
 ) -> bool:
     """

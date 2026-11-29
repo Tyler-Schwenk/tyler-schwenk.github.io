@@ -19,14 +19,17 @@ import logging
 from dataclasses import asdict
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
-from fastapi.responses import FileResponse
-from sqlalchemy.orm import Session
-
 from app.config import settings
 from app.database import get_db
 from app.dependencies import require_admin
-from app.dj_room import CheckIn, RoomFullError, RoomLookTakenError, RoomNameTakenError, hash_key, live_room
+from app.dj_room import (
+    CheckIn,
+    RoomFullError,
+    RoomLookTakenError,
+    RoomNameTakenError,
+    hash_key,
+    live_room,
+)
 from app.dj_stream import watcher
 from app.image_utils import delete_photo_files, store_photo
 from app.models import DjRoomPhoto, DjRoomVisit, DjRoomVisitPhoto
@@ -41,6 +44,9 @@ from app.schemas import (
     DjRoomPerson,
     DjRoomPhotoRead,
 )
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
+from fastapi.responses import FileResponse
+from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
 
@@ -162,7 +168,7 @@ async def get_room() -> DjRoom:
 
 @router.post("", response_model=DjRoom)
 @limiter.limit(ROOM_CHECK_IN_RATE_LIMIT)
-async def check_in(request: Request, check_in: DjRoomCheckIn, db: Session = Depends(get_db)) -> DjRoom:
+def check_in(request: Request, check_in: DjRoomCheckIn, db: Session = Depends(get_db)) -> DjRoom:
     """
     Puts this browser in the room under its name and look (or keeps it there), saves it
     to their visit, and returns the room.
@@ -208,7 +214,7 @@ async def check_in(request: Request, check_in: DjRoomCheckIn, db: Session = Depe
 
 
 @router.post("/leave", status_code=status.HTTP_204_NO_CONTENT)
-async def leave(leave: DjRoomLeave, db: Session = Depends(get_db)) -> None:
+def leave(leave: DjRoomLeave, db: Session = Depends(get_db)) -> None:
     """
     Takes this browser out of the room right away, for when the page closes, instead of
     waiting for its check-ins to time out. Their visit ends now.

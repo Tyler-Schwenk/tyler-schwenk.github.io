@@ -24,7 +24,6 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 import bcrypt
-
 from app.config import settings
 from app.database import SessionLocal, init_db
 from app.models import DjGuest

@@ -21,11 +21,6 @@ from dataclasses import asdict
 from pathlib import Path
 
 import bcrypt
-from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
-from fastapi.responses import FileResponse
-from fastapi.security import OAuth2PasswordRequestForm
-from sqlalchemy.orm import Session
-
 from app.config import settings
 from app.database import get_db
 from app.dependencies import DJ_GUEST_SCOPE, dj_guest_subject, require_dj_guest
@@ -34,6 +29,10 @@ from app.models import DjGuest, DjGuestPhoto
 from app.rate_limit import LOGIN_RATE_LIMIT, limiter
 from app.routers.auth import create_access_token, verify_password
 from app.schemas import DjGuestMe, DjGuestPasswordChange, DjGuestUpdate
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
+from fastapi.responses import FileResponse
+from fastapi.security import OAuth2PasswordRequestForm
+from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
 

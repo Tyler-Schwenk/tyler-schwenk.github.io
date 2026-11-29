@@ -8,14 +8,13 @@ taking one back deletes that person's newest kill.
 
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
-from sqlalchemy import func
-from sqlalchemy.orm import Session
-
 from app.database import get_db
 from app.models import FlyKill
 from app.rate_limit import limiter
 from app.schemas import FLY_KILLERS, FlyKiller, FlyKillerCount, FlyKillTally
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from sqlalchemy import func
+from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
 
@@ -43,7 +42,7 @@ def build_tally(db: Session) -> FlyKillTally:
 
 
 @router.get("", response_model=FlyKillTally)
-async def get_fly_kills(db: Session = Depends(get_db)) -> FlyKillTally:
+def get_fly_kills(db: Session = Depends(get_db)) -> FlyKillTally:
     """
     Everyone's fly kills.
 
@@ -58,7 +57,7 @@ async def get_fly_kills(db: Session = Depends(get_db)) -> FlyKillTally:
 
 @router.post("/{killer}", response_model=FlyKillTally, status_code=status.HTTP_201_CREATED)
 @limiter.limit(FLY_KILL_WRITE_RATE_LIMIT)
-async def add_fly_kill(request: Request, killer: FlyKiller, db: Session = Depends(get_db)) -> FlyKillTally:
+def add_fly_kill(request: Request, killer: FlyKiller, db: Session = Depends(get_db)) -> FlyKillTally:
     """
     Logs a kill for someone.
 
@@ -80,7 +79,7 @@ async def add_fly_kill(request: Request, killer: FlyKiller, db: Session = Depend
 
 @router.delete("/{killer}", response_model=FlyKillTally)
 @limiter.limit(FLY_KILL_WRITE_RATE_LIMIT)
-async def remove_fly_kill(request: Request, killer: FlyKiller, db: Session = Depends(get_db)) -> FlyKillTally:
+def remove_fly_kill(request: Request, killer: FlyKiller, db: Session = Depends(get_db)) -> FlyKillTally:
     """
     Takes back someone's newest kill, for misclicks.
 

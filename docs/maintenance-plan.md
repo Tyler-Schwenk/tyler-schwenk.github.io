@@ -1,1033 +1,545 @@
 # Maintenance Plan
 
-Working document. Each task below is self-contained and independently
-verifiable. Delete this file once every task is checked off — per the repo
-docs policy, docs describe how the system works today, not planned changes.
+Working document from a repo-wide audit. Each task is meant to be handed to
+one agent session on its own. Delete this file once every task is checked
+off: per the repo docs policy, docs describe how the system works today, not
+planned work.
 
-Tasks are ordered so that earlier ones make later ones safer. Do them in
-order unless a task says otherwise.
+## Status
 
----
+Check a task off here when its "Done when" is met and verified.
 
-## Ground rules for whoever executes this
+Phase 1: Guardrails
+- [x] T1. Ruff config and safe autofix
+- [x] T2. CI checks for `pi/`
+- [x] T3. CI runtime bump, Dependabot, version alignment
+- [x] T4. Claude Code verification hooks
+- [x] T5. Repo hygiene and duplicated docs
+- [ ] T6. Consolidate the backend API docs
 
-Read this whole section before touching a file.
+Phase 2: Backend
+- [x] T7. Backend smoke test suite
+- [ ] T8. Stop blocking the event loop with sync DB calls
+- [x] T9. Versioned schema migrations
+- [x] T10. Split `models.py` and `schemas.py` by feature
 
-1. **Line numbers in this doc will drift.** They were accurate when written.
-   Once you edit a file, every line number below it shifts. Always locate
-   code by searching for the quoted anchor text, never by jumping to a line
-   number.
-2. **Read the entire file before editing it.** Repo rule. Non-negotiable for
-   the larger files (`PacTylerMapClient.tsx` is 1437 lines).
-3. **One task per change set.** Finish a task, verify it, then start the
-   next. Do not batch unrelated edits.
-4. **Never run git commands.** No commit, no push, no branch, no stash. Make
-   the edits and stop. All git operations belong to Tyler.
-5. **Verify before marking done.** Every task has a "Verify" block. Run it.
-   If it fails, fix it before moving on.
-6. **If a task's anchor text is not found**, or the code looks materially
-   different from what's quoted here, stop and report it rather than
-   improvising. The file changed since this plan was written.
-7. **Do not "fix" anything not listed here.** No opportunistic refactors, no
-   reformatting, no renaming. Scope creep on a plan like this is how
-   regressions get in.
-8. **No emojis** anywhere in code, comments, or docs. Repo rule.
-9. Comments explain *why*, not *what*. Casual lowercase, contractions fine.
-10. Constants carrying units get unit suffixes: `_s`, `_ms`, `_px`, `_m`.
+Phase 3: Frontend
+- [ ] T11. Shared fetch helper
+- [ ] T12. Move inline fetches into feature API modules
+- [ ] T13. Consolidate polling
+- [ ] T14. Feature code co-location
+- [ ] T15. Split `PacTylerMapClient.tsx`
+- [ ] T16. Unit tests for pure frontend logic
 
-### Baseline commands
-
-Run from `website/`:
-
-```bash
-npx tsc --noEmit     # must exit 0, and did at plan time
-npx eslint           # 19 errors / 11 warnings at plan time
-```
-
-There is no Python test suite and no Python linter configured yet
-(see T14). For backend changes, verify by importing the app:
-
-```bash
-cd pi/services/website-backend
-python -c "from app.main import app; print('ok')"
-```
-
-That requires the backend deps installed. If they aren't available locally,
-say so in your report rather than skipping verification silently.
+Phase 4: Needs Tyler
+- [ ] T17. Get unused large media out of the repo
 
 ---
 
-## Phase 1 — Correctness and guardrails
+## Rules for the agent doing a task
 
-Do this phase first. T2 is what stops the next T1 from going unnoticed.
+1. **Do exactly one task.** Do only the task you were given. Don't fix other
+   things you notice; list them in your report instead.
+2. **Read CLAUDE.md first.** All of its rules apply: no emojis, no magic
+   numbers, casual lowercase docstrings and comments, and read the whole file
+   before editing it.
+3. **Read the relevant docs** (`website/docs/`, `pi/docs/`) before you change
+   code, and update them after if the behavior or structure changed.
+4. **No git commands.** No commit, push, branch, stash, `git rm` or
+   `git mv`. Make plain file changes and stop. Tyler handles git.
+5. **Find code by searching, never by line number.** Line numbers drift. If
+   the code doesn't match what a task describes, stop and report. Don't
+   improvise.
+6. **Behavior stays the same** unless the task says otherwise. These are
+   cleanups, not features.
+7. **Verify before reporting.** Run every command in the task's "Verify"
+   section. If something can't be run here (for example, it needs the Pi),
+   say so explicitly. Don't skip it silently.
+8. **Check off the task** in the Status list above when it's done. End with
+   a short report: what changed, the verify output, and anything Tyler needs
+   to do (deploy, test in a browser, decide something).
 
-### T1. Fix the conditional `useState` crash
-
-**File:** `website/components/PacTylerMapClient.tsx`
-**Severity:** high — this can crash the Pac-Tyler page at runtime.
-
-`MonthlyDistanceChart` returns early when `data` is empty, then calls
-`useState` after that return. When `data` flips between empty and non-empty
-across renders, React throws "Rendered more hooks than during the previous
-render" and the page dies. Hooks must run in the same order every render.
-
-Find this block (anchor: `function MonthlyDistanceChart({`):
-
-```tsx
-}: MonthlyDistanceChartProps) {
-  if (data.length === 0) {
-    return null;
-  }
-
-  const maxMiles = Math.max(...data.map((point) => point.miles));
-  const points = buildChartPoints(data, maxMiles);
-  const path = buildChartPath(points);
-  const tickIndices = buildTickIndices(data.length);
-  const yTickStep = maxMiles / CHART_Y_TICK_COUNT;
-  const [hoveredPoint, setHoveredPoint] = useState<{
-    key: string;
-    label: string;
-    miles: number;
-    x: number;
-    y: number;
-  } | null>(null);
-```
-
-Replace with — note the `useState` now sits above the early return, and the
-derived values move below it:
-
-```tsx
-}: MonthlyDistanceChartProps) {
-  // must run before any early return -- hooks have to be called in the same
-  // order on every render, and this component renders nothing when empty
-  const [hoveredPoint, setHoveredPoint] = useState<{
-    key: string;
-    label: string;
-    miles: number;
-    x: number;
-    y: number;
-  } | null>(null);
-
-  if (data.length === 0) {
-    return null;
-  }
-
-  const maxMiles = Math.max(...data.map((point) => point.miles));
-  const points = buildChartPoints(data, maxMiles);
-  const path = buildChartPath(points);
-  const tickIndices = buildTickIndices(data.length);
-  const yTickStep = maxMiles / CHART_Y_TICK_COUNT;
-```
-
-**Verify:** `npx eslint components/PacTylerMapClient.tsx` reports no
-`react-hooks/rules-of-hooks` error. `npx tsc --noEmit` exits 0.
+Baseline at plan time, from `website/`: `npx tsc --noEmit` passes, and
+`npx eslint` reports 0 errors and 4 warnings. From the repo root:
+`ruff check pi/` reports 503 findings.
 
 ---
 
-### T2. Make CI actually check the code
+## Phase 1: Guardrails
 
-**File:** `.github/workflows/deploy.yml`
+Do these first. They're cheap, and they catch the mistakes the later tasks
+could otherwise introduce.
 
-The workflow installs deps, builds, and deploys. It never type-checks or
-lints, which is how 19 lint errors accumulated unnoticed. Add both steps
-between "Install dependencies" and "Build with Next.js".
+### T1. Ruff config and safe autofix
 
-Find the anchor `- name: Install dependencies` and insert after that step's
-`run:` line:
+**Why:** `pi/pyproject.toml` configures ruff, but the 503 findings get
+ignored because they're mostly noise. 128 of them are `B008` false
+positives: FastAPI's `Depends()` / `Query()` / `File()` in default
+arguments is the intended pattern.
 
-```yaml
-      - name: Type check
-        working-directory: ./website
-        run: npm run type-check
+**Do:**
+- In `pi/pyproject.toml`, keep `B008` enabled but tell it about FastAPI's
+  callables via
+  `[tool.ruff.lint.flake8-bugbear] extend-immutable-calls = [...]`
+  (`fastapi.Depends`, `fastapi.Query`, `fastapi.File`, `fastapi.Form`,
+  `fastapi.Header`, `fastapi.Path`, `fastapi.Body`, `fastapi.Cookie`).
+- Run `ruff check pi/ --fix` (safe fixes only, never `--unsafe-fixes`).
+  This handles the import sorting and the `Optional[X]` -> `X | None` /
+  `List` -> `list` rewrites.
+- Fix the remaining handful by hand (`B904`, `E712`, `B905`, and any `B008`
+  that's genuinely a bug). For `E712` in SQLAlchemy filters
+  (`Model.col == True`), use `Model.col.is_(True)`. Don't drop the
+  comparison, because SQLAlchemy needs it.
+- Some services run on Python older than 3.11 (castpi's Pi OS, displaytop's
+  Ubuntu). Before relying on newer syntax there, check each service's README
+  or docs for its Python version. `X | None` needs 3.10+. If a service runs
+  older than that, add a per-directory `target-version` override instead.
 
-      - name: Lint
-        working-directory: ./website
-        run: npm run lint
-```
+**Verify:** `ruff check pi/` reports 0 findings. Run
+`python -c "from app.main import app"` from
+`pi/services/website-backend` if its deps are installed. Run
+`python -m py_compile` on every changed file.
 
-Keep the existing indentation (6 spaces before `- name`). Do not change any
-other step.
+**Done when:** `ruff check pi/` is clean and nothing behaves differently.
 
-Note this gates deploys: once merged, a type error or lint *error* fails the
-build and the site does not deploy. That is the point. Warnings do not fail
-the build.
+### T2. CI checks for `pi/`
 
-**Verify:** the file is valid YAML —
-`python -c "import yaml,sys; yaml.safe_load(open('.github/workflows/deploy.yml')); print('ok')"`.
-Confirm the two new steps sit inside the `build` job's `steps:` list, at the
-same indent level as the steps around them.
+**Why:** CI only checks `website/`. Python changes deploy to the Pi with no
+check at all.
 
----
+**Depends on:** T1.
 
-### T3. Triage the `set-state-in-effect` lint errors
+**Do:**
+- Add `.github/workflows/pi-checks.yml`. Run it on push and pull_request
+  when `pi/**` changes, and keep it separate from `deploy.yml` so a Python
+  failure never blocks a website deploy.
+- Steps: set up Python 3.11 (it matches the backend Dockerfile), install
+  ruff, run `ruff check pi/`, then install
+  `pi/services/website-backend/requirements.txt` and run
+  `python -c "from app.main import app"` from that directory.
+- Watch out: the root `.gitignore` has a bare `deploy.yml` line.
+  `.github/workflows/deploy.yml` is still tracked because it was added
+  before that line. Don't name the new file `deploy.yml`. Note the line in
+  your report; don't remove it, since it may be guarding something else.
 
-**File:** `website/eslint.config.mjs`
+**Verify:** the YAML parses
+(`python -c "import yaml; yaml.safe_load(open('.github/workflows/pi-checks.yml'))"`).
+Run the workflow's commands locally and confirm they pass.
 
-**Read this reasoning before acting — do not skip to the edit.**
+**Done when:** the workflow exists, and its commands pass locally.
 
-Of the 19 lint errors, 18 are `react-hooks/set-state-in-effect` (the other is
-T1). This rule ships with the React 19 compiler and it is flagging two
-patterns here that are *not* actually bugs:
+### T3. CI runtime bump, Dependabot, version alignment
 
-- `components/Footer.tsx` picks a random fun fact in a mount effect. Doing
-  that during render instead would produce a server/client hydration
-  mismatch. The effect is the correct pattern.
-- The fetch effects in `app/gallery/page.tsx`, `app/garden/page.tsx`,
-  `app/public-square/page.tsx`, `app/public-square/thread/page.tsx`, and
-  `app/projects/ribbit-radar/page.tsx` call `setLoading(true)` before an
-  async fetch. Restructuring these properly means moving to a data-fetching
-  library or `use()` + Suspense, which is a real refactor, not a lint fix.
+**Why:** `deploy.yml` uses Node 20, which went end-of-life in April 2026.
+Nothing flags outdated dependencies. `eslint-config-next` is pinned to
+16.0.10 while `next` is `^16.1.6`.
 
-So: **do not rewrite these components.** Downgrade the rule to a warning so
-CI (T2) gates on genuine errors, and leave the refactor as future work.
+**Do:**
+- In `.github/workflows/deploy.yml`, change `node-version` to `'22'`.
+- Add `.github/dependabot.yml` with a monthly schedule for: `npm` in
+  `/website`, `pip` in `/pi/services/website-backend`, and
+  `github-actions` in `/`. Group the npm minor and patch updates into one
+  PR so it isn't noisy.
+- In `website/`, align `eslint-config-next` with the installed `next`
+  version (check `npm ls next`).
 
-Find the anchor `const eslintConfig = defineConfig([` and change the array
-so the rule override comes after the two spread configs:
+**Verify:** from `website/`, run `npm install`, `npx tsc --noEmit`,
+`npx eslint` (still 0 errors) and `npm run build`. Both YAML files parse.
 
-```js
-const eslintConfig = defineConfig([
-  ...nextVitals,
-  ...nextTs,
-  {
-    rules: {
-      // the react compiler flags every setState-in-effect, including two
-      // patterns we want: Footer's random fact (doing it during render
-      // would cause a hydration mismatch) and the setLoading(true) that
-      // precedes each page's async fetch. warn so CI still gates on real
-      // errors; revisit if we ever move fetching to Suspense.
-      "react-hooks/set-state-in-effect": "warn",
-    },
-  },
-  // Override default ignores of eslint-config-next.
-  globalIgnores([
-    // Default ignores of eslint-config-next:
-    ".next/**",
-    "out/**",
-    "build/**",
-    "next-env.d.ts",
-  ]),
-]);
-```
+**Done when:** the build passes on the new versions and Dependabot is
+configured.
 
-**Verify:** `npx eslint` exits with **0 errors**. Warnings are expected and
-fine. If any error remains, it is a real one — report it, do not silence it.
+### T4. Claude Code verification hooks
 
----
+**Why:** CLAUDE.md requires type checking and linting after every edit, but
+that relies on the agent remembering. A hook makes it automatic. All work on
+this repo happens through Claude Code.
 
-### T4. Clear the unused-variable warnings
+**Do:**
+- Load the `update-config` skill first. It has the hook format.
+- Add a committed `.claude/settings.json` (`settings.local.json` is
+  gitignored and stays personal) with a `PostToolUse` hook on `Edit|Write`
+  that:
+  - for `website/**/*.ts(x)`: runs `npx eslint <file>` from `website/`
+  - for `pi/**/*.py`: runs `ruff check <file>`
+  - surfaces failures back to the agent and ignores every other file type.
+- Put the hook's logic in a small script under `.claude/hooks/` instead of
+  inlining shell in the JSON. Keep it fast: per file only, no full `tsc`.
+- Add one line to CLAUDE.md's "Mandatory Verification" section saying the
+  hook exists, and that `tsc --noEmit` still needs to run by hand before a
+  task is finished.
 
-Mechanical cleanup. Delete each unused binding, or prefix it with `_` if it's
-a deliberately-ignored destructured value. Do not delete anything that turns
-out to be referenced elsewhere in the file — check first.
+**Verify:** edit a `.tsx` file and a `.py` file with a deliberate lint
+error, and confirm the hook reports each one. Revert the deliberate errors.
 
-| File | Anchor |
-| --- | --- |
-| `website/app/events/data.ts` | `RSVP_NOTE_COMING_SOON`, `LOCATION_TBD`, `LOCATION_FLIER` |
-| `website/app/events/techno/page.tsx` | unused import on line ~5, plus two unused consts |
-| `website/app/gallery/page.tsx` | unused `Image` import on line 1 |
-| `website/app/mallard/confirm/page.tsx` | unused destructured value ~line 5 |
-| `website/app/projects/others/page.tsx` | two unused imports ~lines 4-5 |
+**Done when:** the hooks fire, catch real errors, and stay quiet on clean
+files.
 
-Run `npx eslint <file>` on each to see the exact name and line.
+### T5. Repo hygiene and duplicated docs
 
-For `app/events/data.ts` specifically: those three consts look like they were
-written for event entries that no longer use them. Confirm with
-`grep -n "RSVP_NOTE_COMING_SOON\|LOCATION_TBD\|LOCATION_FLIER" app/events/data.ts`
-— if the only hit is the declaration, delete it.
+**Why:** Stale and duplicated information sends future agents in the wrong
+direction.
 
-**Verify:** `npx eslint` shows no `@typescript-eslint/no-unused-vars`
-warnings. `npx tsc --noEmit` exits 0.
+**Do each, independently:**
+- `README.md`: remove the throwaway lines between the first paragraph and
+  `## Structure` (the "redeploy" and "6 7" lines). It's a public repo.
+- `website/package.json`: update `description` to describe the site as it
+  is now (a personal site plus home-server dashboards), not a "professional
+  portfolio".
+- `website/bikeinfo.csv`: nothing references it. Confirm with a grep, then
+  move it to `input/biking/` (gitignored) instead of deleting it.
+- `.github/copilot-instructions.md` is an outdated copy of CLAUDE.md, and
+  Copilot isn't used. Delete it, and delete
+  `"github.copilot.chat.codeGeneration.useInstructionFiles"` from
+  `.vscode/settings.json` (delete the file if that leaves it empty).
+- SSH and deploy info lives in three places that disagree (CLAUDE.md
+  Infrastructure, `docs/development.md`, `pi/docs/FORTYLER/README.md`). The
+  Wi-Fi IP in the last two is a stale DHCP address. Keep the canonical
+  copies in CLAUDE.md (addresses) and `pi/docs/internal/deployment.md`
+  (procedure). In `docs/development.md`, replace the manual
+  pull-and-compose steps with `pi/scripts/deploy.sh` (read that script
+  first). In the other two places, replace the duplicated blocks with links.
+- `pi/docs/FORTYLER/admin-upload-page.html`: check whether it's a
+  leftover from before the Next.js `/admin` page. If nothing current links
+  to it and `website/app/admin` replaces it, list it in your report as a
+  deletion candidate. Don't delete it.
 
----
+**Verify:** grep for each removed or moved file name to confirm no broken
+references remain.
 
-## Phase 2 — Shared frontend API module
+**Done when:** every item is done or explicitly reported.
 
-### T5. Create `website/lib/api.ts`
+### T6. Consolidate the backend API docs
 
-`API_BASE = "https://api.tyler-schwenk.com"` is currently declared in seven
-files and inlined in two more. Changing the API host means nine edits, and
-it makes pointing the frontend at a local backend impossible.
+**Why:** About 3,400 lines of hand-written API reference overlap each
+other: `pi/docs/api/website-backend-api.md` (about 2,000 lines),
+`pi/docs/api/video-api-reference.md`,
+`pi/docs/external/gallery-api-reference.md` and
+`pi/docs/external/frontend-integration.md`. FastAPI already serves an
+always-accurate schema at `https://api.tyler-schwenk.com/docs`.
+Hand-maintained request and response shapes go stale.
 
-Create a new file `website/lib/api.ts`:
+**Do:**
+- Read all four files and `pi/docs/README.md`.
+- Produce one `pi/docs/api.md` that covers what OpenAPI can't: the auth
+  model (admin JWT, the per-device tokens like `KIOSK_TOKEN` and
+  `KILN_TOKEN`, guest DJ logins), rate limits, upload conventions (chunked
+  video, HEIC), CORS, error format, and a one-line-per-router table of what
+  each router is for and who calls it. Link to `/docs` for the endpoint
+  shapes.
+- Delete the four old files and the now-empty folders. Update every link
+  to them: grep `website/docs`, `pi/docs`, CLAUDE.md and the READMEs.
 
-```ts
-/**
- * Shared base URL and URL builders for the fart-pi backend API.
- *
- * Everything that talks to the backend imports from here so the host lives
- * in exactly one place. Set NEXT_PUBLIC_API_BASE at build time to point a
- * local dev build at a local backend.
- */
+**Verify:** spot-check 3 behaviors described in the new doc against the
+router code. Grep for the old file names and confirm none remain.
 
-/** Backend API origin. Overridable for local development. */
-export const API_BASE =
-  process.env.NEXT_PUBLIC_API_BASE ?? "https://api.tyler-schwenk.com";
-
-/**
- * Build the URL for a gallery photo file.
- * @param photoId - Gallery photo ID.
- * @param thumbnail - Request the thumbnail instead of the original.
- * @returns Absolute URL to the image.
- */
-export function photoUrl(photoId: number, thumbnail = false): string {
-  const params = thumbnail ? "?thumbnail=true" : "";
-  return `${API_BASE}/galleries/photos/${photoId}/file${params}`;
-}
-
-/**
- * Build the URL for a recipe photo file.
- * @param photoId - Recipe photo ID.
- * @param thumbnail - Request the thumbnail instead of the original.
- * @returns Absolute URL to the image.
- */
-export function recipePhotoUrl(photoId: number, thumbnail = false): string {
-  const params = thumbnail ? "?thumbnail=true" : "";
-  return `${API_BASE}/recipes/photos/${photoId}/file${params}`;
-}
-
-/**
- * Build the streaming URL for a video.
- * @param videoId - Video ID.
- * @returns Absolute URL to the video stream.
- */
-export function videoStreamUrl(videoId: number): string {
-  return `${API_BASE}/videos/${videoId}/stream`;
-}
-
-/**
- * Build the thumbnail URL for a video.
- * @param videoId - Video ID.
- * @returns Absolute URL to the video thumbnail.
- */
-export function videoThumbnailUrl(videoId: number): string {
-  return `${API_BASE}/videos/${videoId}/thumbnail`;
-}
-```
-
-The `@/*` path alias already maps to the website root, so imports are
-`import { API_BASE } from "@/lib/api";`.
-
-**Verify:** `npx tsc --noEmit` exits 0.
+**Done when:** there's one API doc, no stale links, and nothing important
+was dropped. List anything you weren't sure about in the report.
 
 ---
 
-### T6. Migrate every caller to the shared module
+## Phase 2: Backend
 
-Replace the local declarations with imports. **One file at a time**, running
-`npx tsc --noEmit` after each. Do not change any fetch logic, error
-handling, or URL paths — this is a pure move.
+Everything here is under `pi/services/website-backend/`. Do T7 first: it's
+the safety net for T8 to T10.
 
-| File | Remove | Replace with |
-| --- | --- | --- |
-| `app/gallery/page.tsx` | `const API_BASE = ...` and the local `photoUrl` function | `import { API_BASE, photoUrl, videoStreamUrl, videoThumbnailUrl } from "@/lib/api";` |
-| `app/gallery/people/[category]/page.tsx` | `const API_BASE = ...` | `import { API_BASE, photoUrl } from "@/lib/api";` |
-| `app/garden/page.tsx` | `const API_BASE = ...` | `import { API_BASE, photoUrl, videoStreamUrl } from "@/lib/api";` |
-| `app/public-square/page.tsx` | `const API_BASE = ...` | `import { API_BASE } from "@/lib/api";` |
-| `app/public-square/thread/page.tsx` | `const API_BASE = ...` | `import { API_BASE } from "@/lib/api";` |
-| `components/EventRsvpForm.tsx` | `const API_BASE = ...` | `import { API_BASE } from "@/lib/api";` |
-| `components/kitchen/types.ts` | `export const API_BASE = ...` and the local `recipePhotoUrl` | re-export from `@/lib/api` (see below) |
-| `components/BikeQuiver.tsx` | `const ACTIVITIES_API_URL = "https://api.tyler-schwenk.com/pac-tyler/activities";` | `` const ACTIVITIES_API_URL = `${API_BASE}/pac-tyler/activities`; `` plus the import |
-| `components/PacTylerMapClient.tsx` | `const ACTIVITY_DATASET_URL = "https://api.tyler-schwenk.com/pac-tyler/activities";` and the inlined `"https://api.tyler-schwenk.com/pac-tyler/geojson"` in `loadGeoJSON` | named constants built from `API_BASE` (see below) |
+### T7. Backend smoke test suite
 
-Notes on the two awkward ones:
+**Why:** There are zero tests. Without them, no refactor below can be
+checked beyond "it imports".
 
-**`components/kitchen/types.ts`** — several kitchen components import
-`API_BASE` and `recipePhotoUrl` from `./types`. Don't touch those importers.
-Keep the names working by re-exporting:
+**Do:**
+- Add `requirements-dev.txt` (pin `pytest` and `httpx`) and a `tests/`
+  directory.
+- `tests/conftest.py`: read `app/config.py` and `app/database.py` first.
+  Point `DATABASE_URL` at a temp SQLite file and every media directory at
+  `tmp_path`, set the secrets to test values, all **before** importing
+  `app`. Give each test a fresh DB.
+- The app lifespan starts `dj_stream.watcher`. Make sure tests don't start
+  it, or that it stops cleanly. Read `app/dj_stream.py` and pick the least
+  invasive way. If that needs a small code change, keep it minimal and
+  explain it.
+- Write at least one test per router that hits a main read endpoint, plus:
+  admin-only endpoints return 401 without a token, login fails with bad
+  credentials, a public square post can be created and then listed, and
+  `/health` responds.
+- Add `pytest` to the T2 workflow if T2 is done.
+- Document how to run the tests in `pi/services/website-backend/README.md`.
 
-```ts
-export { API_BASE, recipePhotoUrl } from "@/lib/api";
-```
+**Verify:** `python -m pytest` passes from `pi/services/website-backend/`.
 
-Delete the old `const API_BASE` and the old `recipePhotoUrl` function from
-that file. Leave `ADMIN_TOKEN_STORAGE_KEY` and the type definitions alone.
+**Done when:** the suite passes and covers every router.
 
-**`components/PacTylerMapClient.tsx`** — this file already keeps a tidy block
-of named constants at the top. Follow that existing style:
+### T8. Stop blocking the event loop with sync DB calls
 
-```ts
-const ACTIVITY_DATASET_URL = `${API_BASE}/pac-tyler/activities`;
-const ACTIVITY_GEOJSON_URL = `${API_BASE}/pac-tyler/geojson`;
-```
+**Why:** Many routes are `async def` but use the synchronous SQLAlchemy
+`Session`. An `async def` route runs on the event loop, so every query
+inside it blocks all other requests until it returns. A plain `def` route
+runs in FastAPI's threadpool instead. This likely contributed to the kiosk
+freeze described in the comment in `app/database.py`. CLAUDE.md's rule "Use
+modern async/await patterns throughout" pushes agents toward this mistake.
 
-Then in `loadGeoJSON`, replace the inline fetch URL:
+**Depends on:** T7.
 
-```tsx
-        const response = await fetch(ACTIVITY_GEOJSON_URL);
-```
+**Do:**
+- In `app/routers/`, find every `async def` route that takes
+  `db: Session = Depends(get_db)`. Counts at plan time: gallery about 10,
+  recipes 8, public_square 8, dj 8, dj_alerts 6, videos 6, rsvp 3,
+  fly_kills 3, dj_chat 3, dj_room 2.
+- If the route doesn't `await` anything, change it to `def`.
+- If it does await something (for example `await file.read()`, or a call
+  into the dj stream watcher), keep it `async` and move the DB work into a
+  sync helper called with `await run_in_threadpool(...)`
+  (`from fastapi.concurrency import run_in_threadpool`). Watch out: a
+  Session isn't thread-safe across concurrent use, so keep all of a
+  request's DB work inside one helper call.
+- Check helper modules (`app/*.py`) called from these routes the same way.
+- In CLAUDE.md, replace "Use modern async/await patterns throughout" with:
+  routes that use the sync DB session are plain `def`; use `async def` only
+  when the route awaits real async I/O, and push DB work to the threadpool
+  there.
+- Update `pi/docs/architecture.md` if it describes the request model.
 
-**Verify after each file:** `npx tsc --noEmit` exits 0.
-**Verify at the end:**
+**Verify:** the T7 suite passes. `ruff check pi/` is clean. Grep confirms
+that no `async def` route with a `Depends(get_db)` parameter runs `db.`
+calls directly.
 
-```bash
-grep -rn "api.tyler-schwenk.com" --include="*.tsx" --include="*.ts" app components lib
-```
+**Done when:** the above, and Tyler has deployed it and done a quick check
+of the gallery, kitchen and den pages (say so in the report).
 
-The only hit should be the fallback inside `lib/api.ts`. Then run
-`npm run build` and confirm it succeeds.
+### T9. Versioned schema migrations
 
----
+**Why:** `init_db()` calls `create_all()`, which only creates missing
+tables. Column changes are done by hand-run scripts
+(`scripts/migrate_*.py`), and nothing records which ones have run.
 
-## Phase 3 — Backend cleanup
+**Depends on:** T7.
 
-### T7. Add logging to the videos router
+**Decision (already made):** a small built-in runner, not Alembic. The
+project uses one SQLite file and simple additive changes, so a runner with
+a version table is enough and keeps the existing style.
 
-**File:** `pi/services/website-backend/app/routers/videos.py`
+**Do:**
+- Add an `app/migrations/` package: numbered modules
+  (`m0001_<name>.py`), each with an `upgrade(conn)` function, plus a runner
+  that keeps a `schema_version` table and applies pending migrations in
+  order, in one transaction each.
+- Call the runner from `init_db()`, after `create_all()`.
+- Port the existing schema scripts (`migrate_add_display_order`,
+  `migrate_add_kiln_firing_name`, `migrate_drop_alert_confirmation`) into
+  migrations 0001 to 0003. **Each one must check whether the change is
+  already applied**, because the production DB already has them. Read
+  `migrate_photos.py`: if it's a one-time data move rather than a schema
+  change, leave it alone and say so.
+- Delete the ported scripts.
+- Document the workflow ("to change a column: add the model change plus a
+  new migration") in `pi/docs/architecture.md`.
 
-This is the only router with no logger, and it swallows every exception
-silently. When ffprobe fails on the Pi you get a video with no dimensions
-and no trace of why. Repo rule: always catch and log errors with context.
+**Verify:** the T7 suite passes. Add a test that runs the migrations
+twice on a fresh DB, and on a DB built with the old columns, and confirms
+both work.
 
-Add after the existing imports:
+**Done when:** the above. Tell Tyler to back up the DB file on the Pi
+before the first deploy.
 
-```python
-import logging
+### T10. Split `models.py` and `schemas.py` by feature
 
-logger = logging.getLogger(__name__)
-```
+**Why:** `app/schemas.py` (about 1,240 lines) and `app/models.py` (about
+890 lines) hold every feature. The "read the whole file before editing"
+rule means every small backend change loads both.
 
-Add a named constant next to `SUPPORTED_VIDEO_TYPES` — the bare `timeout=30`
-appears twice:
+**Depends on:** T7. Do it after T8 and T9 if they're in progress, to avoid
+conflicts.
 
-```python
-# ffprobe/ffmpeg can hang on a corrupt file, so cap how long we wait
-FFMPEG_TIMEOUT_S = 30
-```
+**Do:**
+- Turn each into a package (`app/models/`, `app/schemas/`) with one module
+  per feature area that matches the routers (gallery, videos,
+  public_square, recipes, kiln, dj, events, and so on), plus a
+  `common.py` for anything shared.
+- `__init__.py` re-exports every name, so `from app.models import X` and
+  `from app.schemas import X` keep working everywhere unchanged.
+- Make sure every model module is imported before `create_all()` runs.
+  Re-exporting through `__init__` handles that; confirm it.
+- This is a pure move: no renames, no logic changes.
 
-Then in `extract_video_metadata`, replace `timeout=30` with
-`timeout=FFMPEG_TIMEOUT_S` and replace:
+**Verify:** the T7 suite passes. `ruff check pi/` is clean. Check the
+table list with
+`python -c "from app.database import Base; import app.models; print(sorted(Base.metadata.tables))"`;
+it should be identical before and after.
 
-```python
-    except Exception:
-        return {}
-```
-
-with:
-
-```python
-    except Exception as e:
-        logger.warning("ffprobe failed for %s: %s", video_path.name, e)
-        return {}
-```
-
-Also log the non-zero exit path in the same function:
-
-```python
-        if result.returncode != 0:
-            logger.warning(
-                "ffprobe exited %s for %s: %s",
-                result.returncode, video_path.name, result.stderr.strip(),
-            )
-            return {}
-```
-
-In `generate_video_thumbnail`, replace `timeout=30` with
-`timeout=FFMPEG_TIMEOUT_S` and replace:
-
-```python
-    except Exception:
-        return False
-```
-
-with:
-
-```python
-    except Exception as e:
-        logger.warning("thumbnail generation failed for %s: %s", video_path.name, e)
-        return False
-```
-
-**Verify:** `python -c "from app.routers import videos; print('ok')"` from
-`pi/services/website-backend`.
-
----
-
-### T8. Remove the duplicated `save_upload_file`
-
-**File:** `pi/services/website-backend/app/routers/videos.py`
-
-`videos.py` defines `save_upload_file` identically to the one already
-exported by `app/image_utils.py`. Delete the local copy and import the
-shared one.
-
-Delete this whole function from `videos.py`:
-
-```python
-def save_upload_file(upload_file: UploadFile, destination: Path) -> None:
-    """
-    Save uploaded file to destination path.
-    
-    Args:
-        upload_file: The uploaded file object
-        destination: Path where file should be saved
-    """
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    with destination.open("wb") as buffer:
-        shutil.copyfileobj(upload_file.file, buffer)
-```
-
-Add to the imports:
-
-```python
-from app.image_utils import save_upload_file
-```
-
-Then check whether `shutil` is still used anywhere in `videos.py`
-(`grep -n "shutil" app/routers/videos.py`). If the only remaining reference
-was in the deleted function, remove the `import shutil` line too.
-
-**Verify:** `python -c "from app.routers import videos; print('ok')"` and
-`grep -c "def save_upload_file" app/routers/videos.py` returns 0.
+**Done when:** the above.
 
 ---
 
-### T9. Drop the dead `fastapi-users` dependency
+## Phase 3: Frontend
 
-**Files:** `pi/services/website-backend/app/models.py`,
-`pi/services/website-backend/requirements.txt`
+Everything here is under `website/`. After each task: `npx tsc --noEmit`,
+`npx eslint` (0 errors) and `npm run build` must pass. List the pages
+Tyler should click through in `npm run dev`.
 
-`User` inherits `SQLAlchemyBaseUserTable[int]` and then redefines every
-column that base class provides — `id`, `email`, `hashed_password`,
-`is_active`, `is_superuser`, `is_verified`. The base contributes nothing.
-Auth is hand-rolled with bcrypt and jose in `routers/auth.py`.
+### T11. Shared fetch helper
 
-**Before editing, capture the current schema so you can prove it doesn't
-change.** From `pi/services/website-backend`:
+**Why:** Every API module has its own fetch-and-error helper:
+`adminRequest` / `failureReason` (`app/admin/adminApi.ts`), `getKiln`
+(`app/kiln/kilnApi.ts`), `journalRequest` / `sendJson`
+(`app/kiln/kilnJournalApi.ts`), `readTally` (`app/flies/flyKillsApi.ts`),
+`fetchMonitorState` (`app/monitor/monitorApi.ts`), and `fetchDjJson`,
+`chatSendFailure`, `roomFailure`, `alertsFailure`
+(`app/opium-den/djApi.ts`).
 
-```bash
-python -c "from app.models import User; print(sorted(User.__table__.columns.keys()))"
-```
+**Do:**
+- Read all of them. Add `lib/http.ts` with a small set of functions that
+  covers what they share. Likely: `fetchJson<T>(url, init, action)` that
+  throws an `ApiError` (status plus a readable message built from the
+  backend's `detail`) and a matching helper for requests with no response
+  body. Keep it minimal.
+- Migrate those modules to use it. Feature-specific behavior stays in its
+  module: admin's 401 handling, `ChatNameTakenError`, the kiln journal
+  token.
+- The error messages users see must stay as specific as they are now.
 
-Save that output.
+**Done when:** no API module has its own response-to-error parsing that
+`lib/http.ts` could do.
 
-In `models.py`, remove the import:
+### T12. Move inline fetches into feature API modules
 
-```python
-from fastapi_users.db import SQLAlchemyBaseUserTable
-```
+**Why:** Some features fetch through an `*Api.ts` module, while others call
+`fetch` straight from components. That mixes data access into UI code and
+spreads every endpoint's details across files.
 
-and change the class declaration:
+**Depends on:** T11.
 
-```python
-class User(Base):
-```
+**Do:** for each feature below, create or extend an `app/<feature>/<feature>Api.ts`
+next to the existing ones, move the fetch calls into typed functions that
+use `lib/http.ts`, and have the components call those:
+- gallery: `app/gallery/page.tsx`, `app/gallery/people/[category]/page.tsx`,
+  `app/display/PhotoPanel.tsx`, `app/garden/page.tsx` (its gallery and
+  video fetches)
+- public square: `app/public-square/page.tsx`,
+  `app/public-square/thread/page.tsx`
+- kitchen: `components/kitchen/RecipeBrowser.tsx`, `AddRecipeModal.tsx`,
+  `RecipeDetailModal.tsx`
+- events: `components/EventRsvpForm.tsx`
 
-Update the docstring, which currently says "Extends FastAPI-Users base
-table with additional fields" — that stops being true:
+Shared types (Gallery, Photo, Video) go in the API module and get imported
+from there. Remove duplicated type definitions you find along the way.
 
-```python
-    """
-    User model for authentication and profile.
+Out of scope: the display kiosk's `SURFCAM_AGENT_URL` calls, the static
+JSON fetches (Pac-Tyler datasets, disco music) and `BikeQuiver`. Those
+aren't calls to the backend API.
 
-    In practice the only account that ever gets created is the single site
-    admin (see auth.py) -- Public Square posts/comments are anonymous and
-    don't link back to this table.
-    """
-```
+**Done when:** none of the listed files calls `fetch` directly.
 
-In `requirements.txt`, delete these two lines:
+### T13. Consolidate polling
 
-```
-fastapi-users[sqlalchemy]==12.1.3
-fastapi-users-db-sqlalchemy==6.0.1
-```
+**Why:** There are two polling hooks. `lib/usePoll.ts` returns data and
+error, and `lib/usePolling.ts` just runs a task on an interval. Some
+components and hooks also roll their own `setInterval` polling
+(`lib/useFlyKills.ts` is one).
 
-Leave the `# Authentication` comment and the `python-jose` / `bcrypt` lines
-in place.
+**Do:**
+- Find every `setInterval` that's polling the network. Leave clocks,
+  animations and timers alone.
+- Move each one onto `usePoll`. If a caller genuinely needs the "just run
+  a task" form, keep that as one exported variant in the same file. Delete
+  `usePolling.ts` once nothing imports it.
+- Keep the existing behavior: skip ticks while the tab is hidden, and keep
+  the last good data on error.
 
-**Verify:** re-run the column dump above. **The sorted column list must be
-byte-identical to what you captured.** If it differs, revert the change and
-report what changed — do not try to patch the difference.
+**Done when:** network polling goes through a single hook module.
 
----
+### T14. Feature code co-location
 
-### T10. Remove the unused `alembic` dependency
+**Why:** Feature code is scattered. DJ code lives in
+`app/opium-den/djApi.ts`, in `components/opium-den/`, and in eight hooks in
+`lib/`. Meanwhile kiln already keeps its hooks with its components
+(`components/kiln/useFiringJournal.ts`). `lib/` should be generic code only.
 
-**File:** `pi/services/website-backend/requirements.txt`
+**Convention (already decided):**
+- `lib/`: cross-feature, generic code only (http/api, usePoll, useNow,
+  useLongPress, useScrub, useStickToBottom, seededRandom, abortableDelay,
+  siteMetadata).
+- `app/<feature>/<feature>Api.ts`: that feature's backend calls (already
+  the pattern).
+- `components/<feature>/`: that feature's components **and hooks**.
 
-There is no `alembic/` directory, no `alembic.ini`, and no import anywhere.
-Schema comes from `Base.metadata.create_all` in `app/database.py` plus the
-ad-hoc scripts in `scripts/`.
+**Do:**
+- Move the feature hooks out of `lib/`: `useDjChat`, `useDjLive`,
+  `useDjRoom`, `useDjSetReplay`, `useDjSetTraces`, `useDjStream`,
+  `useRoomLook` and `useAudioPlayer` go to `components/opium-den/`;
+  `useFlyKills` goes to `components/flies/`; `useKilnFiring` goes to
+  `components/kiln/`; `useMonitor` goes to `components/monitor/`. Update
+  every import.
+- `app/opium-den/djApi.ts` imports `useAudioPlayer`. An API module
+  shouldn't depend on a hook. Find what it uses (probably a type) and
+  restructure so the dependency goes the other way.
+- Write `website/docs/CONVENTIONS.md` (short): the folder convention above,
+  where new features' files go, and that `lib/` is generic only. Link it
+  from CLAUDE.md's Website coding standards.
 
-Delete the line:
+**Done when:** `lib/` holds only generic code and the convention is
+documented.
 
-```
-alembic==1.13.1
-```
+### T15. Split `PacTylerMapClient.tsx`
 
-**Do not remove** `email-validator` (used via `EmailStr` in `app/schemas.py`)
-or `httpx` (used by `scripts/migrate_photos.py`, which runs inside the
-container via the mounted `scripts/` volume). Both are load-bearing.
+**Why:** At about 1,500 lines it's the largest file in the repo.
 
-**Verify:** `grep -rn "alembic" pi/services/website-backend/` returns
-nothing.
+**Do:**
+- Read it all, plus `website/docs/PAC_TYLER_GUIDE.md`.
+- Move it into `components/pac-tyler/`. The shell component stays the
+  entry point, and the chart components (`MonthlyDistanceChart` and the
+  others), the data loading and parsing, the map layer setup and the pure
+  helpers (`buildChartPoints`, `buildChartPath` and so on) each go in their
+  own file.
+- Move `PacTylerMap.tsx` and `PacTylerCoverage.tsx` in with it if they're
+  pac-tyler only, and update imports.
+- A pure move with no behavior change. Keep the `next/dynamic` /
+  no-SSR boundary that Leaflet needs exactly as it is.
 
----
+**Done when:** no file in the folder is over about 400 lines, and the
+build passes. Tyler should check `/pac-tyler` in the browser (say so).
 
-### T11. Fix the deprecated APIs
+### T16. Unit tests for pure frontend logic
 
-Three calls that still work but are deprecated and will break on the next
-major upgrade.
+**Why:** Some frontend logic is pure and easy to break silently:
+`lib/pacTylerCoverage.ts`, `app/console/simBpmEngine.ts`, the pure parts of
+`app/display/kioskControl.ts`, and the pac-tyler helpers from T15.
 
-**`app/main.py`** — `datetime.utcnow()` is deprecated as of Python 3.12. The
-rest of the codebase already uses the timezone-aware form.
+**Do:**
+- Add vitest as a dev dependency, plus a `test` script in `package.json`.
+- Write focused tests for the pure functions in the files above. If a
+  function is hard to test because it's tangled with DOM or fetch code,
+  note it rather than refactoring it.
+- Add `npm test` to the build job in `deploy.yml`, before the build step.
 
-Change the import:
-
-```python
-from datetime import datetime, timezone
-```
-
-and in `health_check`:
-
-```python
-        timestamp=datetime.now(timezone.utc)
-```
-
-**`app/database.py`** — legacy import path on SQLAlchemy 2.0 (pinned 2.0.25).
-
-Replace:
-
-```python
-from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.orm import sessionmaker
-```
-
-with:
-
-```python
-from sqlalchemy.orm import declarative_base, sessionmaker
-```
-
-**`app/config.py`** — pydantic-settings v2 wants `SettingsConfigDict`.
-
-Replace:
-
-```python
-    class Config:
-        env_file = ".env"
-        case_sensitive = True
-```
-
-with a `model_config` assignment. Put it at the **top** of the class body,
-directly under the class docstring (not at the bottom where `class Config`
-sits now):
-
-```python
-    model_config = SettingsConfigDict(env_file=".env", case_sensitive=True)
-```
-
-and update the import at the top of the file:
-
-```python
-from pydantic_settings import BaseSettings, SettingsConfigDict
-```
-
-**Verify:** `python -c "from app.main import app; from app.config import settings; print(settings.API_VERSION)"`
-prints `1.0.0`. Confirm `settings.cors_origins_list` still parses by running
-`CORS_ORIGINS=a,b python -c "from app.config import Settings; ..."` or just
-eyeball that the property is untouched.
+**Done when:** `npm test` passes locally and runs in CI.
 
 ---
 
-### T12. Pull the JPEG quality magic number into settings
-
-**Files:** `pi/services/website-backend/app/config.py`,
-`pi/services/website-backend/app/image_utils.py`
-
-`image_utils.py` hardcodes `{"quality": 90}` for the JPEG re-encode while
-`THUMBNAIL_QUALITY` already exists as a setting right beside it.
-
-In `config.py`, under the `# Photo Storage` block, add:
-
-```python
-    # quality for re-encoding HEIC/rotated uploads to JPEG (distinct from
-    # THUMBNAIL_QUALITY -- this one is the full-size image, so it's higher)
-    UPLOAD_JPEG_QUALITY: int = 90
-```
-
-In `image_utils.py`, replace:
-
-```python
-                save_kwargs = {"quality": 90} if target_format == "JPEG" else {}
-```
-
-with:
-
-```python
-                save_kwargs = (
-                    {"quality": settings.UPLOAD_JPEG_QUALITY}
-                    if target_format == "JPEG"
-                    else {}
-                )
-```
-
-While in this file, also fix the type hint on `create_thumbnail` — `size:
-tuple = None` is not valid under strict typing:
-
-```python
-def create_thumbnail(
-    image_path: Path, thumbnail_path: Path, size: Optional[tuple[int, int]] = None
-) -> None:
-```
-
-and add `from typing import Optional` to the imports.
-
-**Verify:** `python -c "from app.image_utils import create_thumbnail; from app.config import settings; print(settings.UPLOAD_JPEG_QUALITY)"` prints `90`.
-
----
-
-### T13. Fix the N+1 query in `list_galleries`
-
-**File:** `pi/services/website-backend/app/routers/gallery.py`
-
-`list_galleries` runs a separate `COUNT` query per gallery inside a Python
-loop. `app/routers/public_square.py` already solves the identical problem
-correctly in `_attach_comment_counts` — read that function first and mirror
-its approach.
-
-Replace the loop (anchor: `# Add photo count to each gallery`):
-
-```python
-    # Add photo count to each gallery
-    result = []
-    for gallery in galleries:
-        gallery_dict = GalleryRead.model_validate(gallery).model_dump()
-        photo_count = db.query(func.count(GalleryPhoto.id)).filter(
-            GalleryPhoto.gallery_id == gallery.id
-        ).scalar()
-        gallery_dict["photo_count"] = photo_count
-        result.append(GalleryRead(**gallery_dict))
-    
-    return result
-```
-
-with one grouped count for the whole page:
-
-```python
-    # one grouped COUNT for the whole page instead of one query per gallery
-    gallery_ids = [gallery.id for gallery in galleries]
-    counts = dict(
-        db.query(GalleryPhoto.gallery_id, func.count(GalleryPhoto.id))
-        .filter(GalleryPhoto.gallery_id.in_(gallery_ids))
-        .group_by(GalleryPhoto.gallery_id)
-        .all()
-    )
-
-    result = []
-    for gallery in galleries:
-        gallery_dict = GalleryRead.model_validate(gallery).model_dump()
-        gallery_dict["photo_count"] = counts.get(gallery.id, 0)
-        result.append(GalleryRead(**gallery_dict))
-
-    return result
-```
-
-Note `counts.get(gallery.id, 0)` — galleries with no photos are absent from
-the grouped result and must still report 0.
-
-**Verify:** `python -c "from app.routers import gallery; print('ok')"`. If
-you can run the API locally, `GET /galleries` should return the same
-`photo_count` values as before, including `0` for any empty gallery.
-
----
-
-## Phase 4 — Pac-Tyler archive mode
-
-Strava restricted API access to premium accounts in June 2026, so the
-free-tier token this project used no longer works. `website/docs/PAC_TYLER_GUIDE.md`
-and `pi/services/pac-tyler-updater/README.md` already document the pause —
-**read both before starting this phase.**
-
-The goal is to stop the repo from re-enabling a daily job that cannot
-succeed, and to make the archived state obvious in code rather than only in
-prose. The serving path (backend router + frontend fetch) is independent of
-the updater and keeps working against the frozen files on the Pi, so
-**do not touch the frontend map or the API endpoints.** The data stays live
-at `/pac-tyler/geojson` and `/pac-tyler/activities`.
-
-Tyler still plans one final manual run when he leaves San Diego, so
-**do not delete `main.py`, `auth_setup.py`, `config.py`, or `utils/`.** The
-updater must remain runnable by hand.
-
-### T14. Neutralize the systemd timer in the repo
-
-**File:** `pi/services/pac-tyler-updater/pac-tyler-updater.timer`
-
-The timer on fart-pi is already disabled, but the repo still ships
-`OnCalendar=*-*-* 03:00:00` with `Persistent=true`. Anyone re-provisioning
-from this repo silently restores a daily job that will fail every night and
-fill the journal with errors.
-
-Replace the file's contents entirely:
-
-```ini
-# ARCHIVED -- do not enable.
-#
-# Strava restricted API access to premium accounts in June 2026, so the
-# free-tier token this service used no longer authenticates. The timer is
-# disabled on fart-pi and this unit is kept only as a record of the schedule
-# it used to run on. Re-enabling it just produces a nightly auth failure.
-#
-# The updater is still runnable by hand for the final data capture:
-#   systemctl start pac-tyler-updater.service
-# or directly:
-#   /home/tyler/pac-tyler-venv/bin/python main.py
-#
-# See README.md in this directory for the full status.
-
-[Unit]
-Description=Run Pac-Tyler updater daily (ARCHIVED -- disabled, see README)
-
-[Timer]
-OnCalendar=*-*-* 03:00:00
-Persistent=true
-
-[Install]
-WantedBy=timers.target
-```
-
-Leave `pac-tyler-updater.service` alone — it's what the manual run uses.
-
-**Verify:** the file still parses as an INI-style unit (comments with `#` at
-line start are valid). Confirm `pac-tyler-updater.service` is unmodified.
-
----
-
-### T15. Make `main.py` fail fast with a useful message
-
-**File:** `pi/services/pac-tyler-updater/main.py`
-
-Right now a run with a dead token logs "No valid token at ..., run
-auth_setup.py once to authorize" — which sends whoever runs it down a path
-that cannot work any more, since re-authorizing requires a premium Strava
-account.
-
-In `main()`, find the anchor `if not strava.authenticate_from_token_file(TOKEN_FILE):`
-and replace the error message:
-
-```python
-    if not strava.authenticate_from_token_file(TOKEN_FILE):
-        logging.error(
-            "No valid Strava token at %s. Note that as of June 2026 Strava "
-            "restricts API access to premium accounts, so re-running "
-            "auth_setup.py only works if the account has premium. This "
-            "project is archived -- see README.md. Existing data on the site "
-            "is served from the last successful run and is unaffected.",
-            TOKEN_FILE,
-        )
-        return None
-```
-
-Do not change any other logic in `main.py`. The fetch path must stay intact
-for the final manual run.
-
-**Verify:** `python -c "import ast; ast.parse(open('main.py').read()); print('ok')"`
-from the `pac-tyler-updater` directory.
-
----
-
-### T16. Correct the stale "daily" language in the backend router
-
-**File:** `pi/services/website-backend/app/routers/pac_tyler.py`
-
-The module docstring says the updater writes the files "daily", and the 503
-message says "The updater may not have run yet" — both misleading now.
-
-Replace the module docstring:
-
-```python
-"""
-Pac-Tyler router for serving Strava activity data.
-
-Serves the GeoJSON track file and derived activity dataset produced by the
-pac-tyler-updater. That updater is archived (Strava cut off free-tier API
-access in June 2026), so these files are a frozen snapshot rather than a
-daily feed. Data lives at PAC_TYLER_DATA_DIR on the host, mounted into the
-container as a read-only volume.
-"""
-```
-
-And in `_get_data_file`, replace the 503 detail:
-
-```python
-        raise HTTPException(
-            status_code=503,
-            detail=(
-                f"{filename} is not available on the server. This data is an "
-                "archived snapshot -- check that PAC_TYLER_DATA_DIR is mounted."
-            ),
-        )
-```
-
-Update the docstring's `Raises:` line to match:
-
-```
-        HTTPException: 503 if the archived data file is missing from disk.
-```
-
-**Verify:** `python -c "from app.routers import pac_tyler; print('ok')"` from
-`pi/services/website-backend`.
-
----
-
-### T17. Clean up the stale pac-tyler doc lines
-
-**File:** `website/docs/PAC_TYLER_GUIDE.md`
-
-The status note at the top is accurate and current. Three lines further down
-still contradict it:
-
-- Line ~19: `- **Service**: pi/services/pac-tyler-updater/ — daily Python script on fart-pi`
-  → change "daily Python script" to "archived Python script, run manually"
-- Line ~154: `- Data updates daily without any website rebuild or deployment`
-  → reword to describe how it works today, e.g. "Data is served from the API
-  at runtime, so refreshing it needs no website rebuild or deployment (the
-  dataset is currently frozen — see Status above)"
-- Line ~328: `*Last Updated: December 2025*` → this contradicts the June 2026
-  status note. Either update it to the current date or delete the line.
-  Prefer deleting it; the repo docs policy says not to track change history.
-
-Do not rewrite the rest of the guide.
-
-**Verify:** `grep -niE "updates daily|daily python script|Last Updated" website/docs/PAC_TYLER_GUIDE.md`
-returns nothing.
-
----
-
-### T18. Delete the orphaned activity snapshot
-
-**File:** `website/data/pac-tyler-activities.json` (131 KB)
-
-This is a snapshot generated 2026-01-28 that nothing imports — the map
-fetches live from the API instead. It's stale by months and misleading to
-anyone who finds it.
-
-**Confirm it's genuinely unreferenced before deleting:**
-
-```bash
-cd website
-grep -rn "pac-tyler-activities" --include="*.tsx" --include="*.ts" --include="*.json" app components lib data
-```
-
-If the only hit is the file itself, delete it. **If anything imports it,
-stop and report** — do not delete.
-
-**Verify:** `npm run build` succeeds after the deletion.
-
----
-
-## Phase 5 — Repo hygiene
-
-### T19. Remove stray files
-
-Each of these is independent. Confirm the check before each deletion.
-
-1. **`website/app/retro/`** — empty directory, leftover. Next.js App Router
-   treats directories as routes, so an empty one is pure noise. Confirm
-   `ls -A website/app/retro` shows nothing, then remove the directory.
-
-2. **`website/convert_gallery_heic.py`** — a one-off Python script sitting in
-   the Next.js project root. Move it to `scripts/convert_gallery_heic.py`.
-   Note its `gallery_dir = Path("public/images/gallery")` is relative to the
-   old location — update it to `Path("website/public/images/gallery")` and
-   add a line to its module docstring saying it's run from the repo root.
-
-3. **`!!!!!!!!!!!!!ideas.txt`** — a scratch notes file committed at the repo
-   root. Do not delete it; it's Tyler's notes. Leave it and flag it in your
-   report as something he may want to move into a doc or a gitignored file.
-
-**Verify:** `npm run build` from `website/` still succeeds after (1) and (2).
-
----
-
-### T20. Pin the unpinned Python service dependencies
-
-**Files:** `pi/services/mallard-counter/requirements.txt`,
-`pi/services/pac-tyler-updater/requirements.txt`,
-`pi/services/trash-reminder/requirements.txt`
-
-Only `website-backend` pins versions. The other three are bare package
-names, so a rebuild on the Pi can pull anything — which conflicts with the
-repo rule that code be deterministic and reproducible.
-
-**This task needs the actual installed versions from fart-pi, which you
-cannot reach from here.** Do not guess version numbers.
-
-Instead: leave the files unchanged and write the exact commands Tyler needs
-to run on the Pi into your final report, so he can paste the output back:
-
-```bash
-# on fart-pi, for each service venv
-/home/tyler/pac-tyler-venv/bin/pip freeze | grep -iE "stravalib|requests|geopy|python-dotenv"
-```
-
-Then the pinning can be done in a follow-up with real numbers.
-
----
-
-## Phase 6 — Tooling foundation
-
-### T21. Add a ruff config for the Python code
-
-`CLAUDE.md` mandates running `ruff` or `mypy` on changed Python files, but
-neither is configured anywhere in the repo, so the rule can't be followed.
-
-Create `pi/pyproject.toml`:
-
-```toml
-[tool.ruff]
-line-length = 100
-target-version = "py311"
-exclude = [".venv", "__pycache__"]
-
-[tool.ruff.lint]
-# E/F = pycodestyle + pyflakes, I = import sorting, B = common bugs,
-# UP = flag deprecated syntax for the python version above
-select = ["E", "F", "I", "B", "UP"]
-ignore = [
-    # long lines are caught by the formatter, not worth failing on
-    "E501",
-]
-```
-
-`target-version = "py311"` matches the backend Dockerfile's
-`FROM python:3.11-slim`.
-
-Then run `ruff check pi/` and **report the findings without fixing them** —
-that's a separate task with its own review. Do not run `ruff check --fix`.
-
-**Verify:** `ruff check pi/ --statistics` runs without a config error.
-
----
-
-## Out of scope
-
-Deliberately not in this plan. Do not attempt these.
-
-- **Rewriting the fetch effects to Suspense / a data library.** T3 explains
-  why these are deferred. It's a real refactor needing design decisions.
-- **Adding a test suite.** There are currently zero tests. Worth doing, but
-  it's a project, not a cleanup task, and it needs Tyler's call on framework
-  and what to cover first.
-- **Replacing `python-jose`.** The pinned 3.3.0 has open advisories and the
-  project is lightly maintained; `pyjwt` is the usual migration. It touches
-  auth, so it needs testing against a real login flow, not a blind swap.
-- **Running the backend as non-root in Docker.** The Dockerfile has no
-  `USER` directive. Reasonable hardening, but it interacts with the volume
-  mounts and file ownership on the Pi — needs testing on hardware.
-- **Any git operation.** Not yours to run.
-
----
-
-## Final report
-
-When you've worked through the phases, report:
-
-1. Which tasks you completed, and which you skipped or couldn't verify.
-2. The output of `npx tsc --noEmit` and `npx eslint` from `website/`.
-3. Anything where the code didn't match this plan's anchors.
-4. The `pip freeze` commands from T20 for Tyler to run on the Pi.
-5. Any `ruff` findings from T21, unfixed.
-
-Then stop. Do not commit.
+## Phase 4: Needs Tyler
+
+### T17. Get unused large media out of the repo
+
+**Why:** About 306MB of media is tracked and `.git` is 1.8GB. Some of it
+seems unused:
+- `website/public/audio/01 Tezeta.mp3` through `09 ...mp3`, about 120MB.
+  These are copyrighted album tracks in a public repo, which the
+  `input/` policy in CLAUDE.md exists to prevent. No reference to them was
+  found.
+- `website/public/video/jordan.mp4`, about 27MB. No reference to it was
+  found.
+
+**Agent part:**
+- Grep `website/` thoroughly (including `data/`, the docs, and any built
+  path strings) to confirm each file is unreferenced.
+- Move the confirmed-unused files to `input/<feature>/`, which is
+  gitignored. Don't delete them.
+- List every other tracked media file over 10MB with where it's used, as
+  candidates for serving from the Pi's `/videos` API instead.
+
+**Tyler part:**
+- Commit the removal.
+- Removing files from HEAD doesn't remove them from git history, so the
+  tracks stay downloadable from old commits. Purging them means rewriting
+  history (`git filter-repo`) and force-pushing. That's Tyler's call, and
+  not an agent task.

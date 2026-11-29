@@ -16,10 +16,10 @@ Note: uses gpiozero + lgpio backend — RPi.GPIO doesn't support the Pi 5.
 import argparse
 import logging
 import subprocess
+from signal import pause
 
 from gpiozero import Button
 from gpiozero.pins.lgpio import LGPIOFactory
-from signal import pause
 
 # GPIO pin (BCM numbering) connected to the button
 BUTTON_PIN = 17

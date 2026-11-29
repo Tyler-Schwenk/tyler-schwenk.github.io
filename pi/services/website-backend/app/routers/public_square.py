@@ -8,11 +8,6 @@ require_admin) can hard-delete posts/comments as a moderation kill switch.
 """
 
 import hashlib
-from typing import List
-
-from fastapi import APIRouter, Depends, HTTPException, Request, status
-from sqlalchemy import func
-from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import get_db
@@ -29,6 +24,9 @@ from app.schemas import (
     VoteRequest,
     VoteResult,
 )
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from sqlalchemy import func
+from sqlalchemy.orm import Session
 
 router = APIRouter(prefix="/public-square", tags=["Public Square"])
 
@@ -139,7 +137,7 @@ def _get_comment_or_404(db: Session, comment_id: int) -> Comment:
 
 # Post endpoints
 @router.get("/posts", response_model=PostList)
-async def list_posts(
+def list_posts(
     sort: PostSortLiteral = "top",
     page: int = 1,
     page_size: int = DEFAULT_PAGE_SIZE,
@@ -160,7 +158,7 @@ async def list_posts(
     page = max(page, 1)
     page_size = min(max(page_size, 1), MAX_PAGE_SIZE)
 
-    query = db.query(Post).filter(Post.is_published == True)
+    query = db.query(Post).filter(Post.is_published.is_(True))
     if sort == "top":
         query = query.order_by(Post.score.desc(), Post.created_at.desc())
     else:
@@ -175,7 +173,7 @@ async def list_posts(
 
 
 @router.get("/posts/{post_id}", response_model=PostRead)
-async def get_post(post_id: int, db: Session = Depends(get_db)):
+def get_post(post_id: int, db: Session = Depends(get_db)):
     """
     Get a single post by id.
 
@@ -196,7 +194,7 @@ async def get_post(post_id: int, db: Session = Depends(get_db)):
 
 @router.post("/posts", response_model=PostRead, status_code=status.HTTP_201_CREATED)
 @limiter.limit(POST_CREATE_RATE_LIMIT)
-async def create_post(request: Request, post: PostCreate, db: Session = Depends(get_db)):
+def create_post(request: Request, post: PostCreate, db: Session = Depends(get_db)):
     """
     Create a new post.
 
@@ -220,7 +218,7 @@ async def create_post(request: Request, post: PostCreate, db: Session = Depends(
 
 
 @router.delete("/posts/{post_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_post(
+def delete_post(
     post_id: int,
     db: Session = Depends(get_db),
     _: None = Depends(require_admin),
@@ -243,8 +241,8 @@ async def delete_post(
 
 
 # Comment endpoints
-@router.get("/posts/{post_id}/comments", response_model=List[CommentRead])
-async def list_comments(
+@router.get("/posts/{post_id}/comments", response_model=list[CommentRead])
+def list_comments(
     post_id: int,
     sort: PostSortLiteral = "top",
     db: Session = Depends(get_db),
@@ -275,7 +273,7 @@ async def list_comments(
 
 @router.post("/posts/{post_id}/comments", response_model=CommentRead, status_code=status.HTTP_201_CREATED)
 @limiter.limit(COMMENT_CREATE_RATE_LIMIT)
-async def create_comment(request: Request, post_id: int, comment: CommentCreate, db: Session = Depends(get_db)):
+def create_comment(request: Request, post_id: int, comment: CommentCreate, db: Session = Depends(get_db)):
     """
     Add a comment to a post.
 
@@ -304,7 +302,7 @@ async def create_comment(request: Request, post_id: int, comment: CommentCreate,
 
 
 @router.delete("/comments/{comment_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_comment(
+def delete_comment(
     comment_id: int,
     db: Session = Depends(get_db),
     _: None = Depends(require_admin),
@@ -329,7 +327,7 @@ async def delete_comment(
 # Vote endpoints
 @router.post("/posts/{post_id}/vote", response_model=VoteResult)
 @limiter.limit(VOTE_RATE_LIMIT)
-async def vote_on_post(request: Request, post_id: int, vote: VoteRequest, db: Session = Depends(get_db)):
+def vote_on_post(request: Request, post_id: int, vote: VoteRequest, db: Session = Depends(get_db)):
     """
     Cast, flip, or retract a vote on a post.
 
@@ -356,7 +354,7 @@ async def vote_on_post(request: Request, post_id: int, vote: VoteRequest, db: Se
 
 @router.post("/comments/{comment_id}/vote", response_model=VoteResult)
 @limiter.limit(VOTE_RATE_LIMIT)
-async def vote_on_comment(request: Request, comment_id: int, vote: VoteRequest, db: Session = Depends(get_db)):
+def vote_on_comment(request: Request, comment_id: int, vote: VoteRequest, db: Session = Depends(get_db)):
     """
     Cast, flip, or retract a vote on a comment.
 

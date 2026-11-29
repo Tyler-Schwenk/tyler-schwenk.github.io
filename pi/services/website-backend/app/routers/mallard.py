@@ -10,9 +10,8 @@ rules don't apply, and hands the count back through our own API.
 import logging
 
 import httpx
-from fastapi import APIRouter, HTTPException
-
 from app.schemas import MallardCount
+from fastapi import APIRouter, HTTPException
 
 logger = logging.getLogger(__name__)
 
@@ -45,4 +44,4 @@ async def get_mallard_count() -> MallardCount:
         raise HTTPException(
             status_code=502,
             detail="Could not reach the mallard count API. Try again shortly.",
-        )
+        ) from exc

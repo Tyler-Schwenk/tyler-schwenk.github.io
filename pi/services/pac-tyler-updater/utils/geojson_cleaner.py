@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 import re
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from config import (
     DATE_TIME_OUTPUT_TIMESPEC,
@@ -22,7 +22,7 @@ TYPE_ROOT_PATTERN = re.compile(r"root='([^']+)'", re.IGNORECASE)
 EARTH_RADIUS_METERS = 6371000
 
 
-def normalize_activity_type(value: Any) -> Optional[str]:
+def normalize_activity_type(value: Any) -> str | None:
     """Normalize a raw Strava activity type value to a clean string.
 
     stravalib sometimes returns types with root= wrappers, this strips that.
@@ -47,7 +47,7 @@ def normalize_activity_type(value: Any) -> Optional[str]:
     return value_str
 
 
-def normalize_date(value: Any) -> Optional[str]:
+def normalize_date(value: Any) -> str | None:
     """Normalize a raw date value to ISO 8601 format.
 
     Args:
@@ -71,7 +71,7 @@ def normalize_date(value: Any) -> Optional[str]:
     return parsed.isoformat(timespec=DATE_TIME_OUTPUT_TIMESPEC)
 
 
-def haversine_meters(start: List[float], end: List[float]) -> float:
+def haversine_meters(start: list[float], end: list[float]) -> float:
     """Compute distance in meters between two [lon, lat] points.
 
     Args:
@@ -98,10 +98,10 @@ def haversine_meters(start: List[float], end: List[float]) -> float:
 
 
 def reduce_coordinates(
-    coordinates: List[List[float]],
+    coordinates: list[list[float]],
     min_distance_meters: int = MIN_COORDINATE_DISTANCE_METERS,
     max_points: int = MAX_COORDINATES_PER_FEATURE,
-) -> List[List[float]]:
+) -> list[list[float]]:
     """Reduce coordinate density by removing points closer than a threshold.
 
     Args:
@@ -138,7 +138,7 @@ def reduce_coordinates(
     return capped[:max_points]
 
 
-def filter_valid_coordinates(coordinates: List[List[float]]) -> List[List[float]]:
+def filter_valid_coordinates(coordinates: list[list[float]]) -> list[list[float]]:
     """Remove coordinates outside valid lat/lon bounds.
 
     Args:
@@ -147,7 +147,7 @@ def filter_valid_coordinates(coordinates: List[List[float]]) -> List[List[float]
     Returns:
         list: Filtered coordinate list.
     """
-    valid: List[List[float]] = []
+    valid: list[list[float]] = []
     for point in coordinates:
         if not isinstance(point, list) or len(point) != 2:
             continue
@@ -159,7 +159,7 @@ def filter_valid_coordinates(coordinates: List[List[float]]) -> List[List[float]
     return valid
 
 
-def clean_feature(feature: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+def clean_feature(feature: dict[str, Any]) -> dict[str, Any] | None:
     """Normalize and validate a single GeoJSON feature.
 
     Args:
@@ -198,7 +198,7 @@ def clean_feature(feature: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     }
 
 
-def clean_geojson(geojson: Dict[str, Any]) -> Dict[str, Any]:
+def clean_geojson(geojson: dict[str, Any]) -> dict[str, Any]:
     """Normalize and reduce all features in a GeoJSON FeatureCollection.
 
     Args:
@@ -207,7 +207,7 @@ def clean_geojson(geojson: Dict[str, Any]) -> Dict[str, Any]:
     Returns:
         dict: Cleaned GeoJSON FeatureCollection.
     """
-    cleaned_features: List[Dict[str, Any]] = []
+    cleaned_features: list[dict[str, Any]] = []
     for feature in geojson.get("features", []):
         cleaned_feature = clean_feature(feature)
         if cleaned_feature is None:

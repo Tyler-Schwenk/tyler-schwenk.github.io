@@ -15,15 +15,14 @@ import hashlib
 import logging
 from datetime import UTC, datetime, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
-from sqlalchemy.orm import Session
-
 from app.database import get_db
 from app.dependencies import require_admin
 from app.dj_stream import watcher
 from app.models import DjChatMessage, DjChatName
 from app.rate_limit import limiter
 from app.schemas import DjChatMessageCreate, DjChatMessageRead
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
 
@@ -99,7 +98,7 @@ def claim_nickname(db: Session, nickname: str, owner_key: str) -> None:
 
 
 @router.get("", response_model=list[DjChatMessageRead])
-async def list_messages(db: Session = Depends(get_db)) -> list[DjChatMessage]:
+def list_messages(db: Session = Depends(get_db)) -> list[DjChatMessage]:
     """
     The room's recent chat, oldest first. Cheap enough to poll every few seconds.
 
@@ -121,7 +120,7 @@ async def list_messages(db: Session = Depends(get_db)) -> list[DjChatMessage]:
 
 @router.post("", response_model=DjChatMessageRead, status_code=status.HTTP_201_CREATED)
 @limiter.limit(CHAT_SEND_RATE_LIMIT)
-async def send_message(request: Request, message: DjChatMessageCreate, db: Session = Depends(get_db)) -> DjChatMessage:
+def send_message(request: Request, message: DjChatMessageCreate, db: Session = Depends(get_db)) -> DjChatMessage:
     """
     Sends a chat message to the room. Only while the stream's live.
 
@@ -151,7 +150,7 @@ async def send_message(request: Request, message: DjChatMessageCreate, db: Sessi
 
 
 @router.delete("/{message_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(require_admin)])
-async def delete_message(message_id: int, db: Session = Depends(get_db)) -> None:
+def delete_message(message_id: int, db: Session = Depends(get_db)) -> None:
     """
     Deletes a chat message (admin only). It disappears for everyone on their next poll.
 

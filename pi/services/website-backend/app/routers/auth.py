@@ -5,19 +5,17 @@ to create your account. Token lasts 30 days. The kiln editor has its own login
 (app/routers/kiln_journal.py) that reuses the helpers here.
 """
 
-from datetime import datetime, timedelta, timezone
-from typing import Optional
+from datetime import UTC, datetime, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
-from fastapi.security import OAuth2PasswordRequestForm
 import bcrypt
-from jose import jwt
-from sqlalchemy.orm import Session
-
 from app.config import settings
 from app.database import get_db
 from app.models import User
 from app.rate_limit import LOGIN_RATE_LIMIT, limiter
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi.security import OAuth2PasswordRequestForm
+from jose import jwt
+from sqlalchemy.orm import Session
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
 
@@ -36,7 +34,7 @@ def verify_password(plain: str, hashed: str) -> bool:
     return bcrypt.checkpw(plain.encode(), hashed.encode())
 
 
-def create_access_token(subject: str, scope: Optional[str] = None) -> str:
+def create_access_token(subject: str, scope: str | None = None) -> str:
     """
     Create a signed JWT for a login.
 
@@ -48,7 +46,7 @@ def create_access_token(subject: str, scope: Optional[str] = None) -> str:
     Returns:
         Signed JWT string valid for JWT_EXPIRATION_MINUTES.
     """
-    expire = datetime.now(timezone.utc) + timedelta(
+    expire = datetime.now(UTC) + timedelta(
         minutes=settings.JWT_EXPIRATION_MINUTES
     )
     payload = {"sub": subject, "exp": expire}

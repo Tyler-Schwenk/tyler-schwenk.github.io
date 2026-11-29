@@ -11,9 +11,8 @@ Run inside Docker container:
 import argparse
 import sys
 from pathlib import Path
-import httpx
-from typing import Dict, Optional
 
+import httpx
 
 # API configuration
 ADMIN_EMAIL = "tylerschwenk1@yahoo.com"
@@ -27,7 +26,7 @@ IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".JPG", ".JPEG", "
 SKIP_FOLDERS = {"reasons", "sort", "thumbnails"}
 
 # Gallery metadata — title and description for each folder slug
-GALLERY_CONFIG: Dict[str, Dict[str, str]] = {
+GALLERY_CONFIG: dict[str, dict[str, str]] = {
     "jordan": {
         "title": "Jordan",
         "description": "Lovely time in Jordan. February 2026"
@@ -83,7 +82,7 @@ GALLERY_CONFIG: Dict[str, Dict[str, str]] = {
 }
 
 
-def get_gallery_metadata(folder_name: str) -> Dict[str, str]:
+def get_gallery_metadata(folder_name: str) -> dict[str, str]:
     """
     Get gallery metadata for a folder.
 
@@ -131,7 +130,7 @@ def login(client: httpx.Client, password: str) -> str:
     return token
 
 
-def create_gallery(client: httpx.Client, folder_name: str) -> Optional[int]:
+def create_gallery(client: httpx.Client, folder_name: str) -> int | None:
     """
     Create a gallery via API, or return the existing gallery's ID.
 

@@ -18,7 +18,6 @@ from email import policy
 from email.message import EmailMessage
 
 import anyio
-
 from app.config import settings
 
 logger = logging.getLogger(__name__)

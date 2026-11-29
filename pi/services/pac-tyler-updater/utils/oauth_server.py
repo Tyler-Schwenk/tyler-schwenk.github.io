@@ -2,12 +2,12 @@
 
 import logging
 from http.server import BaseHTTPRequestHandler, HTTPServer
-from typing import Any, Optional
+from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 from config import OAUTH_PORT
 
-authorization_code: Optional[str] = None
+authorization_code: str | None = None
 
 
 class OAuthCallbackHandler(BaseHTTPRequestHandler):
@@ -46,7 +46,7 @@ class OAuthCallbackHandler(BaseHTTPRequestHandler):
         """
 
 
-def run_server() -> Optional[str]:
+def run_server() -> str | None:
     """Start a one-shot HTTP server to capture the OAuth callback.
 
     Returns:

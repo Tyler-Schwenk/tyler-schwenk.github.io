@@ -11,14 +11,12 @@ import shutil
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
-
-from fastapi import HTTPException, UploadFile
-from PIL import Image, ImageOps
-from pillow_heif import register_heif_opener
 
 from app.config import settings
 from app.models import GalleryPhoto, KilnPhoto, RecipePhoto
+from fastapi import HTTPException, UploadFile
+from PIL import Image, ImageOps
+from pillow_heif import register_heif_opener
 
 # lets Pillow decode HEIC/HEIF (default format for iPhone camera photos)
 register_heif_opener()
@@ -81,7 +79,7 @@ def save_upload_file(upload_file: UploadFile, destination: Path) -> None:
 
 
 def create_thumbnail(
-    image_path: Path, thumbnail_path: Path, size: Optional[tuple[int, int]] = None
+    image_path: Path, thumbnail_path: Path, size: tuple[int, int] | None = None
 ) -> None:
     """
     Create a thumbnail from an image, with any EXIF rotation baked in.
@@ -178,7 +176,7 @@ def decode_and_normalize_image(file_content: bytes, filename: str) -> tuple[byte
         raise
     except Exception as e:
         logger.warning(f"rejected upload {filename!r}: could not decode as an image: {e}")
-        raise HTTPException(status_code=400, detail=f"Invalid image file: {str(e)}")
+        raise HTTPException(status_code=400, detail=f"Invalid image file: {str(e)}") from e
 
     ext = Path(filename).suffix or f".{img_format.lower()}"
     return file_content, width, height, ext, f"image/{img_format.lower()}"
@@ -199,7 +197,7 @@ class StoredPhoto:
         mime_type: Its content type, like image/jpeg.
     """
     file_path: str
-    thumbnail_path: Optional[str]
+    thumbnail_path: str | None
     width: int
     height: int
     file_size: int
@@ -228,7 +226,7 @@ def store_photo(photos_base: Path, subdir: str, file_content: bytes, filename: s
     unique_filename = f"{uuid.uuid4()}{file_ext}"
     photo_dir = photos_base / subdir
     file_path = photo_dir / unique_filename
-    thumbnail_path: Optional[Path] = photo_dir / "thumbnails" / unique_filename
+    thumbnail_path: Path | None = photo_dir / "thumbnails" / unique_filename
 
     photo_dir.mkdir(parents=True, exist_ok=True)
     file_path.write_bytes(file_content)
@@ -250,7 +248,7 @@ def store_photo(photos_base: Path, subdir: str, file_content: bytes, filename: s
     )
 
 
-def delete_photo_files(photos_base: Path, file_path: str, thumbnail_path: Optional[str]) -> None:
+def delete_photo_files(photos_base: Path, file_path: str, thumbnail_path: str | None) -> None:
     """
     Removes a photo's image and thumbnail from disk, skipping any that are already gone.
 
