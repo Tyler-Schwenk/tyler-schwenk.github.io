@@ -29,6 +29,7 @@ Main page component containing:
 - Retro arcade-style title bar (1UP, PAC-TYLER, HI SCORE)
 - Project description
 - Pac-Tom inspiration credit
+- PacTylerCoverage panel (streets ridden %)
 - PacTylerMap component integration
 - Technical details section
 
@@ -37,7 +38,10 @@ Main page component containing:
 - Optimized images with Next.js Image component
 - Responsive layout with Tailwind
 
-### 2. `components/PacTylerMap.tsx`
+### 2. `components/PacTylerCoverage.tsx`
+"Streets Eaten" panel above the map. Fetches `https://api.tyler-schwenk.com/pac-tyler/coverage` and shows `percent_ridden` big, ridden/total miles, and a progress bar where the unridden part is a row of pac-dots. If the request fails it shows a one-line "isn't available" message instead, so the rest of the page is unaffected. The number is computed on the Pi by `pi/services/pac-tyler-updater/update_coverage.py` -- see that README for what counts as a street and how rides are matched.
+
+### 3. `components/PacTylerMap.tsx`
 Wrapper component that dynamically loads the map to avoid SSR issues.
 
 **Why Dynamic Import?**
@@ -46,7 +50,7 @@ Leaflet requires browser APIs (`window`, `document`) which aren't available duri
 **Loading State**:
 Shows a loading indicator with the same styling as the final map.
 
-### 3. `components/PacTylerMapClient.tsx`
+### 4. `components/PacTylerMapClient.tsx`
 Client-side map implementation with full Leaflet integration.
 
 **Responsibilities**:
@@ -124,7 +128,20 @@ interface ActivityDatasetEntry {
 - **Longest Ride**: Maximum single activity distance
 - **First Activity**: Earliest date in dataset
 - **Last Activity**: Most recent date in dataset
-- **Progress**: Percentage based on estimated 1000 total activities
+
+### Street Coverage
+Served separately at `GET /pac-tyler/coverage` (see `pi/docs/api/website-backend-api.md`):
+
+```typescript
+interface CoverageSummary {
+  boundary_name: string;   // "City of San Diego"
+  percent_ridden: number;  // 0-100, two decimals
+  ridden_miles: number;
+  total_miles: number;
+  excluded_areas: string[]; // names of hand-drawn no-go areas cut out of the city limits
+  by_highway_type: Record<string, { total_miles: number; ridden_miles: number; percent_ridden: number }>;
+}
+```
 
 ## Styling
 
@@ -238,14 +255,13 @@ If GeoJSON structure is incorrect:
 ## Future Enhancements
 
 ### Potential Improvements
-1. **Street Coverage Map**: Overlay street network and highlight completed vs. remaining
+1. **Unridden Streets Layer**: draw `pac-tyler-street-status.geojson` (already written by the updater) on the map, highlighting streets not yet ridden. It's ~45 MB, so it'd need trimming or tiling first
 2. **Activity Heatmap**: Show most frequently biked areas
 3. **Time Range Filter**: Filter activities by date range
 4. **Activity Type Toggle**: Show/hide different activity types
 5. **Pac-Man Animations**: Add animated Pac-Man following recent routes
 6. **Milestone Markers**: Add ghost icons for specific achievements
-7. **Progress Bar**: Visual progress indicator toward goal
-8. **Social Sharing**: Generate shareable images of stats
+7. **Social Sharing**: Generate shareable images of stats
 
 ### Technical Debt
 - Add unit tests for statistics calculation

@@ -71,6 +71,33 @@ No authentication required. Data is written by the `pac-tyler-updater` systemd s
 }
 ```
 
+### Get street coverage
+
+**Endpoint:** `GET /pac-tyler/coverage`
+
+**Response:** `200 OK` — what percent of the city's streets have been ridden, written by the updater's `update_coverage.py` (see `pi/services/pac-tyler-updater/README.md` for what counts). Lengths are in meters and miles; `by_highway_type` is keyed by OSM `highway` value.
+
+```json
+{
+  "generated_at": "2026-11-29T16:00:00+00:00",
+  "boundary_name": "City of San Diego",
+  "boundary_relation_id": 253832,
+  "streets_fetched_at": "2026-11-29T15:42:16+00:00",
+  "excluded_areas": ["Miramar"],
+  "settings": { "match_distance_m": 20.0, "piece_length_m": 10.0, "...": "..." },
+  "activities_counted": 568,
+  "street_count": 35828,
+  "total_length_m": 5482476.1,
+  "ridden_length_m": 620063.4,
+  "total_miles": 3406.7,
+  "ridden_miles": 385.3,
+  "percent_ridden": 11.31,
+  "by_highway_type": {
+    "residential": { "total_miles": 1796.1, "ridden_miles": 96.0, "percent_ridden": 5.35 }
+  }
+}
+```
+
 ## Authentication
 
 Used only to protect admin-only endpoints (gallery/video/RSVP management, Public Square moderation, display kiosk remote control) — there's a single admin account (Tyler), not general user registration. Public Square posting/commenting/voting is anonymous and needs no token at all; see the Public Square section below.

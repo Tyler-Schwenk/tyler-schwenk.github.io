@@ -47,3 +47,61 @@ MAX_LONGITUDE = 180.0
 
 JSON_INDENT = 4
 METERS_PER_MILE = 1609.34
+
+# --- street coverage (what % of san diego's streets have been ridden) ---
+
+# OSM relation for the official City of San Diego limits
+COVERAGE_BOUNDARY_RELATION_ID = 253832
+COVERAGE_BOUNDARY_NAME = "City of San Diego"
+
+# boundary + street network pulled from OSM, cached so it's only fetched on --refresh-streets
+STREET_NETWORK_FILE = DATA_DIR / "san-diego-streets.geojson"
+COVERAGE_SUMMARY_FILE = DATA_DIR / "pac-tyler-coverage.json"
+# hand-drawn no-go areas (bases, airport, ...) cut out of the boundary. lives in
+# the repo, not DATA_DIR, so it's versioned and deploys with a git pull.
+COVERAGE_EXCLUSIONS_FILE = Path(__file__).resolve().parent / "coverage-exclusions.geojson"
+STREET_STATUS_FILE = DATA_DIR / "pac-tyler-street-status.geojson"
+
+OVERPASS_URL = "https://overpass-api.de/api/interpreter"
+OVERPASS_USER_AGENT = "pac-tyler-street-coverage/1.0"
+# server-side query budget, plus a bit of slack for the http read
+OVERPASS_QUERY_TIMEOUT_S = 300
+OVERPASS_HTTP_TIMEOUT_S = OVERPASS_QUERY_TIMEOUT_S + 60
+
+# OSM highway types that count as rideable streets. freeways (motorway, trunk),
+# service roads (alleys, driveways, parking aisles), tracks and paths don't count.
+COUNTED_HIGHWAY_TYPES = (
+    "primary",
+    "primary_link",
+    "secondary",
+    "secondary_link",
+    "tertiary",
+    "tertiary_link",
+    "unclassified",
+    "residential",
+    "living_street",
+)
+# streets tagged with these access/bicycle values can't legally be ridden, so they're dropped
+EXCLUDED_ACCESS_VALUES = ("private", "no")
+
+# only these activity types earn coverage -- runs and walks don't count
+COVERAGE_ACTIVITY_TYPES = ("Ride", "EBikeRide")
+
+# a street piece counts as ridden if a ride passes within this distance of it
+COVERAGE_MATCH_DISTANCE_M = 20.0
+# the ride also has to be heading along the street, within this angle, there. this
+# stops riding *across* a street at an intersection from crediting ~40 m of it.
+MAX_ALIGNMENT_ANGLE_DEG = 45.0
+# direction at a point is measured over this distance either side of it
+DIRECTION_SAMPLE_M = 5.0
+# streets are chopped into pieces about this long, so partial rides get partial credit
+STREET_PIECE_LENGTH_M = 10.0
+# ride segments longer than this are gps gaps, not real riding, and are ignored
+MAX_RIDE_SEGMENT_M = 150.0
+# ride tracks are chunked into this many points so the spatial index stays tight
+RIDE_CHUNK_POINTS = 50
+
+# mean earth radius, for the local flat projection
+EARTH_RADIUS_M = 6371008.8
+COORDINATE_DECIMALS = 6
+PERCENT_DECIMALS = 2
