@@ -12,7 +12,7 @@ python-jose[cryptography]==3.5.0
 bcrypt==4.2.1
 
 # Rate limiting
-slowapi==0.1.9
+slowapi==0.1.10
 
 # Data validation
 pydantic==2.6.1
