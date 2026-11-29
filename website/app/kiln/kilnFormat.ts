@@ -86,6 +86,16 @@ export const formatShortDate = (when: string | number): string =>
   new Date(when).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 
 /**
+ * what to call a firing: Jude's name for it, or its start date until he names it.
+ *
+ * @param {{ name: string | null; started_at: string }} firing - the firing.
+ * @param {boolean} [short] - drop the year from the date, for chart legends.
+ * @returns {string} like "Bisque #4" or "Nov 2, 2026".
+ */
+export const firingLabel = (firing: { name: string | null; started_at: string }, short = false): string =>
+  firing.name ?? (short ? formatShortDate(firing.started_at) : formatDate(firing.started_at));
+
+/**
  * formats a date and time, like "Nov 2, 8:07 AM".
  *
  * @param {string | number} when - an iso string or epoch ms.

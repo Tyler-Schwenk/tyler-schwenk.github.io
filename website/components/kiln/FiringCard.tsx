@@ -34,7 +34,8 @@ function thumbnailPath(temps: Array<number | null>): string {
 }
 
 /**
- * a past firing in the grid: a gray tile with its curve, then its date and peak underneath.
+ * a past firing in the grid: a gray tile with its curve, then its name (if jude gave it one),
+ * date and peak underneath.
  * links to that firing's own view.
  *
  * @param {object} props - component props.
@@ -68,9 +69,11 @@ export default function FiringCard({ firing }: { firing: KilnFiring }) {
         </svg>
       </div>
       <div className="kiln-card-text">
+        {firing.name && <div className="kiln-card-name">{firing.name}</div>}
         <div>{formatDate(firing.started_at)}</div>
-        <div>
-          {formatTemp(firing.peak_c)} peak, {formatDuration(durationMs)}
+        <div className="kiln-card-facts">
+          <span>{formatTemp(firing.peak_c)} peak</span>
+          <span>{formatDuration(durationMs)}</span>
         </div>
       </div>
     </Link>

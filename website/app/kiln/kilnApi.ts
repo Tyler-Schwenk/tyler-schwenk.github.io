@@ -9,6 +9,10 @@ export type KilnFiring = {
   last_reading_at: string;
   peak_c: number;
   peak_at: string;
+  /** jude's name for it, null until he names it. */
+  name: string | null;
+  /** what's in it and how it went, null until he writes it. */
+  description: string | null;
 };
 
 /** the live readout. temp and rates are null while offline or the probe has a fault. */

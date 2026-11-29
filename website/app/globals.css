@@ -670,7 +670,8 @@ body:has(.den-page) {
 .kiln-stats {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  /* top, since the rate's toggle and time to peak's detail hang under their numbers */
+  align-items: flex-start;
   gap: 28px clamp(32px, 5vw, 80px);
   margin-top: clamp(36px, 5vw, 72px);
 }
@@ -681,6 +682,9 @@ body:has(.den-page) {
   letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
 }
+.kiln-stat-detail { margin-top: 2px; font-size: 14px; color: var(--kiln-ink-muted); }
+.kiln-stat-rate .kiln-chips { margin-top: 8px; }
+.kiln-stat-rate .kiln-chips button { padding: 0 10px; font-size: 13px; }
 .kiln-stat-hero { flex-basis: 100%; }
 .kiln-stat-hero .kiln-stat-value {
   font-family: var(--font-kiln-display), Georgia, serif;
@@ -715,7 +719,9 @@ body:has(.den-page) {
 .kiln-swatch { display: inline-block; width: 14px; height: 3px; border-radius: 2px; background: var(--kiln-series); flex: none; }
 .kiln-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 14px; font-size: 14px; color: var(--kiln-ink); }
 .kiln-legend li { display: flex; align-items: center; gap: 8px; }
-.kiln-compare { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 14px; }
+.kiln-compare { margin-top: 14px; }
+.kiln-compare-toggle { min-height: 36px; padding: 0 14px; font-size: 14px; }
+.kiln-compare-picker { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
 .kiln-compare-label { font-size: 15px; color: var(--kiln-ink-muted); }
 .kiln-compare .kiln-chips button { display: inline-flex; align-items: center; gap: 8px; }
 .kiln-compare .kiln-chips button[aria-pressed="true"] {
@@ -1048,8 +1054,29 @@ body:has(.den-page) {
 .kiln-login-form .kiln-input { width: min(220px, 100%); }
 .kiln-login-form .kiln-journal-error { flex-basis: 100%; margin-top: 0; }
 .kiln-card-text { padding: 18px 16px 0; font-size: 17px; line-height: 1.55; }
+.kiln-card-name { font-weight: 500; overflow-wrap: anywhere; }
+.kiln-card-facts span + span::before { content: ", "; }
+.kiln-about-firing { max-width: 720px; margin-top: 12px; }
+.kiln-firing-name {
+  font-family: var(--font-kiln-display), Georgia, serif;
+  font-size: 32px;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
 .kiln-card:hover .kiln-card-text { text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 640px) {
+  .kiln-main { padding-top: 64px; }
+  .kiln-section { margin-top: 44px; }
+  /* two even columns, so short stats pair up instead of each taking a row */
+  .kiln-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 16px; margin-top: 28px; }
+  .kiln-stat-hero { grid-column: 1 / -1; }
+  .kiln-stat-label { font-size: 14px; }
+  .kiln-stat-value { font-size: 22px; }
+  .kiln-stat-hero .kiln-stat-value { font-size: 72px; }
+  .kiln-title { font-size: clamp(48px, 13vw, 64px); }
+  .kiln-card-facts span { display: block; }
+  .kiln-card-facts span + span::before { content: none; }
+  .kiln-firing-name { font-size: 28px; }
   .kiln-hero { grid-template-areas: "head art" "about about" "stats stats"; grid-template-rows: auto auto auto; column-gap: 8px; }
   .kiln-art { width: 112px; }
   .kiln-calc { grid-template-columns: minmax(0, 1fr); }

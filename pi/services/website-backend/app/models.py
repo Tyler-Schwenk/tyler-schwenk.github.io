@@ -12,7 +12,13 @@ from sqlalchemy import Boolean, Column, Float, Integer, String, Table, Text, Dat
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from app.database import Base
-from app.schemas import MAX_DJ_CHAT_MESSAGE_LENGTH, MAX_DJ_CHAT_NICKNAME_LENGTH, MAX_DJ_GUEST_NAME_LENGTH, MAX_EMAIL_LENGTH
+from app.schemas import (
+    MAX_DJ_CHAT_MESSAGE_LENGTH,
+    MAX_DJ_CHAT_NICKNAME_LENGTH,
+    MAX_DJ_GUEST_NAME_LENGTH,
+    MAX_EMAIL_LENGTH,
+    MAX_KILN_FIRING_NAME_LENGTH,
+)
 
 
 class User(Base):
@@ -447,6 +453,8 @@ class KilnFiring(Base):
         last_reading_at: The newest reading with a temperature so far
         peak_c: The hottest reading
         peak_at: When that was
+        name: What Jude calls it, like "Bisque #4". Null until he names it. Always public
+        description: What's in it, how it went. Null until he writes one. Always public
     """
     __tablename__ = "kiln_firings"
 
@@ -456,6 +464,8 @@ class KilnFiring(Base):
     last_reading_at = Column(DateTime, nullable=False)
     peak_c = Column(Float, nullable=False)
     peak_at = Column(DateTime, nullable=False)
+    name = Column(String(MAX_KILN_FIRING_NAME_LENGTH), nullable=True)
+    description = Column(Text, nullable=True)
 
 
 class KilnEditor(Base):

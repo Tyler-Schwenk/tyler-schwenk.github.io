@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { fetchKilnCurve, type KilnFiring, type KilnFiringCurve } from "@/app/kiln/kilnApi";
-import { formatDate } from "@/app/kiln/kilnFormat";
+import { firingLabel } from "@/app/kiln/kilnFormat";
 
 /** one per comparison color (--kiln-compare-1 and on). more lines than this get hard to tell apart. */
 export const COMPARE_SLOTS = 3;
@@ -71,14 +71,15 @@ export function useComparedFirings(shownFiringId: number | null) {
 }
 
 /**
- * the "compare with" row: a chip per other firing, each one adding its curve to the chart.
+ * the "compare" button. it opens a chip per other firing, each one adding its curve to the
+ * chart as soon as it's picked. closed to start, so the chips don't crowd the chart.
  *
  * @param {object} props - component props.
  * @param {KilnFiring[]} props.firings - the firings that can be compared, newest first.
  * @param {Array<number | null>} props.slots - the firing id in each comparison slot.
  * @param {number | null} props.shownFiringId - the main firing, which can hold a stale slot.
  * @param {(firingId: number) => void} props.onToggle - turns a comparison on or off.
- * @returns {JSX.Element} the chips.
+ * @returns {JSX.Element} the button, and the chips while it's open.
  */
 export default function CompareFirings({
   firings,
@@ -91,29 +92,74 @@ export default function CompareFirings({
   shownFiringId: number | null;
   onToggle: (firingId: number) => void;
 }) {
+  const [open, setOpen] = useState(false);
   const full = slots.every((id) => id !== null && id !== shownFiringId);
+  const onCount = slots.filter((id) => id !== null && id !== shownFiringId).length;
+  let buttonLabel = "Compare with past firings";
+  if (open) buttonLabel = "Done";
+  else if (onCount > 0) buttonLabel = `Comparing ${onCount}, change`;
+
   return (
     <div className="kiln-compare">
-      <span className="kiln-compare-label">Compare with</span>
-      <div className="kiln-chips">
-        {firings.map((firing) => {
-          const slot = slots.indexOf(firing.id);
-          const on = slot !== -1;
-          return (
-            <button
-              key={firing.id}
-              type="button"
-              aria-pressed={on}
-              disabled={!on && full}
-              title={!on && full ? `Up to ${COMPARE_SLOTS} at once` : undefined}
-              onClick={() => onToggle(firing.id)}
-            >
-              {on && <span className={`kiln-swatch ${seriesClass(slot)}`} aria-hidden="true" />}
-              {formatDate(firing.started_at)}
-            </button>
-          );
-        })}
-      </div>
+      <button
+        type="button"
+        className="kiln-button kiln-button-quiet kiln-compare-toggle"
+        aria-expanded={open}
+        aria-controls="kiln-compare-chips"
+        onClick={() => setOpen(!open)}
+      >
+        {buttonLabel}
+      </button>
+      {open && (
+        <div className="kiln-compare-picker" id="kiln-compare-chips">
+          <span className="kiln-compare-label">Pick up to {COMPARE_SLOTS} to draw over this one</span>
+          <CompareChips firings={firings} slots={slots} full={full} onToggle={onToggle} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * a chip per firing that can be compared, pressed while it's on the chart.
+ *
+ * @param {object} props - component props.
+ * @param {KilnFiring[]} props.firings - the firings that can be compared, newest first.
+ * @param {Array<number | null>} props.slots - the firing id in each comparison slot.
+ * @param {boolean} props.full - every slot's taken, so only turning one off works.
+ * @param {(firingId: number) => void} props.onToggle - turns a comparison on or off.
+ * @returns {JSX.Element} the chips.
+ */
+function CompareChips({
+  firings,
+  slots,
+  full,
+  onToggle,
+}: {
+  firings: KilnFiring[];
+  slots: Array<number | null>;
+  full: boolean;
+  onToggle: (firingId: number) => void;
+}) {
+  return (
+    <div className="kiln-chips">
+      {firings.map((firing) => {
+        const slot = slots.indexOf(firing.id);
+        const on = slot !== -1;
+        return (
+          <button
+            key={firing.id}
+            type="button"
+            aria-pressed={on}
+            disabled={!on && full}
+            title={!on && full ? `Up to ${COMPARE_SLOTS} at once` : undefined}
+            onClick={() => onToggle(firing.id)}
+          >
+            {on && <span className={`kiln-swatch ${seriesClass(slot)}`} aria-hidden="true" />}
+            {firingLabel(firing)}
+          </button>
+        );
+      })}
     </div>
   );
 }

@@ -1073,11 +1073,18 @@ there's no firing with that id.
 
 ```json
 {
-  "firing": { "id": 1, "started_at": "...", "ended_at": "...", "last_reading_at": "...", "peak_c": 1285.2, "peak_at": "..." },
+  "firing": {
+    "id": 1, "started_at": "...", "ended_at": "...", "last_reading_at": "...", "peak_c": 1285.2, "peak_at": "...",
+    "name": "Bisque #4", "description": "Mugs and the big plates"
+  },
   "bucket_s": 60,
   "points": [{ "recorded_at": "2026-11-02T16:16:16Z", "thermocouple_c": 190.5 }]
 }
 ```
+
+Every firing summary (here, in `/kiln/status` and in `/kiln/firings`) carries `name` and
+`description`, Jude's for it, null until he writes them. See
+[PATCH `/kiln/firings/{id}`](#patch-kilnfiringsid).
 
 `bucket_s` is how much time each point covers, so a bigger jump between points is a hole in the
 data. A point's temperature is null when every reading in it had a fault.
@@ -1094,7 +1101,7 @@ The newest raw readings as a list, oldest first, each with `recorded_at`, `therm
 
 ## Kiln Journal
 
-Jude's notes and photos on firings, shown on the kiln page (see
+Jude's names, notes and photos on firings, shown on the kiln page (see
 [`website/docs/KILN.md`](../../../website/docs/KILN.md#notes-and-photos)). Code:
 `app/routers/kiln_journal.py`.
 
@@ -1126,6 +1133,20 @@ docker exec -it website-backend-api python scripts/create_kiln_editor.py --usern
 Swaps a kiln editor's username and password for a 30-day token with the `kiln` scope. Same form
 and response as `POST /auth/login` (`username`, `password` as form fields). The username isn't
 case sensitive. **Rate limit:** 5 per minute per IP. 401 for a wrong username or password.
+
+### PATCH `/kiln/firings/{id}`
+
+Names or describes a firing, during it or after: `{ "name": "Bisque #4", "description": "..." }`.
+**Auth:** kiln editor or admin. Only the fields sent change, and null or blank (after trimming)
+clears one. `name` is up to 100 characters, `description` up to 5000. Both are always public, like
+the firing. Returns the firing summary, or 404 if there's no such firing.
+
+**Migration**: the columns came after `kiln_firings`, so an existing database needs them added
+once (safe to re-run):
+
+```bash
+docker exec -it website-backend-api python scripts/migrate_add_kiln_firing_name.py
+```
 
 ### GET `/kiln/firings/{id}/notes`
 
