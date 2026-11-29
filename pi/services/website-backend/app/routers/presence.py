@@ -10,12 +10,11 @@ Two sides, two kinds of auth (see app/presence.py):
 import hmac
 import logging
 
-from fastapi import APIRouter, Depends, Header, HTTPException, status
-
 from app.config import settings
 from app.dependencies import require_admin
 from app.presence import store
 from app.schemas import PresenceSnapshot, PresenceState
+from fastapi import APIRouter, Depends, Header, HTTPException, status
 
 logger = logging.getLogger(__name__)
 

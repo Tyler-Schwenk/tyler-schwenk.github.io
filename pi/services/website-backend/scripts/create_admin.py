@@ -18,7 +18,6 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 import bcrypt
-
 from app.database import SessionLocal, init_db
 from app.models import User
 

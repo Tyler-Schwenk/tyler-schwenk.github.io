@@ -21,7 +21,6 @@ import asyncio
 import time
 from collections import deque
 from dataclasses import dataclass, field
-from typing import Optional
 
 # how long a long-poll waits for a change before answering with nothing new, so
 # no request sits open long enough for cloudflare's tunnel to drop it (100 s)
@@ -68,9 +67,9 @@ class DisplayControlRelay:
         self._changed = asyncio.Condition()
         self._commands: deque[QueuedCommand] = deque(maxlen=MAX_QUEUED_COMMANDS)
         self._last_command_id = 0
-        self._kiosk_log: Optional[dict] = None
+        self._kiosk_log: dict | None = None
         self._state_revision = 0
-        self._kiosk_seen_ms: Optional[int] = None
+        self._kiosk_seen_ms: int | None = None
 
     async def queue_keys(self, keys: list[str]) -> int:
         """

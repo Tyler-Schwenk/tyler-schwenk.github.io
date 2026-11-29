@@ -9,22 +9,21 @@ id or slug. The stream and thumbnail are still served by id to anyone, since <vi
 <img> tags can't send the admin token.
 """
 
-from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, File, Form, status
-from fastapi.responses import FileResponse
-from sqlalchemy.orm import Session
-from typing import List, Optional
-from pathlib import Path
-import subprocess
 import json
 import logging
+import subprocess
+from pathlib import Path
 
+from app.config import settings
 from app.database import get_db
 from app.dependencies import is_admin, require_admin
 from app.file_streaming import ranged_file_response
 from app.image_utils import save_upload_file
 from app.models import Video
-from app.schemas import VideoUpdate, VideoRead
-from app.config import settings
+from app.schemas import VideoRead, VideoUpdate
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
+from fastapi.responses import FileResponse
+from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
 
@@ -43,7 +42,7 @@ FFMPEG_TIMEOUT_S = 30
 VIDEO_NOT_FOUND = "Video not found"
 
 
-def visible_video(video: Optional[Video], admin: bool) -> Video:
+def visible_video(video: Video | None, admin: bool) -> Video:
     """
     Hands back a video this viewer may see, or 404s. Private ones get the same 404 as a
     missing one for anyone but the admin, so they don't show they exist.
@@ -140,8 +139,8 @@ def generate_video_thumbnail(video_path: Path, thumbnail_path: Path, time_offset
         return False
 
 
-@router.get("", response_model=List[VideoRead])
-async def list_videos(
+@router.get("", response_model=list[VideoRead])
+def list_videos(
     skip: int = 0,
     limit: int = 100,
     public_only: bool = True,
@@ -164,14 +163,14 @@ async def list_videos(
     """
     query = db.query(Video)
     if public_only or not admin:
-        query = query.filter(Video.is_public == True)
+        query = query.filter(Video.is_public.is_(True))
 
     videos = query.offset(skip).limit(limit).all()
     return videos
 
 
 @router.get("/{video_id}", response_model=VideoRead)
-async def get_video(video_id: int, db: Session = Depends(get_db), admin: bool = Depends(is_admin)):
+def get_video(video_id: int, db: Session = Depends(get_db), admin: bool = Depends(is_admin)):
     """
     Get a specific video by ID.
 
@@ -191,7 +190,7 @@ async def get_video(video_id: int, db: Session = Depends(get_db), admin: bool = 
 
 
 @router.get("/slug/{slug}", response_model=VideoRead)
-async def get_video_by_slug(slug: str, db: Session = Depends(get_db), admin: bool = Depends(is_admin)):
+def get_video_by_slug(slug: str, db: Session = Depends(get_db), admin: bool = Depends(is_admin)):
     """
     Get a video by its URL slug.
 
@@ -211,11 +210,11 @@ async def get_video_by_slug(slug: str, db: Session = Depends(get_db), admin: boo
 
 
 @router.post("", response_model=VideoRead, status_code=status.HTTP_201_CREATED)
-async def upload_video(
+def upload_video(
     file: UploadFile = File(...),
     title: str = Form(...),
     slug: str = Form(...),
-    description: Optional[str] = Form(None),
+    description: str | None = Form(None),
     is_public: bool = Form(True),
     db: Session = Depends(get_db),
     _: None = Depends(require_admin),
@@ -282,7 +281,7 @@ async def upload_video(
 
 
 @router.patch("/{video_id}", response_model=VideoRead)
-async def update_video(
+def update_video(
     video_id: int,
     video_update: VideoUpdate,
     db: Session = Depends(get_db),
@@ -320,7 +319,7 @@ async def update_video(
 
 
 @router.delete("/{video_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_video(
+def delete_video(
     video_id: int,
     db: Session = Depends(get_db),
     _: None = Depends(require_admin),
@@ -350,7 +349,7 @@ async def delete_video(
 
 
 @router.get("/{video_id}/stream")
-async def stream_video(video_id: int, request: Request, db: Session = Depends(get_db)):
+def stream_video(video_id: int, request: Request, db: Session = Depends(get_db)):
     """
     Stream video content with proper HTTP range request support for seeking.
 
@@ -377,7 +376,7 @@ async def stream_video(video_id: int, request: Request, db: Session = Depends(ge
 
 
 @router.get("/{video_id}/thumbnail")
-async def get_video_thumbnail(video_id: int, db: Session = Depends(get_db)):
+def get_video_thumbnail(video_id: int, db: Session = Depends(get_db)):
     """
     Get video thumbnail image.
     

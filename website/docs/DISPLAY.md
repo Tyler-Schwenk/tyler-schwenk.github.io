@@ -158,7 +158,7 @@ setting, not display state. The agent ignores them unless bpm mode is up.
 To add a shortcut, add an entry to `SHORTCUTS` in `displayConfig.ts` (a free key; the kiosk grabs
 1-9 and b). It shows up on the admin remote by itself. A new kind of action needs a case in `kioskControl.ts`. New physical
 keys need adding to `CONTROL_KEYS` in both `setup-displaytop.sh` and `kiosk_control.py`, and to
-`DisplayKey` in the website backend's `schemas.py` for the remote to send them.
+`DisplayKey` in the website backend's `app/schemas/display.py` for the remote to send them.
 
 ### Remote Control (admin page)
 

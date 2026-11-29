@@ -22,8 +22,8 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable, Optional
 
 from kiosk_control import LONG_POLL_TIMEOUT_S, ControlLog, is_control_key
 
@@ -52,7 +52,7 @@ class RemoteControlError(Exception):
     """raised when the backend can't be reached or rejects a request."""
 
 
-def read_token() -> Optional[str]:
+def read_token() -> str | None:
     """the shared secret from TOKEN_PATH, or None if it isn't set up."""
     try:
         token = TOKEN_PATH.read_text().strip()
@@ -61,7 +61,7 @@ def read_token() -> Optional[str]:
     return token or None
 
 
-def api_request(method: str, path: str, token: str, body: Optional[dict] = None) -> Optional[dict]:
+def api_request(method: str, path: str, token: str, body: dict | None = None) -> dict | None:
     """sends one request to the backend's display-control api.
 
     args:

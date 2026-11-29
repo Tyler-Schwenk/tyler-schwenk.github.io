@@ -43,6 +43,17 @@ This service powers the backend for tyler-schwenk.com.
 - **Pillow**: Image processing and thumbnail generation
 - **ffmpeg**: Video processing and thumbnail generation
 
+## Tests
+
+Smoke tests for every router live in `tests/`. They run against a throwaway SQLite file and temp media folders, with the dj stream watcher swapped for a no-op, so they never touch real data or icecast.
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
+`tests/conftest.py` sets the env vars before `app` is imported (settings load once at import), and gives each test fresh tables and a fresh rate limit budget.
+
 ## Database Schema
 
 ### Users
@@ -352,8 +363,9 @@ website-backend/
 │   ├── main.py           # FastAPI application entry point
 │   ├── config.py         # Configuration and settings
 │   ├── database.py       # Database connection and session
-│   ├── models.py         # SQLAlchemy ORM models
-│   ├── schemas.py        # Pydantic validation schemas
+│   ├── models/           # SQLAlchemy ORM models, one module per feature (re-exported from app.models)
+│   ├── schemas/          # Pydantic validation schemas, one module per feature (re-exported from app.schemas)
+│   ├── migrations/       # Numbered schema migrations (see pi/docs/architecture.md)
 │   ├── dependencies.py    # require_admin JWT dependency
 │   ├── rate_limit.py      # Shared per-IP rate limiter
 │   └── routers/          # API route handlers
@@ -368,6 +380,7 @@ website-backend/
 │       └── mallard.py    # Mallard count proxy (sidesteps upstream CORS)
 ├── scripts/
 │   └── migrate_photos.py # Photo migration utility
+├── tests/                # pytest smoke tests (see Tests)
 ├── data/                 # SQLite database (not in Git)
 │   └── website_backend.db
 ├── docker-compose.yml    # Container orchestration

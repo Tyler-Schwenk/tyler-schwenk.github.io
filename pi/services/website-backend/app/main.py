@@ -11,20 +11,40 @@ and the emails telling people it's live.
 """
 
 import asyncio
-
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
-from slowapi import _rate_limit_exceeded_handler
-from slowapi.errors import RateLimitExceeded
 from contextlib import asynccontextmanager, suppress
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from app import dj_stream
 from app.config import settings
 from app.database import init_db
 from app.rate_limit import limiter
+from app.routers import (
+    auth,
+    display_control,
+    dj,
+    dj_alerts,
+    dj_chat,
+    dj_guests,
+    dj_room,
+    entrance,
+    fly_kills,
+    gallery,
+    kiln,
+    kiln_journal,
+    mallard,
+    monitor,
+    pac_tyler,
+    presence,
+    public_square,
+    recipes,
+    rsvp,
+    videos,
+)
 from app.schemas import HealthCheck
-from app.routers import gallery, videos, auth, pac_tyler, rsvp, public_square, recipes, mallard, display_control, kiln, kiln_journal, entrance, presence, fly_kills, dj, dj_chat, dj_room, dj_alerts, dj_guests, monitor
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from slowapi import _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
 
 
 @asynccontextmanager
@@ -77,7 +97,7 @@ async def health_check():
     return HealthCheck(
         status="healthy",
         version=settings.API_VERSION,
-        timestamp=datetime.now(timezone.utc)
+        timestamp=datetime.now(UTC)
     )
 
 

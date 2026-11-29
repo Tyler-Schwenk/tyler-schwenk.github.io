@@ -3,13 +3,8 @@ This folder contains practical guides for tasks Tyler will actually do, like upl
 Keep guides concise - just the overview and essential steps. The AI can read detailed docs if questions arise.
 
 # SSH to Pi
-Must be on the home network (192.168.1.0/24).
 
-Ethernet (primary):
-ssh tyler@192.168.1.116
-
-WiFi (DHCP, address drifts - check `ip -4 -br addr` on the Pi or the router):
-ssh tyler@192.168.1.167
+Addresses and SSH commands are in [CLAUDE.md](../../../CLAUDE.md) (Infrastructure section). Deploy procedure: [deployment.md](../internal/deployment.md).
 
 ## Quick Guides
 

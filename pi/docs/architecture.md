@@ -268,6 +268,26 @@ Each service directory contains:
 - `data/` - Service databases and caches (if needed)
 - `README.md` - Service-specific docs
 
+### Website Backend Request Model
+
+The backend uses the synchronous SQLAlchemy `Session`, so every query blocks the thread it runs on.
+
+- Routes that touch the database are plain `def`. FastAPI runs them in its threadpool, so a slow query doesn't stall other requests.
+- A route is `async def` only when it awaits real async I/O: reading an upload, sending mail, calling another service. Its DB work goes in one sync helper called with `await run_in_threadpool(...)`, so a request's session is never used from two threads at once. The helper returns plain data (or a serialized pydantic model), because lazy-loading an ORM relationship on the event loop would block it.
+- Never call `db.query`, `db.commit` and friends directly inside an `async def`.
+
+### Database Schema Migrations
+
+`init_db()` creates missing tables with `create_all()`, then runs `run_migrations()` (`app/migrations/`). A migration is a numbered module (`m0004_<name>.py`) with an `upgrade(conn)` function. The runner applies the ones not yet recorded in the `schema_version` table, in order, each in its own transaction with its version row.
+
+To change a column on a table that already exists:
+
+1. Change the model in `app/models/` (one module per feature, all re-exported from `app.models`).
+2. Add the next numbered migration that makes the same change on existing databases, using the helpers in `app/migrations/helpers.py` (`add_column_if_missing`, `drop_column_if_present`).
+3. Make it check whether the change is already there and do nothing if so. A fresh database gets the new shape from `create_all()` first, so every migration must be a no-op there.
+
+Back up the SQLite file before deploying a migration. `migrate_photos.py` in `scripts/` is a one-time data import through the API, not a schema change, so it isn't a migration.
+
 ## Docker Architecture
 
 **How it works:**

@@ -11,8 +11,6 @@ Two sides, two kinds of auth (see app/display_control.py for how the relay works
 import hmac
 import logging
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
-
 from app.config import settings
 from app.dependencies import require_admin
 from app.display_control import relay
@@ -24,6 +22,7 @@ from app.schemas import (
     DisplayKeysQueued,
     DisplayKeysRequest,
 )
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
 
 logger = logging.getLogger(__name__)
 

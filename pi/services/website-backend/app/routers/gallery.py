@@ -9,24 +9,28 @@ otherwise. Photo files are still served by id to anyone, since <img> tags can't 
 admin token.
 """
 
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, status
-from fastapi.responses import FileResponse
-from sqlalchemy.orm import Session
-from sqlalchemy import func
-from typing import List, Optional
-from pathlib import Path
 import logging
 import uuid
+from pathlib import Path
 
+from app.config import settings
 from app.database import get_db
 from app.dependencies import is_admin, require_admin
+from app.image_utils import create_thumbnail, decode_and_normalize_image, fix_legacy_orientation
 from app.models import Gallery, GalleryPhoto
 from app.schemas import (
-    GalleryCreate, GalleryUpdate, GalleryRead, GalleryWithPhotos,
-    GalleryPhotoRead, GalleryPhotoUpdate
+    GalleryCreate,
+    GalleryPhotoRead,
+    GalleryPhotoUpdate,
+    GalleryRead,
+    GalleryUpdate,
+    GalleryWithPhotos,
 )
-from app.config import settings
-from app.image_utils import create_thumbnail, decode_and_normalize_image, fix_legacy_orientation
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse
+from sqlalchemy import func
+from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
 
@@ -36,7 +40,7 @@ GALLERY_NOT_FOUND = "Gallery not found"
 PHOTO_NOT_FOUND = "Photo not found"
 
 
-def visible_gallery(gallery: Optional[Gallery], admin: bool) -> Gallery:
+def visible_gallery(gallery: Gallery | None, admin: bool) -> Gallery:
     """
     Hands back a gallery this viewer may see, or 404s. Private ones get the same 404 as
     a missing one for anyone but the admin, so they don't show they exist.
@@ -57,8 +61,8 @@ def visible_gallery(gallery: Optional[Gallery], admin: bool) -> Gallery:
 
 
 # Gallery endpoints
-@router.get("", response_model=List[GalleryRead])
-async def list_galleries(
+@router.get("", response_model=list[GalleryRead])
+def list_galleries(
     skip: int = 0,
     limit: int = 100,
     public_only: bool = True,
@@ -81,7 +85,7 @@ async def list_galleries(
     """
     query = db.query(Gallery)
     if public_only or not admin:
-        query = query.filter(Gallery.is_public == True)
+        query = query.filter(Gallery.is_public.is_(True))
     
     galleries = query.order_by(Gallery.display_order.desc(), Gallery.id.desc()).offset(skip).limit(limit).all()
     
@@ -104,7 +108,7 @@ async def list_galleries(
 
 
 @router.get("/{gallery_id}", response_model=GalleryWithPhotos)
-async def get_gallery(gallery_id: int, db: Session = Depends(get_db), admin: bool = Depends(is_admin)):
+def get_gallery(gallery_id: int, db: Session = Depends(get_db), admin: bool = Depends(is_admin)):
     """
     Get a specific gallery with all its photos.
 
@@ -124,7 +128,7 @@ async def get_gallery(gallery_id: int, db: Session = Depends(get_db), admin: boo
 
 
 @router.get("/slug/{slug}", response_model=GalleryWithPhotos)
-async def get_gallery_by_slug(slug: str, db: Session = Depends(get_db), admin: bool = Depends(is_admin)):
+def get_gallery_by_slug(slug: str, db: Session = Depends(get_db), admin: bool = Depends(is_admin)):
     """
     Get a gallery by its URL slug.
 
@@ -144,7 +148,7 @@ async def get_gallery_by_slug(slug: str, db: Session = Depends(get_db), admin: b
 
 
 @router.post("", response_model=GalleryRead, status_code=status.HTTP_201_CREATED)
-async def create_gallery(
+def create_gallery(
     gallery: GalleryCreate,
     db: Session = Depends(get_db),
     _: None = Depends(require_admin),
@@ -175,7 +179,7 @@ async def create_gallery(
 
 
 @router.patch("/{gallery_id}", response_model=GalleryRead)
-async def update_gallery(
+def update_gallery(
     gallery_id: int,
     gallery_update: GalleryUpdate,
     db: Session = Depends(get_db),
@@ -213,7 +217,7 @@ async def update_gallery(
 
 
 @router.delete("/{gallery_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_gallery(
+def delete_gallery(
     gallery_id: int,
     db: Session = Depends(get_db),
     _: None = Depends(require_admin),
@@ -244,59 +248,64 @@ async def delete_gallery(
 
 
 # Photo endpoints
-@router.post("/{gallery_id}/photos", response_model=GalleryPhotoRead, status_code=status.HTTP_201_CREATED)
-async def upload_photo(
+def _store_photo(
+    db: Session,
     gallery_id: int,
-    file: UploadFile = File(...),
-    title: Optional[str] = Form(None),
-    description: Optional[str] = Form(None),
-    display_order: int = Form(0),
-    db: Session = Depends(get_db),
-    _: None = Depends(require_admin),
-):
+    file_content: bytes,
+    filename: str | None,
+    title: str | None,
+    description: str | None,
+    display_order: int,
+) -> GalleryPhotoRead:
     """
-    Upload a photo to a gallery.
-    
+    Validates, saves and records one uploaded photo. All the blocking work (db, image
+    decoding, disk) lives here so the route can run it in the threadpool in one go.
+
     Args:
-        gallery_id: Gallery ID
-        file: Image file to upload
-        title: Photo title
-        description: Photo description
-        display_order: Display order in gallery
-        db: Database session
-        
+        db: Database session.
+        gallery_id: Gallery the photo goes in.
+        file_content: The uploaded bytes.
+        filename: The upload's original filename.
+        title: Photo title.
+        description: Photo description.
+        display_order: Display order in the gallery.
+
     Returns:
-        Created photo metadata
+        The created photo's metadata.
+
+    Raises:
+        HTTPException: 404 if the gallery doesn't exist, 400 if the bytes aren't an image.
+
+    Side effects:
+        Writes the photo and its thumbnail under PHOTOS_DIR.
     """
     # Verify gallery exists
     gallery = db.query(Gallery).filter(Gallery.id == gallery_id).first()
     if not gallery:
         raise HTTPException(status_code=404, detail="Gallery not found")
 
-    # Read file content once. Content-type headers are unreliable (some clients send
-    # application/octet-stream for HEIC) so validity is checked by actually decoding
-    # the image below rather than trusting the header.
-    file_content = await file.read()
-
+    # Content-type headers are unreliable (some clients send application/octet-stream
+    # for HEIC) so validity is checked by actually decoding the image rather than
+    # trusting the header.
     file_content, width, height, file_ext, mime_type = decode_and_normalize_image(
-        file_content, file.filename
+        file_content, filename
     )
     file_size = len(file_content)
 
     # Generate unique filename
     unique_filename = f"{uuid.uuid4()}{file_ext}"
-    
+
     # Create paths
     photos_base = Path(settings.PHOTOS_DIR)
     gallery_dir = photos_base / f"gallery_{gallery_id}"
     file_path = gallery_dir / unique_filename
     thumbnail_path = gallery_dir / "thumbnails" / unique_filename
-    
+
     # Save original file
     gallery_dir.mkdir(parents=True, exist_ok=True)
     with file_path.open("wb") as f:
         f.write(file_content)
-    
+
     # Create thumbnail
     try:
         create_thumbnail(file_path, thumbnail_path)
@@ -308,7 +317,7 @@ async def upload_photo(
     # Create database record
     db_photo = GalleryPhoto(
         gallery_id=gallery_id,
-        filename=file.filename,
+        filename=filename,
         file_path=str(file_path.relative_to(photos_base)),
         thumbnail_path=str(thumbnail_path.relative_to(photos_base)) if thumbnail_path else None,
         title=title,
@@ -319,16 +328,47 @@ async def upload_photo(
         mime_type=mime_type,
         display_order=display_order
     )
-    
+
     db.add(db_photo)
     db.commit()
     db.refresh(db_photo)
-    
-    return db_photo
+
+    return GalleryPhotoRead.model_validate(db_photo)
 
 
-@router.get("/{gallery_id}/photos", response_model=List[GalleryPhotoRead])
-async def list_gallery_photos(gallery_id: int, db: Session = Depends(get_db), admin: bool = Depends(is_admin)):
+@router.post("/{gallery_id}/photos", response_model=GalleryPhotoRead, status_code=status.HTTP_201_CREATED)
+async def upload_photo(
+    gallery_id: int,
+    file: UploadFile = File(...),
+    title: str | None = Form(None),
+    description: str | None = Form(None),
+    display_order: int = Form(0),
+    db: Session = Depends(get_db),
+    _: None = Depends(require_admin),
+):
+    """
+    Upload a photo to a gallery. Async only for reading the upload; the rest runs in
+    the threadpool (see _store_photo).
+
+    Args:
+        gallery_id: Gallery ID
+        file: Image file to upload
+        title: Photo title
+        description: Photo description
+        display_order: Display order in gallery
+        db: Database session
+
+    Returns:
+        Created photo metadata
+    """
+    file_content = await file.read()
+    return await run_in_threadpool(
+        _store_photo, db, gallery_id, file_content, file.filename, title, description, display_order
+    )
+
+
+@router.get("/{gallery_id}/photos", response_model=list[GalleryPhotoRead])
+def list_gallery_photos(gallery_id: int, db: Session = Depends(get_db), admin: bool = Depends(is_admin)):
     """
     List all photos in a gallery.
 
@@ -354,7 +394,7 @@ async def list_gallery_photos(gallery_id: int, db: Session = Depends(get_db), ad
 
 
 @router.get("/photos/{photo_id}", response_model=GalleryPhotoRead)
-async def get_photo(photo_id: int, db: Session = Depends(get_db), admin: bool = Depends(is_admin)):
+def get_photo(photo_id: int, db: Session = Depends(get_db), admin: bool = Depends(is_admin)):
     """
     Get photo metadata.
 
@@ -377,7 +417,7 @@ async def get_photo(photo_id: int, db: Session = Depends(get_db), admin: bool = 
 
 
 @router.get("/photos/{photo_id}/file")
-async def get_photo_file(photo_id: int, thumbnail: bool = False, db: Session = Depends(get_db)):
+def get_photo_file(photo_id: int, thumbnail: bool = False, db: Session = Depends(get_db)):
     """
     Get photo file (original or thumbnail).
     
@@ -411,7 +451,7 @@ async def get_photo_file(photo_id: int, thumbnail: bool = False, db: Session = D
 
 
 @router.patch("/photos/{photo_id}", response_model=GalleryPhotoRead)
-async def update_photo(
+def update_photo(
     photo_id: int,
     photo_update: GalleryPhotoUpdate,
     db: Session = Depends(get_db),
@@ -443,7 +483,7 @@ async def update_photo(
 
 
 @router.delete("/photos/{photo_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_photo(
+def delete_photo(
     photo_id: int,
     db: Session = Depends(get_db),
     _: None = Depends(require_admin),

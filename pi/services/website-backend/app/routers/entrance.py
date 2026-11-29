@@ -4,11 +4,10 @@ Entrance song router -- plays the song on the big speakers from the admin page.
 See app/entrance.py and pi/docs/services/entrance-song.md.
 """
 
-from fastapi import APIRouter, Depends, HTTPException, status
-
 from app.dependencies import require_admin
 from app.entrance import EntranceUnavailableError, SpeakersBusyError, player
 from app.schemas import EntranceStatus
+from fastapi import APIRouter, Depends, HTTPException, status
 
 router = APIRouter(prefix="/entrance", tags=["Entrance Song"], dependencies=[Depends(require_admin)])
 

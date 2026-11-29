@@ -5,16 +5,14 @@ Public endpoint lets people RSVP to an event with a phone or email and a few
 preferences. Admin endpoints read and delete those submissions for the panel.
 """
 
-from typing import List, Optional
-
-from fastapi import APIRouter, Depends, HTTPException, Request, status
-from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.dependencies import require_admin
 from app.models import EventRsvp
 from app.rate_limit import limiter
 from app.schemas import RsvpCreate, RsvpRead
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from sqlalchemy.orm import Session
 
 router = APIRouter(prefix="/events/rsvp", tags=["Event RSVPs"])
 
@@ -25,7 +23,7 @@ RSVP_CREATE_RATE_LIMIT = "5/minute;30/hour"
 
 @router.post("", response_model=RsvpRead, status_code=status.HTTP_201_CREATED)
 @limiter.limit(RSVP_CREATE_RATE_LIMIT)
-async def create_rsvp(request: Request, rsvp: RsvpCreate, db: Session = Depends(get_db)):
+def create_rsvp(request: Request, rsvp: RsvpCreate, db: Session = Depends(get_db)):
     """
     Record an RSVP submitted from the public event page.
 
@@ -48,7 +46,7 @@ async def create_rsvp(request: Request, rsvp: RsvpCreate, db: Session = Depends(
     try:
         rsvp.validate_contact()
     except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
 
     db_rsvp = EventRsvp(
         event_slug=rsvp.event_slug,
@@ -65,9 +63,9 @@ async def create_rsvp(request: Request, rsvp: RsvpCreate, db: Session = Depends(
     return db_rsvp
 
 
-@router.get("", response_model=List[RsvpRead])
-async def list_rsvps(
-    event_slug: Optional[str] = None,
+@router.get("", response_model=list[RsvpRead])
+def list_rsvps(
+    event_slug: str | None = None,
     db: Session = Depends(get_db),
     _: None = Depends(require_admin),
 ):
@@ -90,7 +88,7 @@ async def list_rsvps(
 
 
 @router.delete("/{rsvp_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_rsvp(
+def delete_rsvp(
     rsvp_id: int,
     db: Session = Depends(get_db),
     _: None = Depends(require_admin),

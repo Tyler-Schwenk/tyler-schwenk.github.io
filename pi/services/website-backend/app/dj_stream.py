@@ -23,8 +23,6 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 import httpx
-from sqlalchemy.orm import Session
-
 from app.config import settings
 from app.database import SessionLocal
 from app.dj_live_meter import LiveMeter
@@ -34,6 +32,7 @@ from app.image_utils import delete_photo_files
 from app.kiln_firings import utc_now_naive
 from app.models import DjGuest, DjSet, DjSetGuest, DjSetImage
 from app.schemas import DjStreamStatus
+from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
 

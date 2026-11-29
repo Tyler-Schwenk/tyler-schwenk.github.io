@@ -2,7 +2,7 @@
   "name": "tyler-schwenk-portfolio",
   "version": "2.0.0",
   "private": true,
-  "description": "Tyler Schwenk's professional portfolio showcasing sustainable software development projects",
+  "description": "Tyler Schwenk's personal website: projects, galleries and live dashboards for a home server",
   "author": "Tyler Schwenk <tylerschwenk1@yahoo.com>",
   "scripts": {
     "dev": "next dev",
@@ -29,7 +29,7 @@
     "@types/react-dom": "^19",
     "babel-plugin-react-compiler": "1.0.0",
     "eslint": "^9",
-    "eslint-config-next": "16.0.10",
+    "eslint-config-next": "16.1.6",
     "tailwindcss": "^4",
     "typescript": "^5"
   }

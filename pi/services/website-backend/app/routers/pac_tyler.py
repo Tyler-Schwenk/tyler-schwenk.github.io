@@ -10,10 +10,9 @@ container as a read-only volume.
 
 from pathlib import Path
 
+from app.config import settings
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
-
-from app.config import settings
 
 router = APIRouter(prefix="/pac-tyler", tags=["Pac-Tyler"])
 

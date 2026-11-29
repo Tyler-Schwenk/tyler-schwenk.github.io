@@ -11,3 +11,16 @@ ignore = [
     # long lines are caught by the formatter, not worth failing on
     "E501",
 ]
+
+[tool.ruff.lint.flake8-bugbear]
+# fastapi's Depends/Query/etc in default args is the intended pattern
+extend-immutable-calls = [
+    "fastapi.Depends",
+    "fastapi.Query",
+    "fastapi.File",
+    "fastapi.Form",
+    "fastapi.Header",
+    "fastapi.Path",
+    "fastapi.Body",
+    "fastapi.Cookie",
+]

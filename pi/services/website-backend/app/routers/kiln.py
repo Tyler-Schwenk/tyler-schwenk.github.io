@@ -13,16 +13,18 @@ See pi/docs/services/kiln-logger.md.
 import hmac
 import logging
 from datetime import datetime, timedelta
-from typing import Optional
-
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
-from sqlalchemy.dialects.sqlite import insert
-from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import get_db
 from app.dependencies import require_admin
-from app.kiln_firings import close_idle_firings, get_curve, get_status, track_firings, utc_naive, utc_now_naive
+from app.kiln_firings import (
+    close_idle_firings,
+    get_curve,
+    get_status,
+    track_firings,
+    utc_naive,
+    utc_now_naive,
+)
 from app.models import KilnFiring, KilnReading
 from app.rate_limit import limiter
 from app.schemas import (
@@ -33,6 +35,9 @@ from app.schemas import (
     KilnReadingRead,
     KilnStatus,
 )
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
+from sqlalchemy.dialects.sqlite import insert
+from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
 
@@ -182,7 +187,7 @@ def read_firing_curve(
 
 @router.get("/readings", response_model=list[KilnReadingRead], dependencies=[Depends(require_admin)])
 def get_readings(
-    since: Optional[datetime] = Query(default=None, description="Only readings after this time"),
+    since: datetime | None = Query(default=None, description="Only readings after this time"),
     limit: int = Query(default=DEFAULT_READINGS_LIMIT, ge=1, le=MAX_READINGS_LIMIT),
     db: Session = Depends(get_db),
 ) -> list[KilnReading]:

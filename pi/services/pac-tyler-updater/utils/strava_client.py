@@ -3,12 +3,10 @@
 import json
 import logging
 import time
+from collections.abc import Iterable
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional
-
-from stravalib.client import Client
-from stravalib.exc import RateLimitExceeded
+from typing import Any
 
 from config import (
     JSON_INDENT,
@@ -22,10 +20,13 @@ from config import (
     STRAVA_STREAM_TYPES,
     TOKEN_REFRESH_BUFFER_SECONDS,
 )
+from stravalib.client import Client
+from stravalib.exc import RateLimitExceeded
+
 from utils.geojson_cleaner import normalize_activity_type, normalize_date
 
 
-def is_valid_coordinate(coord: List[float]) -> bool:
+def is_valid_coordinate(coord: list[float]) -> bool:
     """Check if a coordinate falls within valid lat/lon bounds.
 
     Args:
@@ -41,7 +42,7 @@ def is_valid_coordinate(coord: List[float]) -> bool:
     return False
 
 
-def activities_to_geojson(activities: List[Dict[str, Any]]) -> Dict[str, Any]:
+def activities_to_geojson(activities: list[dict[str, Any]]) -> dict[str, Any]:
     """Convert a list of activity dicts to a GeoJSON FeatureCollection.
 
     Args:
@@ -50,7 +51,7 @@ def activities_to_geojson(activities: List[Dict[str, Any]]) -> Dict[str, Any]:
     Returns:
         dict: GeoJSON FeatureCollection.
     """
-    geojson: Dict[str, Any] = {
+    geojson: dict[str, Any] = {
         "type": "FeatureCollection",
         "features": [],
     }
@@ -66,7 +67,7 @@ def activities_to_geojson(activities: List[Dict[str, Any]]) -> Dict[str, Any]:
         if not valid_coords:
             continue
 
-        properties: Dict[str, Any] = {
+        properties: dict[str, Any] = {
             "name": activity["name"],
             "date": normalize_date(activity["date"]),
             "distance": activity["distance"],
@@ -118,7 +119,7 @@ class StravaClient:
             scope=STRAVA_SCOPES,
         )
 
-    def authenticate(self, code: str, token_path: Optional[Path] = None) -> None:
+    def authenticate(self, code: str, token_path: Path | None = None) -> None:
         """Exchange an authorization code for tokens and optionally save them.
 
         Args:
@@ -139,7 +140,7 @@ class StravaClient:
         if token_path is not None:
             self.save_token(dict(token_response), token_path)
 
-    def save_token(self, token_data: Dict[str, Any], token_path: Path) -> None:
+    def save_token(self, token_data: dict[str, Any], token_path: Path) -> None:
         """Write token data to a JSON file on disk.
 
         Args:
@@ -189,7 +190,7 @@ class StravaClient:
         logging.info("Authenticated via saved token.")
         return True
 
-    def iter_detailed_activities(self, start_date: datetime) -> Iterable[Dict[str, Any]]:
+    def iter_detailed_activities(self, start_date: datetime) -> Iterable[dict[str, Any]]:
         """Yield detailed activity dicts for all activities after start_date.
 
         Args:

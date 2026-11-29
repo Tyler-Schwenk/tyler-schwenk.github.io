@@ -22,10 +22,6 @@ from pathlib import Path
 
 import anyio
 import httpx
-from fastapi import APIRouter, Depends, File, HTTPException, Request, Response, UploadFile, status
-from fastapi.responses import FileResponse, StreamingResponse
-from sqlalchemy.orm import Session
-
 from app.database import get_db
 from app.dependencies import DjActor, require_dj_or_admin
 from app.dj_stream import STATUS_TIMEOUT_S, delete_set_image_files, set_images_dir, watcher
@@ -44,6 +40,10 @@ from app.schemas import (
     DjSetWaveform,
     DjStreamStatus,
 )
+from fastapi import APIRouter, Depends, File, HTTPException, Request, Response, UploadFile, status
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse, StreamingResponse
+from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
 
@@ -232,7 +232,7 @@ def get_any_set(db: Session, set_id: int) -> DjSet:
 
 
 @router.get("/status", response_model=DjStreamStatus)
-async def get_stream_status(db: Session = Depends(get_db)) -> DjStreamStatus:
+def get_stream_status(db: Session = Depends(get_db)) -> DjStreamStatus:
     """
     Whether the stream's on air right now. Updated every few seconds, so it's cheap to poll.
 
@@ -326,7 +326,7 @@ async def listen_live() -> StreamingResponse:
 
 
 @router.get("/sets", response_model=list[DjSetRead])
-async def list_sets(db: Session = Depends(get_db)) -> list[DjSet]:
+def list_sets(db: Session = Depends(get_db)) -> list[DjSet]:
     """
     Every finished set, newest first. One still recording isn't listed until it's done.
 
@@ -345,7 +345,7 @@ async def list_sets(db: Session = Depends(get_db)) -> list[DjSet]:
 
 
 @router.get("/sets/{set_id}/audio")
-async def get_set_audio(set_id: int, request: Request, db: Session = Depends(get_db)) -> Response:
+def get_set_audio(set_id: int, request: Request, db: Session = Depends(get_db)) -> Response:
     """
     A set's mp3, with range support so the player can seek.
 
@@ -365,7 +365,7 @@ async def get_set_audio(set_id: int, request: Request, db: Session = Depends(get
 
 
 @router.get("/sets/{set_id}", response_model=DjSetRead)
-async def get_set(set_id: int, db: Session = Depends(get_db)) -> DjSet:
+def get_set(set_id: int, db: Session = Depends(get_db)) -> DjSet:
     """
     One finished set, for its own page.
 
@@ -383,7 +383,7 @@ async def get_set(set_id: int, db: Session = Depends(get_db)) -> DjSet:
 
 
 @router.get("/sets/{set_id}/chat", response_model=list[DjSetChatMessage])
-async def get_set_chat(set_id: int, db: Session = Depends(get_db)) -> list[DjSetChatMessage]:
+def get_set_chat(set_id: int, db: Session = Depends(get_db)) -> list[DjSetChatMessage]:
     """
     The live room's chat from while a set was on, each message placed on the set's
     timeline, so it can replay as the recording plays. Messages deleted by the admin are
@@ -404,7 +404,7 @@ async def get_set_chat(set_id: int, db: Session = Depends(get_db)) -> list[DjSet
 
 
 @router.get("/sets/{set_id}/people", response_model=list[DjSetVisit])
-async def get_set_people(set_id: int, db: Session = Depends(get_db)) -> list[DjSetVisit]:
+def get_set_people(set_id: int, db: Session = Depends(get_db)) -> list[DjSetVisit]:
     """
     Who was in the live room during a set, each stay placed on the set's timeline, so the
     set's page can show them as it replays, as the character or photo they were. From the
@@ -446,6 +446,25 @@ async def get_set_people(set_id: int, db: Session = Depends(get_db)) -> list[DjS
     ]
 
 
+def _waveform_source(db: Session, set_id: int) -> tuple[Path, float | None]:
+    """
+    Looks up what's needed to work out a set's waveform, so the db read stays off the
+    event loop.
+
+    Args:
+        db: Database session.
+        set_id: The set's id.
+
+    Returns:
+        The set's mp3 path and its duration in seconds.
+
+    Raises:
+        HTTPException: 404 if the set or its file is missing.
+    """
+    dj_set = get_finished_set(db, set_id)
+    return set_audio_path(dj_set), dj_set.duration_s
+
+
 @router.get("/sets/{set_id}/waveform", response_model=DjSetWaveform)
 async def get_set_waveform(set_id: int, db: Session = Depends(get_db)) -> DjSetWaveform:
     """
@@ -462,10 +481,9 @@ async def get_set_waveform(set_id: int, db: Session = Depends(get_db)) -> DjSetW
     Raises:
         HTTPException: 404 if the set or its file is missing, 500 if ffmpeg can't read the mp3.
     """
-    dj_set = get_finished_set(db, set_id)
-    path = set_audio_path(dj_set)
+    path, duration_s = await run_in_threadpool(_waveform_source, db, set_id)
     try:
-        peaks = await get_waveform(path, dj_set.duration_s)
+        peaks = await get_waveform(path, duration_s)
     except WaveformError as err:
         logger.error(f"dj sets: no waveform for set {set_id} ({err})")
         raise HTTPException(
@@ -476,7 +494,7 @@ async def get_set_waveform(set_id: int, db: Session = Depends(get_db)) -> DjSetW
 
 
 @router.patch("/sets/{set_id}", response_model=DjSetRead)
-async def update_set(
+def update_set(
     set_id: int,
     update: DjSetUpdate,
     actor: DjActor = Depends(require_dj_or_admin),
@@ -510,7 +528,7 @@ async def update_set(
 
 
 @router.delete("/sets/{set_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_set(
+def delete_set(
     set_id: int,
     actor: DjActor = Depends(require_dj_or_admin),
     db: Session = Depends(get_db),

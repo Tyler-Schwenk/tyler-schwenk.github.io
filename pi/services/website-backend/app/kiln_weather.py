@@ -12,10 +12,8 @@ and the kiln page falls back to assuming a typical temperature.
 import logging
 import threading
 import time
-from typing import Optional
 
 import httpx
-
 from app.config import settings
 
 logger = logging.getLogger(__name__)
@@ -30,7 +28,7 @@ RETRY_AFTER_FAILURE_S = 5 * 60
 MAX_STALE_S = 6 * 60 * 60
 
 _lock = threading.Lock()
-_average_c: Optional[float] = None
+_average_c: float | None = None
 _fetched_at_s = 0.0
 _next_fetch_at_s = 0.0
 
@@ -61,7 +59,7 @@ def _fetch_average_c() -> float:
     return sum(temps_c) / len(temps_c)
 
 
-def get_outdoor_forecast_c() -> Optional[float]:
+def get_outdoor_forecast_c() -> float | None:
     """
     Gets the average outdoor temperature over the next few hours, cached between fetches.
 

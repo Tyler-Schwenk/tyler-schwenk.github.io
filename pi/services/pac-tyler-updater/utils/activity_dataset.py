@@ -2,15 +2,16 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from config import DATE_TIME_OUTPUT_TIMESPEC, DERIVED_ACTIVITY_JSON, METERS_PER_MILE
+
 from utils.file_utils import save_json_data
 
 
-def normalize_activity_id(value: Any) -> Optional[str]:
+def normalize_activity_id(value: Any) -> str | None:
     """Normalize an activity identifier for export.
 
     Args:
@@ -24,7 +25,7 @@ def normalize_activity_id(value: Any) -> Optional[str]:
     return str(value)
 
 
-def build_activity_dataset(geojson: Dict[str, Any]) -> Dict[str, Any]:
+def build_activity_dataset(geojson: dict[str, Any]) -> dict[str, Any]:
     """Build a normalized activity dataset from GeoJSON input.
 
     strips out coordinate data and produces a flat list of activity
@@ -36,7 +37,7 @@ def build_activity_dataset(geojson: Dict[str, Any]) -> Dict[str, Any]:
     Returns:
         dict: Derived dataset with generated_at, activity_count, and activities list.
     """
-    activities: List[Dict[str, Any]] = []
+    activities: list[dict[str, Any]] = []
     for feature in geojson.get("features", []):
         properties = feature.get("properties", {})
         date_value = properties.get("date")
@@ -59,16 +60,16 @@ def build_activity_dataset(geojson: Dict[str, Any]) -> Dict[str, Any]:
     activities.sort(key=lambda item: item["date"])
 
     return {
-        "generated_at": datetime.now(timezone.utc).isoformat(timespec=DATE_TIME_OUTPUT_TIMESPEC),
+        "generated_at": datetime.now(UTC).isoformat(timespec=DATE_TIME_OUTPUT_TIMESPEC),
         "activity_count": len(activities),
         "activities": activities,
     }
 
 
 def save_activity_dataset(
-    geojson: Dict[str, Any],
+    geojson: dict[str, Any],
     output_path: Path = DERIVED_ACTIVITY_JSON,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Build and save the derived activity dataset to disk.
 
     Args:

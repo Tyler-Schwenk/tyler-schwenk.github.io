@@ -1,16 +1,15 @@
 """Utilities to split activity tracks at large pauses."""
 
-from typing import Any, Dict, List
-
-from geopy.distance import geodesic
+from typing import Any
 
 from config import PAUSE_SPLIT_THRESHOLD_KM
+from geopy.distance import geodesic
 
 
 def split_activities(
-    activities: Dict[str, Any],
+    activities: dict[str, Any],
     threshold_km: float = PAUSE_SPLIT_THRESHOLD_KM,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Split activity tracks when a large gap is detected between GPS points.
 
     strava sometimes leaves a straight line between where you paused and
@@ -23,7 +22,7 @@ def split_activities(
     Returns:
         dict: GeoJSON FeatureCollection with split segments as separate features.
     """
-    new_activities: List[Dict[str, Any]] = []
+    new_activities: list[dict[str, Any]] = []
 
     for activity in activities.get("features", []):
         coordinates = activity["geometry"]["coordinates"]
@@ -32,7 +31,7 @@ def split_activities(
         if len(coordinates) < 2:
             continue
 
-        new_segments: List[List[List[float]]] = []
+        new_segments: list[list[list[float]]] = []
         current_segment = [coordinates[0]]
 
         for index in range(1, len(coordinates)):
