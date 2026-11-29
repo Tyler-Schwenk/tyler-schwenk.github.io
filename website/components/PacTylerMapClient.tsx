@@ -4,6 +4,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { API_BASE } from "@/lib/api";
+import {
+  type CoverageTier,
+  fetchCoverage,
+  tierColor,
+} from "@/lib/pacTylerCoverage";
 
 const EARTH_RADIUS_METERS = 6371000;
 const METERS_PER_KM = 1000;
@@ -51,6 +56,9 @@ const USER_LOCATION_DOT_COLOR = "#4A90D9";
 const USER_LOCATION_DOT_BORDER_COLOR = "#ffffff";
 const USER_LOCATION_DOT_RADIUS_PX = 8;
 const USER_LOCATION_DOT_OPACITY = 0.9;
+const TIER_OUTLINE_WEIGHT_PX = 2;
+const TIER_OUTLINE_DASH = "6 6";
+const TIER_OUTLINE_OPACITY = 0.8;
 
 type LineCoordinates = [number, number][];
 type MultiLineCoordinates = [number, number][][];
@@ -962,6 +970,29 @@ function MonthlyDistanceChart({
  * - Displays routes in signature gold (#E3B800) color
  * - Calculates and displays activity statistics
  */
+/**
+ * Draw each coverage tier's outline on the map as a dashed line in its tier color.
+ *
+ * outlines don't take clicks, so route popups still work underneath them.
+ *
+ * @param map - Leaflet map to draw on.
+ * @param tiers - Coverage tiers, innermost first.
+ */
+function addTierOutlines(map: L.Map, tiers: CoverageTier[]): void {
+  for (const tier of tiers) {
+    L.geoJSON(tier.outline as unknown as GeoJSON.GeoJsonObject, {
+      interactive: false,
+      style: {
+        color: tierColor(tier.tier),
+        weight: TIER_OUTLINE_WEIGHT_PX,
+        dashArray: TIER_OUTLINE_DASH,
+        opacity: TIER_OUTLINE_OPACITY,
+        fill: false,
+      },
+    }).addTo(map);
+  }
+}
+
 export default function PacTylerMapClient() {
   const mapRef = useRef<L.Map | null>(null);
   const mapContainerRef = useRef<HTMLDivElement>(null);
@@ -980,6 +1011,7 @@ export default function PacTylerMapClient() {
     GRANULARITY_DAILY
   );
   const [datasetError, setDatasetError] = useState<string | null>(null);
+  const [tiers, setTiers] = useState<CoverageTier[]>([]);
 
   const filteredActivities = useMemo(
     () =>
@@ -1133,6 +1165,15 @@ export default function PacTylerMapClient() {
       }
     ).addTo(map);
 
+    // the coverage panel already reports a failed request, so just log it here
+    fetchCoverage()
+      .then((summary) => {
+        if (mapRef.current !== map) return;
+        addTierOutlines(map, summary.tiers);
+        setTiers(summary.tiers);
+      })
+      .catch((err) => console.error("Error loading tier outlines:", err));
+
     /**
      * Fetches and renders GeoJSON activity data.
      *
@@ -1245,6 +1286,17 @@ export default function PacTylerMapClient() {
             <div className="w-3 h-3 rounded-full bg-[#4A90D9] border-2 border-white"></div>
             <span className="text-gray-300">Your Location</span>
           </div>
+          {tiers.map((tier) => (
+            <div key={tier.tier} className="flex items-center gap-2">
+              <div
+                className="w-8 border-t-2 border-dashed"
+                style={{ borderColor: tierColor(tier.tier) }}
+              ></div>
+              <span style={{ color: tierColor(tier.tier) }}>
+                Tier {tier.tier}: {tier.name}
+              </span>
+            </div>
+          ))}
           <div className="text-gray-400">Click any route for details</div>
         </div>
       </div>
