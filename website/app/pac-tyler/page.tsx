@@ -1,4 +1,5 @@
 ﻿import Image from "next/image";
+import PacTylerCoverage from "@/components/PacTylerCoverage";
 import PacTylerMap from "@/components/PacTylerMap";
 import PageWrapper from "@/components/PageWrapper";
 
@@ -80,8 +81,13 @@ export default function PacTyler() {
               </div>
             </div>
 
-            {/* Interactive Map and Stats */}
+            {/* Street Coverage */}
             <div className="mt-12">
+              <PacTylerCoverage />
+            </div>
+
+            {/* Interactive Map and Stats */}
+            <div className="mt-6">
               <PacTylerMap />
             </div>
           </section>

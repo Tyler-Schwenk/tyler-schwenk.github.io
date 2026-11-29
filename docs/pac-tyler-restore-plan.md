@@ -189,9 +189,10 @@ Steps if trying it:
 
 ## Open questions
 
-- Is the Pac-Tyler challenge itself (every street in San Diego) still the
-  framing after the move, or does the map just keep collecting every ride?
-  The map is San Diego-centered today.
+- The challenge stays "every street in the City of San Diego" (official city
+  limits). `update_coverage.py` in the updater measures it. Once the inbox
+  ingest works, run it after each ingest and serve `pac-tyler-coverage.json`
+  next to the other two files.
 - Strava hid the start and end near home on public views. Pac-Tyler never
   did (the API gave the owner full tracks), so this restore keeps it that
   way. Adding a privacy zone around home is easy later if wanted.
