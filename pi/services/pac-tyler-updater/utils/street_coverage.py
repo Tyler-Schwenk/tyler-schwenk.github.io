@@ -1,6 +1,7 @@
 """Work out how much of a street network has been ridden.
 
-every street is chopped into short pieces (about STREET_PIECE_LENGTH_M long).
+every street is chopped into short pieces (about STREET_PIECE_LENGTH_M long),
+and each piece belongs to whichever tiers its midpoint falls in.
 a piece counts as ridden when a ride track passes within
 COVERAGE_MATCH_DISTANCE_M of its midpoint while heading along the street
 (within MAX_ALIGNMENT_ANGLE_DEG), so crossing a street at an intersection
@@ -8,7 +9,7 @@ doesn't count. riding it once is enough, either direction works, and a
 half-ridden street gets half credit.
 
 everything is done in a local flat projection (meters) centered on the
-boundary. over a city-sized area the distortion is well under 1%, so there's
+tiers. over a city-sized area the distortion is well under 1%, so there's
 no need for pyproj.
 """
 
@@ -238,13 +239,13 @@ def is_aligned(
     return dot >= np.cos(np.radians(max_angle_deg)) * norms * (norms > 0)
 
 
-def compute_ridden_lengths(
+def find_ridden_pieces(
     streets: Sequence[LineString],
     pieces: StreetPieces,
     ride_lines: Sequence[LineString],
     match_distance_m: float = COVERAGE_MATCH_DISTANCE_M,
 ) -> np.ndarray:
-    """Sum up how many meters of each street have been ridden.
+    """Work out which street pieces have been ridden.
 
     Args:
         streets (Sequence[LineString]): Street lines in meters, as passed to build_street_pieces.
@@ -253,10 +254,11 @@ def compute_ridden_lengths(
         match_distance_m (float): How close a ride has to pass to count.
 
     Returns:
-        np.ndarray: Ridden meters per street, indexed like streets.
+        np.ndarray: Boolean per piece, True when ridden.
     """
+    ridden = np.zeros(len(pieces.lengths_m), dtype=bool)
     if not ride_lines:
-        return np.zeros(len(streets))
+        return ridden
 
     ride_array = np.asarray(ride_lines, dtype=object)
     street_array = np.asarray(streets, dtype=object)
@@ -266,12 +268,19 @@ def compute_ridden_lengths(
     matched_points = pieces.midpoints[piece_idx]
     street_directions = direction_near(street_array[pieces.street_index[piece_idx]], matched_points)
     ride_directions = direction_near(ride_array[ride_idx], matched_points)
-
-    ridden = np.zeros(len(pieces.lengths_m), dtype=bool)
     ridden[piece_idx[is_aligned(street_directions, ride_directions)]] = True
+    return ridden
 
-    return np.bincount(
-        pieces.street_index,
-        weights=np.where(ridden, pieces.lengths_m, 0.0),
-        minlength=len(streets),
-    )
+
+def pieces_inside(pieces: StreetPieces, area: BaseGeometry) -> np.ndarray:
+    """Check which street pieces have their midpoint inside an area.
+
+    Args:
+        pieces (StreetPieces): Chopped-up streets.
+        area (BaseGeometry): Area in the same projection as the pieces (meters).
+
+    Returns:
+        np.ndarray: Boolean per piece.
+    """
+    coords = shapely.get_coordinates(pieces.midpoints)
+    return shapely.contains_xy(area, coords[:, 0], coords[:, 1])
