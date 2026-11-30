@@ -12,6 +12,8 @@ from app.database import SessionLocal
 from app.models import DjAlertSubscriber
 from PIL import Image
 
+from tests.conftest import NO_BEARER_TOKEN_STATUSES
+
 
 def png_bytes(color: str = "red") -> bytes:
     """A tiny valid png."""
@@ -125,4 +127,4 @@ def test_waveform_for_missing_set_is_404(client):
 
 @pytest.mark.parametrize("path", ["/dj/alerts/send"])
 def test_alert_send_needs_a_login(client, path):
-    assert client.post(path, json={"body": "hi"}).status_code == 401
+    assert client.post(path, json={"body": "hi"}).status_code in NO_BEARER_TOKEN_STATUSES

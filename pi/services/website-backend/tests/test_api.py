@@ -10,7 +10,7 @@ from app.config import settings
 from app.database import SessionLocal
 from app.models import Video
 
-from tests.conftest import TEST_ADMIN_EMAIL
+from tests.conftest import NO_BEARER_TOKEN_STATUSES, TEST_ADMIN_EMAIL
 
 # routers with an open read endpoint: (name, path)
 PUBLIC_READS = [
@@ -62,7 +62,7 @@ def test_public_read_endpoints(client, name, path):
 @pytest.mark.parametrize(("name", "method", "path"), ADMIN_ONLY, ids=[name for name, _, _ in ADMIN_ONLY])
 def test_admin_endpoints_reject_anonymous(client, name, method, path):
     response = getattr(client, method)(path)
-    assert response.status_code == 401, response.text
+    assert response.status_code in NO_BEARER_TOKEN_STATUSES, response.text
 
 
 def test_admin_endpoints_accept_admin(client, admin_headers):
@@ -92,7 +92,7 @@ def test_kiln_readings_post_needs_the_kiln_token(client):
 
 
 def test_guest_dj_me_needs_login(client):
-    assert client.get("/dj/guests/me").status_code == 401
+    assert client.get("/dj/guests/me").status_code in NO_BEARER_TOKEN_STATUSES
 
 
 def test_kiln_notes_for_missing_firing_is_404(client):

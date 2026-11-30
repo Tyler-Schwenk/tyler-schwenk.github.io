@@ -12,6 +12,8 @@ import tempfile
 from pathlib import Path
 
 TEST_ADMIN_EMAIL = "admin@example.com"
+# fastapi answered a missing bearer token with 403 until 0.122, then 401, so accept both
+NO_BEARER_TOKEN_STATUSES = (401, 403)
 TEST_ADMIN_PASSWORD = "correct-horse-battery"
 
 _TEST_ROOT = Path(tempfile.mkdtemp(prefix="website-backend-tests-"))
