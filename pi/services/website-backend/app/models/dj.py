@@ -5,8 +5,11 @@ from app.schemas import (
     MAX_DJ_CHAT_MESSAGE_LENGTH,
     MAX_DJ_CHAT_NICKNAME_LENGTH,
     MAX_DJ_GUEST_NAME_LENGTH,
+    MAX_EMAIL_LENGTH,
+    MAX_TAILSCALE_INVITE_URL_LENGTH,
 )
 from sqlalchemy import (
+    JSON,
     Boolean,
     Column,
     DateTime,
@@ -18,6 +21,9 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
+
+# room for the 32 hex characters the backend makes, or a longer one set by hand
+STREAM_PASSWORD_COLUMN_LENGTH = 128
 
 
 class DjSet(Base):
@@ -102,22 +108,34 @@ class DjGuest(Base):
     """
     DjGuest model: a guest dj who can stream to the den, and their login.
 
-    Each one has their own icecast mount and password (ICECAST_GUEST_MOUNTS in
-    pi/services/dj-stream/.env), so the stream watcher knows whose set it is by which
+    Someone asks to be one from the site (POST /dj/guests/signup), which makes a row with
+    is_active off and no approved_at. Tyler approves it from the admin page, which turns
+    it on and makes their stream password. Each one streams to their own icecast mount
+    (their handle) with that password, which icecast checks with the backend
+    (POST /dj/guests/stream-auth), so the stream watcher knows whose set it is by which
     mount's live. Their login gets tokens with the "dj" scope: they can edit their own
     profile and sets, and send live alerts while they're on air, nothing else (see
     app/dependencies.py). Kept out of the users table so it can never pass for the admin.
-    Created with scripts/create_dj_guest.py.
+    scripts/create_dj_guest.py can make or fix one by hand.
 
     Attributes:
         id: Unique identifier
-        username: What they log in with, lowercase
+        username: What they log in with, lowercase (their handle, for anyone who signed up)
         hashed_password: bcrypt hash, never the password itself
         name: What the site calls them, like "Tracepoint"
-        mount: Their icecast mount without the slash, like "tracepoint"
-        bio: A bit about them, shown on their sets; null for none
-        is_active: False turns their login off and stops their mount counting as live
-        created_at: When the login was made
+        mount: Their icecast mount without the slash, like "tracepoint". Also their handle:
+            their profile page's address
+        bio: A bit about them, shown on their sets and profile; null for none
+        email: How to reach them (the approval email goes here); null for none
+        links: Their profile's links, a list of {"label", "url"}; null for none
+        signup_note: What they wrote when they asked to join, for Tyler; null for none
+        stream_password: What their butt sends to their mount, random hex. Kept as it is,
+            not hashed, since their booth shows it to them; null until approved
+        tailscale_invite_url: Tyler's fart-pi share invite for them, shown in their booth
+        is_active: False while their request's waiting, or when Tyler's turned them off.
+            Off means no login and their mount neither connects nor counts as live
+        approved_at: When Tyler approved them, null while their request's waiting
+        created_at: When the login (or request) was made
         photo: Their photo (DjGuestPhoto), None until they upload one
     """
     __tablename__ = "dj_guests"
@@ -128,10 +146,26 @@ class DjGuest(Base):
     name = Column(String(MAX_DJ_GUEST_NAME_LENGTH), nullable=False)
     mount = Column(String(50), unique=True, nullable=False)
     bio = Column(Text, nullable=True)
+    email = Column(String(MAX_EMAIL_LENGTH), nullable=True)
+    links = Column(JSON, nullable=True)
+    signup_note = Column(Text, nullable=True)
+    stream_password = Column(String(STREAM_PASSWORD_COLUMN_LENGTH), nullable=True)
+    tailscale_invite_url = Column(String(MAX_TAILSCALE_INVITE_URL_LENGTH), nullable=True)
     is_active = Column(Boolean, default=True, nullable=False)
+    approved_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
     photo = relationship("DjGuestPhoto", uselist=False, cascade="all, delete-orphan")
+
+    @property
+    def handle(self) -> str:
+        """their handle: what their profile page is found by. it's their mount."""
+        return self.mount
+
+    @property
+    def has_stream_password(self) -> bool:
+        """whether they've got a stream password yet (the admin's list doesn't show it)."""
+        return self.stream_password is not None
 
     @property
     def photo_id(self) -> int | None:

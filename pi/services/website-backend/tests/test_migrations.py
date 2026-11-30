@@ -7,7 +7,7 @@ from app.migrations import discover_migrations, run_migrations, schema_version
 from app.migrations.helpers import column_exists
 from sqlalchemy import create_engine, select, text
 
-EXPECTED_VERSIONS = [1, 2, 3]
+EXPECTED_VERSIONS = [1, 2, 3, 4]
 
 
 def versions_applied(engine) -> list[int]:
@@ -17,7 +17,7 @@ def versions_applied(engine) -> list[int]:
 
 
 def make_old_database(tmp_path):
-    """Builds a database shaped like production was before the three migrations."""
+    """Builds a database shaped like production was before the migrations."""
     engine = create_engine(f"sqlite:///{tmp_path / 'old.db'}")
     with engine.begin() as conn:
         conn.execute(text("CREATE TABLE galleries (id INTEGER PRIMARY KEY, slug VARCHAR(200), name VARCHAR(200))"))
@@ -30,6 +30,15 @@ def make_old_database(tmp_path):
             )
         )
         conn.execute(text("INSERT INTO dj_alert_subscribers (email, confirm_sent_at) VALUES ('a@example.com', '2026-01-01')"))
+        conn.execute(
+            text(
+                "CREATE TABLE dj_guests (id INTEGER PRIMARY KEY, username VARCHAR(50), mount VARCHAR(50), "
+                "is_active BOOLEAN, created_at DATETIME)"
+            )
+        )
+        conn.execute(
+            text("INSERT INTO dj_guests (username, mount, is_active, created_at) VALUES ('tommy', 'tracepoint', 1, '2026-02-01')")
+        )
     return engine
 
 
@@ -60,8 +69,12 @@ def test_old_database_gets_upgraded(tmp_path):
         assert not column_exists(conn, "dj_alert_subscribers", "confirmed_at")
         orders = dict(conn.execute(text("SELECT slug, display_order FROM galleries")).all())
         subscribers = conn.execute(text("SELECT email FROM dj_alert_subscribers")).scalars().all()
+        assert column_exists(conn, "dj_guests", "stream_password")
+        approved = conn.execute(text("SELECT approved_at FROM dj_guests WHERE username = 'tommy'")).scalar()
     assert orders == {"instinct": 150, "unknown": 0}
     assert subscribers == ["a@example.com"]
+    # guests made before sign-ups count as approved from when they were made
+    assert str(approved).startswith("2026-02-01")
 
 
 def test_old_database_upgrade_twice_changes_nothing(tmp_path):

@@ -21,62 +21,16 @@ MAX_DJ_GUEST_BIO_LENGTH = 1000
 class DjGuestPublic(BaseModel):
     """
     A guest dj as the site shows them, on their live stream and their sets. Tyler's own
-    stream and sets have no dj (null), since it's his den.
+    stream and sets have no dj (null), since it's his den. handle is what their profile
+    page is found by (/opium-den/live/dj?name=<handle>), and also their icecast mount.
     """
     id: int
     name: str
+    handle: str
     bio: str | None = None
     photo_id: int | None = Field(None, description="their photo, changes with every upload; null without one")
 
     model_config = ConfigDict(from_attributes=True)
-
-
-class DjGuestMe(DjGuestPublic):
-    """A guest dj's own profile, for their page: plus their login and the mount their butt sends to."""
-    username: str
-    mount: str
-
-
-# guest dj passwords: long enough to not be guessable, short enough to type on a phone
-MIN_DJ_GUEST_PASSWORD_LENGTH = 8
-
-
-MAX_DJ_GUEST_PASSWORD_LENGTH = 128
-
-
-class DjGuestPasswordChange(BaseModel):
-    """A guest dj changing their own password: the one they have now, and the new one."""
-    current_password: str = Field(..., max_length=MAX_DJ_GUEST_PASSWORD_LENGTH)
-    new_password: str = Field(..., min_length=MIN_DJ_GUEST_PASSWORD_LENGTH, max_length=MAX_DJ_GUEST_PASSWORD_LENGTH)
-
-
-class DjGuestUpdate(BaseModel):
-    """
-    A guest dj editing their profile. Only the fields sent change. The name's squashed
-    onto one line and can't be blank; a blank or null bio clears it.
-    """
-    name: str | None = Field(None, max_length=MAX_DJ_GUEST_NAME_LENGTH)
-    bio: str | None = Field(None, max_length=MAX_DJ_GUEST_BIO_LENGTH)
-
-    @field_validator("name", mode="before")
-    @classmethod
-    def name_on_one_line(cls, value: object) -> object:
-        """trims and flattens the name; anything else is left for the type check."""
-        return " ".join(value.split()) if isinstance(value, str) else value
-
-    @field_validator("name")
-    @classmethod
-    def name_not_blank(cls, value: str | None) -> str | None:
-        """rejects a name that was empty or only whitespace (leave it out to keep it)."""
-        if value is not None and not value:
-            raise ValueError("can't be empty -- the site needs something to call you")
-        return value
-
-    @field_validator("bio", mode="before")
-    @classmethod
-    def trim_bio(cls, value: object) -> object:
-        """trims the bio's ends, keeping its line breaks."""
-        return value.strip() if isinstance(value, str) else value
 
 
 class DjStreamStatus(BaseModel):

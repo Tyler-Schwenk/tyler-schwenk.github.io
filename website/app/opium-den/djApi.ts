@@ -1,6 +1,6 @@
 import { formatDate, parseBackendTime } from "@/app/admin/format";
 import { API_BASE } from "@/lib/api";
-import { errorDetail, fetchJson, HTTP_TOO_MANY_REQUESTS, sendRequest } from "@/lib/http";
+import { errorDetail, fetchJson, HTTP_TOO_MANY_REQUESTS, sendRequest, submitRequest } from "@/lib/http";
 
 /**
  * types, fetchers and urls for the backend's /dj endpoints: the live stream, the
@@ -14,22 +14,91 @@ export type DjGuest = {
   id: number;
   /** what the site calls them, like "Tracepoint". */
   name: string;
+  /** their profile's address (djProfilePath) and their icecast mount, like "tracepoint". */
+  handle: string;
   /** a bit about them, plain text with line breaks. */
   bio: string | null;
   /** their photo, null without one. changes with every upload. */
   photo_id: number | null;
 };
 
-/** a guest dj's own profile, as their page gets it: plus their login and the mount their butt sends to. */
-export type DjGuestMe = DjGuest & {
-  username: string;
-  /** without the slash, like "tracepoint". */
-  mount: string;
+/** a link on a guest dj's profile, like their soundcloud. */
+export type DjGuestLink = {
+  label: string;
+  /** absolute http(s), the backend adds https:// to a bare domain. */
+  url: string;
 };
 
-// match the backend's limits (MAX_DJ_GUEST_*_LENGTH in schemas.py)
+/**
+ * a guest dj's own profile, as their booth gets it: plus their login, email, links, and
+ * what their butt needs to stream.
+ */
+export type DjGuestMe = DjGuest & {
+  username: string;
+  /** without the slash, like "tracepoint". the same as their handle. */
+  mount: string;
+  email: string | null;
+  links: DjGuestLink[];
+  /** what butt sends to their mount, null until tyler approves them. */
+  stream_password: string | null;
+  /** tyler's fart-pi share invite, null until he adds one. */
+  tailscale_invite_url: string | null;
+};
+
+/** a guest dj's public page: who they are, their links and every set they've played. */
+export type DjGuestProfile = DjGuest & {
+  links: DjGuestLink[];
+  sets: DjSet[];
+};
+
+/** a guest dj, or someone asking to be one, as the admin's DJ tab lists them. */
+export type DjGuestAdmin = {
+  id: number;
+  username: string;
+  name: string;
+  handle: string;
+  email: string | null;
+  signup_note: string | null;
+  is_active: boolean;
+  /** null while their request's waiting. */
+  approved_at: string | null;
+  created_at: string;
+  photo_id: number | null;
+  has_stream_password: boolean;
+  tailscale_invite_url: string | null;
+};
+
+/** someone asking to be a guest dj (POST /dj/guests/signup). */
+export type DjGuestSignup = {
+  name: string;
+  handle: string;
+  email: string;
+  password: string;
+  note: string;
+};
+
+// match the backend's limits (app/schemas/dj.py and dj_guests.py)
 export const DJ_GUEST_NAME_MAX_LENGTH = 40;
 export const DJ_GUEST_BIO_MAX_LENGTH = 1000;
+export const DJ_GUEST_HANDLE_MIN_LENGTH = 2;
+export const DJ_GUEST_HANDLE_MAX_LENGTH = 30;
+export const DJ_GUEST_PASSWORD_MIN_LENGTH = 8;
+export const DJ_GUEST_NOTE_MAX_LENGTH = 1000;
+export const DJ_GUEST_MAX_LINKS = 6;
+export const DJ_GUEST_LINK_LABEL_MAX_LENGTH = 40;
+export const DJ_GUEST_LINK_URL_MAX_LENGTH = 500;
+/** DJ_GUEST_HANDLE_PATTERN in the backend: lowercase letters, digits and dashes, no dash at either end. */
+export const DJ_GUEST_HANDLE_PATTERN = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/;
+
+/**
+ * where a guest's butt sends: icecast on fart-pi, reached over tailscale (port 8010 is
+ * LAN and tailnet only). see pi/docs/services/dj-stream.md.
+ */
+export const DJ_STREAM_SERVER = {
+  host: "fart-pi.taila4ff35.ts.net",
+  port: 8010,
+  user: "source",
+} as const;
 
 /** whether the stream's on air, as /dj/status sends it. */
 export type DjStreamStatus = {
@@ -190,7 +259,25 @@ export function djSetImageUrl(setId: number, imageId: number, thumbnail = false)
   return `${API_BASE}${djSetImagePath(setId)}?v=${imageId}${size}`;
 }
 
-/** the guest dj endpoints: login, their own profile (/me) and photos (/{id}/photo). */
+/** the guest dj area: their booth (login, profile, sets), asking to join, and the setup guide. */
+export const GUEST_AREA_PATH = `${LIVE_SECTION_PATH}/guest`;
+export const GUEST_JOIN_PATH = `${GUEST_AREA_PATH}/join`;
+export const GUEST_GUIDE_PATH = `${GUEST_AREA_PATH}/guide`;
+
+/** a guest dj's public page, found by ?name=<handle>. */
+export const DJ_PROFILE_PATH = `${LIVE_SECTION_PATH}/dj`;
+
+/**
+ * a guest dj's public page.
+ *
+ * @param {string} handle - their handle, like "tracepoint".
+ * @returns {string} like "/opium-den/live/dj?name=tracepoint".
+ */
+export function djProfilePath(handle: string): string {
+  return `${DJ_PROFILE_PATH}?name=${encodeURIComponent(handle)}`;
+}
+
+/** the guest dj endpoints: signup, login, their own profile (/me), public profiles and photos (/{id}/photo). */
 export const DJ_GUESTS_PATH = "/dj/guests";
 
 /**
@@ -356,6 +443,45 @@ function fetchDjJson<T>(path: string, action: string): Promise<T> {
  */
 export function fetchDjStatus(): Promise<DjStreamStatus> {
   return fetchDjJson<DjStreamStatus>("/dj/status", "check whether the stream is live");
+}
+
+/**
+ * a guest dj's public page, with every set they've played.
+ *
+ * @param {string} handle - their handle.
+ * @returns {Promise<DjGuestProfile>} their page.
+ * @throws {ApiError} status 404 when there's no approved guest by that handle.
+ */
+export function fetchDjProfile(handle: string): Promise<DjGuestProfile> {
+  return fetchDjJson<DjGuestProfile>(`${DJ_GUESTS_PATH}/profiles/${encodeURIComponent(handle)}`, "load this dj's page");
+}
+
+/**
+ * every guest dj who's on, by name.
+ *
+ * @returns {Promise<DjGuest[]>} the guests.
+ */
+export function fetchDjProfiles(): Promise<DjGuest[]> {
+  return fetchDjJson<DjGuest[]>(`${DJ_GUESTS_PATH}/profiles`, "load the guest djs");
+}
+
+/**
+ * asks to be a guest dj. it waits for tyler to approve it.
+ *
+ * @param {DjGuestSignup} signup - their name, handle, email, password and a note.
+ * @returns {Promise<void>} resolves once the request's in.
+ * @throws {ApiError} with a reason fit to show (handle taken, rate limited, bad email).
+ */
+export async function signUpAsGuestDj(signup: DjGuestSignup): Promise<void> {
+  await submitRequest(
+    `${API_BASE}${DJ_GUESTS_PATH}/signup`,
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(signup) },
+    {
+      unreachable: "couldn't reach the pi. check your connection and try again.",
+      rateLimited: "too many tries from here. wait a while and try again.",
+      fallback: "that didn't go through. check each field (the email especially) and try again.",
+    }
+  );
 }
 
 /**

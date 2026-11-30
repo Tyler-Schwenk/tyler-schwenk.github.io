@@ -1,37 +1,72 @@
 """
-Guest DJs router -- the login guest djs use, their own profile, and their photo.
+Guest DJs router -- asking to join, logging in, their own profile and photo, their public
+page, Tyler approving them, and icecast checking their stream password.
 
-A guest dj streams to their own icecast mount (pi/docs/services/dj-stream.md, "Guest
-DJs"), and the stream watcher tags those sets with them. From the site's /guest-dj page
-they log in here, then edit their name, bio and photo, and (through routers/dj.py and
-routers/dj_alerts.py) their own sets and live alerts. Logins are made with
-scripts/create_dj_guest.py.
+How someone becomes a guest dj (pi/docs/services/dj-stream.md, "Guest DJs"):
+
+1. they ask from the site (POST /signup): a name, a handle, their email and a password.
+   It's a dj_guests row that's off and not approved, and Tyler gets an email about it.
+2. Tyler approves it from the admin page's DJ tab (POST /{id}/approve), maybe with a
+   tailscale share invite for fart-pi. That turns the login on, makes their stream
+   password, and emails them.
+3. they log in at the site's guest area, and their booth shows what butt needs: their
+   mount (their handle) and stream password. When butt connects, icecast asks
+   POST /stream-auth whether the password's right for that mount.
 
 Who can do what:
 
-- anyone: a guest's photo (it shows on their sets)
-- the guest dj (JWT with the "dj" scope, from POST /dj/guests/login): their own profile,
-  photo and password
-
-A guest who's forgotten their password gets a new one from Tyler (the script again).
+- anyone: ask to join, see guest djs' public pages and photos
+- icecast: check a stream password (it holds nothing secret: the passwords are random
+  and long, so asking it is no better than guessing)
+- the guest dj (JWT with the "dj" scope, from POST /login): their own profile, links,
+  photo, password and stream password
+- the admin: everyone's requests and logins, approving, turning off, resetting passwords
 """
 
+import hmac
 import logging
+import secrets
 from dataclasses import asdict
+from datetime import UTC, datetime
 from pathlib import Path
 
-import bcrypt
 from app.config import settings
 from app.database import get_db
-from app.dependencies import DJ_GUEST_SCOPE, dj_guest_subject, require_dj_guest
+from app.dependencies import DJ_GUEST_SCOPE, dj_guest_subject, require_admin, require_dj_guest
+from app.dj_guest_email import approved_notice, request_notice, send_quietly
 from app.image_utils import delete_photo_files, store_photo
-from app.models import DjGuest, DjGuestPhoto
+from app.models import DjGuest, DjGuestPhoto, DjSet, DjSetGuest
 from app.rate_limit import LOGIN_RATE_LIMIT, limiter
-from app.routers.auth import create_access_token, verify_password
-from app.schemas import DjGuestMe, DjGuestPasswordChange, DjGuestUpdate
-from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
+from app.routers.auth import create_access_token, hash_password, verify_password
+from app.schemas import (
+    DjGuestAdminRead,
+    DjGuestAdminUpdate,
+    DjGuestApprove,
+    DjGuestMe,
+    DjGuestPasswordChange,
+    DjGuestPasswordReset,
+    DjGuestProfile,
+    DjGuestPublic,
+    DjGuestSignup,
+    DjGuestUpdate,
+    DjSetRead,
+)
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Request,
+    Response,
+    UploadFile,
+    status,
+)
 from fastapi.responses import FileResponse
 from fastapi.security import OAuth2PasswordRequestForm
+from sqlalchemy import or_
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
@@ -46,6 +81,20 @@ GUEST_PHOTOS_SUBDIR = "guest-photos"
 # the site asks for a photo by its id (?v=), and a new upload gets a new id, so a given
 # url never changes and can be cached for good
 GUEST_PHOTO_CACHE_CONTROL = "public, max-age=31536000, immutable"
+
+# asking to join: a few tries an hour per visitor is plenty for typos, and a cap on how
+# many can wait at once stops a script filling the table
+SIGNUP_RATE_LIMIT = "5/hour"
+MAX_WAITING_REQUESTS = 20
+# 16 bytes is 32 hex characters: hex because butt and icecast's config both take it
+# without escaping, long enough that guessing it through /stream-auth is hopeless
+STREAM_PASSWORD_BYTES = 16
+# a reset login password: 9 bytes is 12 url-safe characters, easy to send in a message
+RESET_PASSWORD_BYTES = 9
+# what icecast's url auth looks for in the answer to let a source in (auth_header in
+# pi/services/dj-stream/icecast.xml.template)
+ICECAST_AUTH_HEADER = "icecast-auth-user"
+ICECAST_AUTH_ACCEPT = "1"
 
 
 def guest_photos_dir() -> Path:
@@ -69,6 +118,137 @@ def delete_guest_photo_files(photo: DjGuestPhoto | None) -> None:
         delete_photo_files(guest_photos_dir(), photo.file_path, photo.thumbnail_path)
 
 
+def new_stream_password() -> str:
+    """
+    Makes a random stream password for a guest's butt.
+
+    Returns:
+        str: 32 hex characters.
+    """
+    return secrets.token_hex(STREAM_PASSWORD_BYTES)
+
+
+def utc_now() -> datetime:
+    """
+    Now, as naive UTC, like the dj tables' other times.
+
+    Returns:
+        datetime: The current time without a timezone.
+    """
+    return datetime.now(UTC).replace(tzinfo=None)
+
+
+def check_handle_free(db: Session, handle: str) -> None:
+    """
+    Makes sure nobody has a handle (as a login or a mount) and it isn't Tyler's mount.
+
+    Args:
+        db: Database session.
+        handle: The handle, already lowercased and checked.
+
+    Raises:
+        HTTPException: 409 if it's taken or Tyler's.
+    """
+    if f"/{handle}" == settings.DJ_STREAM_MOUNT:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"{handle!r} is Tyler's -- pick another handle")
+    holder = db.query(DjGuest.id).filter(or_(DjGuest.username == handle, DjGuest.mount == handle)).first()
+    if holder is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"{handle!r} is taken -- pick another handle")
+
+
+def get_guest_or_404(db: Session, guest_id: int) -> DjGuest:
+    """
+    Looks a guest dj (or request) up by id.
+
+    Args:
+        db: Database session.
+        guest_id: Their id.
+
+    Returns:
+        DjGuest: The guest.
+
+    Raises:
+        HTTPException: 404 if there's no such guest.
+    """
+    guest = db.get(DjGuest, guest_id)
+    if guest is None:
+        raise HTTPException(status_code=404, detail=f"no guest dj {guest_id} -- reload the list")
+    return guest
+
+
+def guest_sets(db: Session, guest_id: int) -> list[DjSet]:
+    """
+    Every finished set a guest dj played, newest first.
+
+    Args:
+        db: Database session.
+        guest_id: The guest's id.
+
+    Returns:
+        list[DjSet]: Their sets.
+    """
+    return (
+        db.query(DjSet)
+        .join(DjSetGuest, DjSetGuest.set_id == DjSet.id)
+        .filter(DjSetGuest.guest_id == guest_id, DjSet.ended_at.is_not(None))
+        .order_by(DjSet.started_at.desc())
+        .all()
+    )
+
+
+@router.post("/signup", status_code=status.HTTP_204_NO_CONTENT)
+@limiter.limit(SIGNUP_RATE_LIMIT)
+def sign_up(
+    request: Request,
+    signup: DjGuestSignup,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+) -> None:
+    """
+    Asks to be a guest dj. The login's made but stays off until Tyler approves it.
+
+    Args:
+        request: Incoming request, used by the rate limiter.
+        signup: Their name, handle, email, password and a note for Tyler.
+        background_tasks: Where the email to Tyler is queued.
+        db: Database session.
+
+    Raises:
+        HTTPException: 409 if the handle's taken, 429 if too many requests are already waiting.
+
+    Side effects:
+        Adds a dj_guests row, and emails DJ_GUEST_REQUEST_EMAIL about it when that's set.
+    """
+    waiting = db.query(DjGuest).filter(DjGuest.approved_at.is_(None)).count()
+    if waiting >= MAX_WAITING_REQUESTS:
+        logger.warning(f"dj guests: turned a request away, {waiting} already waiting")
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="there are a lot of requests waiting already -- try again in a few days, or message Tyler",
+        )
+    check_handle_free(db, signup.handle)
+    guest = DjGuest(
+        username=signup.handle,
+        mount=signup.handle,
+        hashed_password=hash_password(signup.password),
+        name=signup.name,
+        email=str(signup.email),
+        signup_note=signup.note,
+        is_active=False,
+    )
+    db.add(guest)
+    try:
+        db.commit()
+    except IntegrityError as err:
+        # someone took the handle between the check and the insert
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=f"{signup.handle!r} is taken -- pick another handle"
+        ) from err
+    logger.info(f"dj guests: {guest.username} asked to join")
+    background_tasks.add_task(send_quietly, request_notice(guest))
+
+
 @router.post("/login")
 @limiter.limit(LOGIN_RATE_LIMIT)
 def login(
@@ -88,7 +268,8 @@ def login(
         dict: access_token and token_type, like POST /auth/login.
 
     Raises:
-        HTTPException: 401 if the username or password is wrong, 403 if the login's turned off.
+        HTTPException: 401 if the username or password is wrong, 403 if their request's
+            still waiting or the login's turned off.
     """
     guest = db.query(DjGuest).filter(DjGuest.username == form_data.username.strip().lower()).first()
     # deliberately vague, so it doesn't say which usernames exist
@@ -96,8 +277,13 @@ def login(
         logger.warning("dj guests: failed login")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="wrong username or password -- check both, or ask Tyler to reset it",
+            detail="wrong handle or password -- check both, or ask Tyler to reset it",
             headers={"WWW-Authenticate": "Bearer"},
+        )
+    if guest.approved_at is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="your request's still waiting on Tyler -- you'll get an email when you're in",
         )
     if not guest.is_active:
         raise HTTPException(
@@ -109,10 +295,84 @@ def login(
     return {"access_token": token, "token_type": "bearer"}
 
 
+@router.post("/stream-auth")
+def stream_auth(
+    mount: str = Form(""),
+    password: str = Form("", alias="pass"),
+    db: Session = Depends(get_db),
+) -> Response:
+    """
+    Icecast asking whether a source can stream to a guest's mount (url auth's stream_auth,
+    see pi/services/dj-stream/icecast.xml.template). Tyler's /live never comes here: it
+    has its own password in icecast's config.
+
+    Args:
+        mount: The mount butt's connecting to, like "/tracepoint".
+        password: The password butt sent.
+        db: Database session.
+
+    Returns:
+        Response: 200 either way. Carries icecast-auth-user: 1 when the password's right
+            for an active guest's mount, which is what lets icecast take the stream.
+    """
+    handle = mount.strip().lstrip("/")
+    guest = db.query(DjGuest).filter(DjGuest.mount == handle, DjGuest.is_active.is_(True)).first()
+    expected = guest.stream_password if guest is not None else None
+    # bytes, since compare_digest won't take a str with non-ascii characters in it
+    if expected and hmac.compare_digest(password.encode(), expected.encode()):
+        logger.info(f"dj guests: let {guest.username} stream to {mount}")
+        return Response(headers={ICECAST_AUTH_HEADER: ICECAST_AUTH_ACCEPT})
+    logger.warning(f"dj guests: turned away a stream to {mount!r} (unknown mount, login off, or wrong password)")
+    return Response()
+
+
+@router.get("/profiles", response_model=list[DjGuestPublic])
+def list_profiles(db: Session = Depends(get_db)) -> list[DjGuest]:
+    """
+    Every guest dj who's approved and on, by name, for the live section's list of them.
+
+    Args:
+        db: Database session.
+
+    Returns:
+        list[DjGuest]: The guests.
+    """
+    return (
+        db.query(DjGuest)
+        .filter(DjGuest.approved_at.is_not(None), DjGuest.is_active.is_(True))
+        .order_by(DjGuest.name)
+        .all()
+    )
+
+
+@router.get("/profiles/{handle}", response_model=DjGuestProfile)
+def get_profile(handle: str, db: Session = Depends(get_db)) -> DjGuestProfile:
+    """
+    A guest dj's public page: name, photo, bio, links and every set they've played.
+    Still there after they're turned off, since their sets are.
+
+    Args:
+        handle: Their handle, like "tracepoint".
+        db: Database session.
+
+    Returns:
+        DjGuestProfile: Their page.
+
+    Raises:
+        HTTPException: 404 if there's no approved guest with that handle.
+    """
+    guest = db.query(DjGuest).filter(DjGuest.mount == handle.strip().lower(), DjGuest.approved_at.is_not(None)).first()
+    if guest is None:
+        raise HTTPException(status_code=404, detail=f"no guest dj called {handle!r} -- check the link")
+    public = DjGuestPublic.model_validate(guest)
+    sets = [DjSetRead.model_validate(dj_set) for dj_set in guest_sets(db, guest.id)]
+    return DjGuestProfile(**public.model_dump(), links=guest.links or [], sets=sets)
+
+
 @router.get("/me", response_model=DjGuestMe)
 def get_me(guest: DjGuest = Depends(require_dj_guest)) -> DjGuest:
     """
-    The logged-in guest dj's profile, with their mount for butt.
+    The logged-in guest dj's profile, with their mount and stream password for butt.
 
     Args:
         guest: The guest, from their token.
@@ -130,21 +390,27 @@ def update_me(
     db: Session = Depends(get_db),
 ) -> DjGuest:
     """
-    Edits the logged-in guest dj's name and bio. Only the fields sent change; a null
-    name is ignored (it can't be cleared), a blank or null bio clears it.
+    Edits the logged-in guest dj's name, bio, email and links. Only the fields sent
+    change; a null name is ignored (it can't be cleared), a blank or null bio, a null
+    email or an empty links list clears it.
 
     Args:
-        update: The new name and/or bio.
+        update: The fields to change.
         guest: The guest, from their token.
         db: Database session.
 
     Returns:
         DjGuest: The updated profile.
     """
-    if "name" in update.model_fields_set and update.name is not None:
+    sent = update.model_fields_set
+    if "name" in sent and update.name is not None:
         guest.name = update.name
-    if "bio" in update.model_fields_set:
+    if "bio" in sent:
         guest.bio = update.bio or None
+    if "email" in sent:
+        guest.email = str(update.email) if update.email else None
+    if "links" in sent:
+        guest.links = [link.model_dump() for link in update.links or []] or None
     db.commit()
     db.refresh(guest)
     return guest
@@ -177,9 +443,29 @@ def change_my_password(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="your current password's wrong -- forgot it? ask Tyler to reset it",
         )
-    guest.hashed_password = bcrypt.hashpw(change.new_password.encode(), bcrypt.gensalt()).decode()
+    guest.hashed_password = hash_password(change.new_password)
     db.commit()
     logger.info(f"dj guests: {guest.username} changed their password")
+
+
+@router.post("/me/stream-password", response_model=DjGuestMe)
+def renew_my_stream_password(guest: DjGuest = Depends(require_dj_guest), db: Session = Depends(get_db)) -> DjGuest:
+    """
+    Gives the logged-in guest dj a new stream password, for when the old one got out.
+    butt needs the new one before it can connect again; a stream already going carries on.
+
+    Args:
+        guest: The guest, from their token.
+        db: Database session.
+
+    Returns:
+        DjGuest: Their profile, with the new stream password.
+    """
+    guest.stream_password = new_stream_password()
+    db.commit()
+    db.refresh(guest)
+    logger.info(f"dj guests: {guest.username} got a new stream password")
+    return guest
 
 
 @router.put("/me/photo", response_model=DjGuestMe)
@@ -253,6 +539,145 @@ def delete_my_photo(guest: DjGuest = Depends(require_dj_guest), db: Session = De
     return guest
 
 
+@router.get("", response_model=list[DjGuestAdminRead], dependencies=[Depends(require_admin)])
+def list_guests(db: Session = Depends(get_db)) -> list[DjGuest]:
+    """
+    Everyone for the admin's DJ tab: waiting requests first (oldest first), then the
+    approved guests by name.
+
+    Args:
+        db: Database session.
+
+    Returns:
+        list[DjGuest]: The guests and requests.
+    """
+    waiting = db.query(DjGuest).filter(DjGuest.approved_at.is_(None)).order_by(DjGuest.created_at).all()
+    approved = db.query(DjGuest).filter(DjGuest.approved_at.is_not(None)).order_by(DjGuest.name).all()
+    return waiting + approved
+
+
+@router.post("/{guest_id}/approve", response_model=DjGuestAdminRead, dependencies=[Depends(require_admin)])
+def approve_guest(
+    guest_id: int,
+    approval: DjGuestApprove,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+) -> DjGuest:
+    """
+    Approves a request: turns the login on, makes their stream password, and emails them.
+
+    Args:
+        guest_id: The request's id.
+        approval: The fart-pi share invite to give them, if there's one yet.
+        background_tasks: Where the email to them is queued.
+        db: Database session.
+
+    Returns:
+        DjGuest: The guest, approved.
+
+    Raises:
+        HTTPException: 404 if there's no such request, 409 if it's already approved.
+
+    Side effects:
+        Emails the guest (when they gave an address and mail's set up).
+    """
+    guest = get_guest_or_404(db, guest_id)
+    if guest.approved_at is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"{guest.name} is already approved -- reload the list")
+    guest.approved_at = utc_now()
+    guest.is_active = True
+    guest.stream_password = guest.stream_password or new_stream_password()
+    if approval.tailscale_invite_url is not None:
+        guest.tailscale_invite_url = approval.tailscale_invite_url
+    db.commit()
+    db.refresh(guest)
+    logger.info(f"dj guests: approved {guest.username}")
+    background_tasks.add_task(send_quietly, approved_notice(guest))
+    return guest
+
+
+@router.patch("/{guest_id}", response_model=DjGuestAdminRead, dependencies=[Depends(require_admin)])
+def update_guest(guest_id: int, update: DjGuestAdminUpdate, db: Session = Depends(get_db)) -> DjGuest:
+    """
+    Turns an approved guest's login on or off, or sets their tailscale invite. Off takes
+    effect straight away: their tokens stop working and icecast won't take their stream
+    (one already going carries on until it stops). Their sets stay up.
+
+    Args:
+        guest_id: The guest's id.
+        update: What to change.
+        db: Database session.
+
+    Returns:
+        DjGuest: The guest.
+
+    Raises:
+        HTTPException: 404 if there's no such guest, 409 if it's a waiting request being
+            turned on (approve it instead).
+    """
+    guest = get_guest_or_404(db, guest_id)
+    sent = update.model_fields_set
+    if "is_active" in sent and update.is_active is not None:
+        if update.is_active and guest.approved_at is None:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="that request's still waiting -- approve it instead")
+        guest.is_active = update.is_active
+    if "tailscale_invite_url" in sent:
+        guest.tailscale_invite_url = update.tailscale_invite_url
+    db.commit()
+    db.refresh(guest)
+    logger.info(f"dj guests: admin updated {guest.username} (on: {guest.is_active})")
+    return guest
+
+
+@router.delete("/{guest_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(require_admin)])
+def turn_down_request(guest_id: int, db: Session = Depends(get_db)) -> None:
+    """
+    Turns a waiting request down, deleting it so the handle's free again. Approved guests
+    can't be deleted (their sets point at them); turn them off instead.
+
+    Args:
+        guest_id: The request's id.
+        db: Database session.
+
+    Raises:
+        HTTPException: 404 if there's no such request, 409 if it's an approved guest.
+    """
+    guest = get_guest_or_404(db, guest_id)
+    if guest.approved_at is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"{guest.name} is an approved guest with sets -- turn them off instead",
+        )
+    delete_guest_photo_files(guest.photo)
+    db.delete(guest)
+    db.commit()
+    logger.info(f"dj guests: turned down {guest.username}'s request")
+
+
+@router.post("/{guest_id}/password", response_model=DjGuestPasswordReset, dependencies=[Depends(require_admin)])
+def reset_guest_password(guest_id: int, db: Session = Depends(get_db)) -> DjGuestPasswordReset:
+    """
+    Gives a guest who forgot their login password a new random one, for Tyler to send
+    them. They can change it from their booth after.
+
+    Args:
+        guest_id: The guest's id.
+        db: Database session.
+
+    Returns:
+        DjGuestPasswordReset: The new password. It isn't kept anywhere but its hash.
+
+    Raises:
+        HTTPException: 404 if there's no such guest.
+    """
+    guest = get_guest_or_404(db, guest_id)
+    password = secrets.token_urlsafe(RESET_PASSWORD_BYTES)
+    guest.hashed_password = hash_password(password)
+    db.commit()
+    logger.info(f"dj guests: admin reset {guest.username}'s password")
+    return DjGuestPasswordReset(password=password)
+
+
 @router.get("/{guest_id}/photo")
 def get_guest_photo(guest_id: int, thumbnail: bool = False, db: Session = Depends(get_db)) -> FileResponse:
     """
@@ -280,6 +705,6 @@ def get_guest_photo(guest_id: int, thumbnail: bool = False, db: Session = Depend
         logger.error(f"dj guests: guest {guest_id}'s photo is missing at {path}")
         raise HTTPException(
             status_code=404,
-            detail=f"guest dj {guest_id}'s photo is missing on the pi -- upload it again from /guest-dj",
+            detail=f"guest dj {guest_id}'s photo is missing on the pi -- upload it again from the guest dj booth",
         )
     return FileResponse(path, media_type=photo.mime_type, headers={"Cache-Control": GUEST_PHOTO_CACHE_CONTROL})

@@ -159,6 +159,77 @@ def track_firings(db: Session, readings: list[tuple[datetime, float | None]]) ->
             db.flush()
 
 
+class FiringTimesError(ValueError):
+    """A start or finish Jude picked for a firing that can't work, with a message saying why."""
+
+
+def _neighbor_bounds(db: Session, firing: KilnFiring) -> tuple[datetime | None, datetime | None]:
+    """
+    Finds how far a firing can stretch without running into the firings either side.
+
+    Args:
+        db: Database session.
+        firing: The firing, with its times as stored.
+
+    Returns:
+        tuple: When the previous firing finished and when the next one started, each None
+            when there's no firing on that side.
+    """
+    others = db.query(KilnFiring).filter(KilnFiring.id != firing.id)
+    previous = others.filter(KilnFiring.started_at < firing.started_at).order_by(KilnFiring.started_at.desc()).first()
+    following = others.filter(KilnFiring.started_at > firing.started_at).order_by(KilnFiring.started_at).first()
+    previous_end = None if previous is None else previous.ended_at or previous.last_reading_at
+    next_start = None if following is None else following.started_at
+    return previous_end, next_start
+
+
+def retime_firing(db: Session, firing: KilnFiring, started_at: datetime | None, ended_at: datetime | None) -> None:
+    """
+    Moves a firing's start or finish, like trimming off warm-up readings that aren't really
+    part of it. The caller commits.
+
+    Readings outside the range aren't touched, so a firing can always be moved back. Its
+    peak and last reading are worked out again from the readings in the new range.
+
+    Args:
+        db: Database session.
+        firing: The firing. Only a finished one can have its finish moved.
+        started_at: The new start, or None to keep it. Naive is taken as UTC.
+        ended_at: The new finish, or None to keep it. Naive is taken as UTC.
+
+    Raises:
+        FiringTimesError: If the start isn't before the finish, the finish is in the future,
+            it overlaps another firing, or there are no temperature readings in the range.
+    """
+    start = firing.started_at if started_at is None else utc_naive(started_at)
+    end = (firing.ended_at or firing.last_reading_at) if ended_at is None else utc_naive(ended_at)
+    if start >= end:
+        raise FiringTimesError("the start has to be before the finish -- pick an earlier start or a later finish")
+    if end > utc_now_naive():
+        raise FiringTimesError("the finish can't be in the future -- pick a time that's already happened")
+    previous_end, next_start = _neighbor_bounds(db, firing)
+    if previous_end is not None and start <= previous_end:
+        raise FiringTimesError("that start is before the previous firing finished -- pick a later start")
+    if next_start is not None and end >= next_start:
+        raise FiringTimesError("that finish is after the next firing started -- pick an earlier finish")
+
+    in_range = db.query(KilnReading).filter(
+        KilnReading.thermocouple_c.isnot(None),
+        KilnReading.recorded_at >= start,
+        KilnReading.recorded_at <= end,
+    )
+    last = in_range.order_by(KilnReading.recorded_at.desc()).first()
+    if last is None:
+        raise FiringTimesError("there are no temperature readings between those times -- pick times the probe was logging")
+    peak = in_range.order_by(KilnReading.thermocouple_c.desc()).first()
+    firing.started_at = start
+    firing.last_reading_at = last.recorded_at
+    firing.peak_c = peak.thermocouple_c
+    firing.peak_at = peak.recorded_at
+    if ended_at is not None:
+        firing.ended_at = end
+
+
 def close_idle_firings(db: Session) -> None:
     """
     Finishes a firing that hasn't had a temperature in a while, and commits.

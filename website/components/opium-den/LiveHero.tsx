@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { formatDuration } from "@/app/admin/format";
-import { djByline, djLiveStartedMs, djLiveThumbUrl, LIVE_ROOM_PATH, type DjStreamStatus } from "@/app/opium-den/djApi";
+import { djLiveStartedMs, djLiveThumbUrl, LIVE_ROOM_PATH, type DjStreamStatus } from "@/app/opium-den/djApi";
 import { useNow } from "@/lib/useNow";
+import DjLink from "./DjLink";
 import LiveTrace, { LIVE_PEN_AT } from "./LiveTrace";
 import SetArt from "./SetArt";
 import { PauseIcon, PlayIcon, SpinnerIcon } from "./playerIcons";
@@ -82,7 +83,6 @@ export default function LiveHero({
   const startMs = djLiveStartedMs(status);
   const nowMs = useNow(CLOCK_TICK_MS, live);
   const cover = djLiveThumbUrl(status);
-  const byline = djByline(status?.dj);
 
   return (
     <section className="border border-den-ink bg-den-raised">
@@ -96,9 +96,9 @@ export default function LiveHero({
                   <span className="den-rec-blink h-2 w-2 rounded-full bg-den-accent" aria-hidden="true" />
                   On air
                 </span>
-                {byline && (
+                {status?.dj && (
                   <span>
-                    dj <b className="font-medium">{byline}</b>
+                    dj <DjLink dj={status.dj} className="font-medium" />
                   </span>
                 )}
                 {startMs !== null && <span>started {clockTime(startMs)}</span>}

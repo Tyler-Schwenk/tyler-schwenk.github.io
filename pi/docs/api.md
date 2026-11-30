@@ -24,7 +24,7 @@ Four kinds of credential. Every token below is a JWT signed with `JWT_SECRET`, s
 |---|---|---|---|
 | Admin (Tyler) | `POST /auth/login`, form fields `username` (the email) and `password` | no `scope` | everything |
 | Kiln editor (Jude) | `POST /kiln/auth/login` | `scope: kiln`, `sub: kiln-editor:<username>` | the kiln journal's write endpoints, and reads that include private notes and photos |
-| Guest DJ | `POST /dj/guests/login` | `scope: dj`, `sub: dj-guest:<id>` | their own profile, their own sets, live alerts while they're on air |
+| Guest DJ | `POST /dj/guests/login`, once Tyler's approved their request | `scope: dj`, `sub: dj-guest:<id>` | their own profile, their own sets, live alerts while they're on air |
 | Device token | a shared secret in the backend's `.env`, sent in a header (table below) | none | one machine-to-backend endpoint group each |
 
 - There's one admin account and no registration or `/auth/me` endpoint. Make or reset it with
@@ -32,8 +32,8 @@ Four kinds of credential. Every token below is a JWT signed with `JWT_SECRET`, s
 - Admin-only endpoints (`require_admin`) answer a scoped token (kiln, dj) with `403`, and a
   missing, bad or expired one with `401`.
 - Kiln editor and guest DJ tokens are checked against their login on every request. Removing
-  a kiln login (`scripts/create_kiln_editor.py --remove`) or turning a guest off
-  (`scripts/create_dj_guest.py --disable`) kills their tokens straight away. Admin tokens are
+  a kiln login (`scripts/create_kiln_editor.py --remove`) or turning a guest off (the admin
+  page's DJ tab, or `scripts/create_dj_guest.py --disable`) kills their tokens straight away. Admin tokens are
   checked against the secret only. Resetting a password doesn't log anyone out.
 - Public endpoints that show more to some logins (`is_admin`, `is_kiln_editor`) treat a bad
   or expired token as no token, so a stale login never breaks a public page. Hidden things
@@ -79,11 +79,11 @@ One row per file in `app/routers/`. Every router is included in `app/main.py`.
 | `entrance` | `/entrance` | plays the entrance song through the speaker agent | admin page | admin |
 | `presence` | `/presence` | who's home, pushed by the presence agent | admin page, presence agent | admin, and `X-Presence-Token` |
 | `fly_kills` | `/fly-kills` | the house fly kill counter | `/flies` | none (rate limited) |
-| `dj` | `/dj` | on-air status, live relay, recorded sets, set covers | `/opium-den/live`, admin, guest page, site-wide player | reads public, edits admin or guest DJ |
-| `dj_guests` | `/dj/guests` | guest DJ login, profile, photo, password | `/guest-dj` | guest DJ |
+| `dj` | `/dj` | on-air status, live relay, recorded sets, set covers | `/opium-den/live`, admin, guest booth, site-wide player | reads public, edits admin or guest DJ |
+| `dj_guests` | `/dj/guests` | guest DJ sign-ups, approval, login, profile, links, photo, passwords, public pages, icecast's stream password check | guest booth, join page, DJ pages, admin, icecast | signup, public pages and stream check public; profile guest DJ; approving admin |
 | `dj_chat` | `/dj/chat` | live room chat | live room | read and send public, delete admin |
 | `dj_room` | `/dj/room` | who's in the live room, room pictures | live room, admin | public, picture list and delete admin |
-| `dj_alerts` | `/dj/alerts` | "it's live" emails | live alerts page, admin, guest page | signup public, rest admin or guest DJ |
+| `dj_alerts` | `/dj/alerts` | "it's live" emails | live alerts page, admin, guest booth | signup public, rest admin or guest DJ |
 | `monitor` | `/monitor` | each machine's storage, memory, cpu, temperature | `/monitor`, display kiosk, monitor agents | reads public, report `X-Monitor-Token` |
 
 ## Rate limits
@@ -95,6 +95,7 @@ low-traffic site. Tighten them only if abuse shows up.
 | Endpoint | Limit |
 |---|---|
 | Any password login (`/auth/login`, `/kiln/auth/login`, `/dj/guests/login`, `PUT /dj/guests/me/password`) | 5/minute (`LOGIN_RATE_LIMIT`, `app/rate_limit.py`) |
+| `POST /dj/guests/signup` | 5/hour (`SIGNUP_RATE_LIMIT`), and at most 20 requests waiting at once (`429` past that) |
 | `POST /public-square/posts` | 5/hour |
 | `POST /public-square/posts/{id}/comments` | 20/hour |
 | Votes on a post or comment | 60/minute |
@@ -293,8 +294,15 @@ in `website/docs/KILN.md#notes-and-photos`).
 - A note is general (`noted_at` null) or pinned to a moment in the firing. Notes and photos
   are each public or private and start private. Without a kiln token, reads only return
   public items; with a kiln editor or admin token they return everything.
-- `PATCH /kiln/firings/{id}` sets a firing's `name` (max 100) and `description` (max 5000).
-  Only fields sent change, and null or blank clears one. Both are always public.
+- `PATCH /kiln/firings/{id}` sets a firing's `name` (max 100) and `description` (max 5000),
+  and can move its `started_at` and `ended_at`. Only fields sent change; null or blank clears
+  the name or description, and the times can't be null. All of it is always public.
+- Moving the times (`retime_firing` in `app/kiln_firings.py`) only changes which readings
+  the firing covers, never the readings, so it can always be moved back. `peak_c`, `peak_at`
+  and `last_reading_at` are redone from the readings in the new range. `422` if the start
+  isn't before the finish, the finish is in the future, it would overlap the firing before or
+  after, or there's no temperature reading in the range. `409` for `ended_at` on a firing
+  that's still going.
 - Notes: body max 5000, trimmed, not blank. Listed general first, then pinned by time.
   `noted_at: null` on `PATCH` makes a note general.
 - Photos: HEIC and rotation handled like any image upload, stored in a `firing_<id>` folder
@@ -383,18 +391,48 @@ upload gets a new, never reused image id, which is why the site's `?v=<image_id>
 cached forever. `PUT` replaces any cover, old files and all. `DELETE` is `204` even with none.
 
 **Guest DJs** (`app/routers/dj_guests.py`, `app/dependencies.py`). Friends who stream from
-their own laptops, in `dj_guests`. Each has their own icecast mount and password, so the
-watcher knows whose set it is from which mount is live and links the set in `dj_set_guests`.
-Make one with `scripts/create_dj_guest.py` (setup in `pi/docs/services/dj-stream.md#guest-djs`);
-turn one off with `--disable`; a forgotten password is reset by running the script again.
-- `/dj/guests/me` is their own profile (the public shape plus `username` and `mount`).
-  `403` for the admin, who has no profile. Name max 40 and not blank; bio max 1000 with its
-  line breaks kept.
+their own laptops, in `dj_guests`. Each streams to their own icecast mount, their handle, so
+the watcher knows whose set it is from which mount is live and links the set in
+`dj_set_guests`. How it's set up end to end: `pi/docs/services/dj-stream.md#guest-djs`.
+
+- **Asking to join.** `POST /dj/guests/signup` (public, `204`) with `name` (1 to 40, one
+  line), `handle` (2 to 30, lowercase letters, digits and dashes, no dash at either end; it's
+  lowercased), `email`, `password` (8 to 128) and an optional `note` (max 1000). The handle
+  becomes their username and mount. `409` if the handle is someone's username or mount, or
+  Tyler's (`live`). The row is made with `is_active` off and no `approved_at`, and
+  `DJ_GUEST_REQUEST_EMAIL` gets an email about it when that's set.
+- **Approving** (admin). `GET /dj/guests` lists everyone (`DjGuestAdminRead`: email, note,
+  on or off, `approved_at`, `has_stream_password`, invite), waiting requests first.
+  `POST /dj/guests/{id}/approve` with an optional `tailscale_invite_url` turns the login on,
+  sets `approved_at`, makes a stream password (32 hex characters) and emails the guest; `409`
+  if already approved. `DELETE /dj/guests/{id}` turns a waiting request down (deletes it);
+  `409` for an approved guest, whose sets point at them. `PATCH /dj/guests/{id}` sets
+  `is_active` (`409` turning on a waiting request) and `tailscale_invite_url` (blank clears).
+  `POST /dj/guests/{id}/password` gives them a new random login password and returns it once.
+- **Logging in.** `POST /dj/guests/login`: username isn't case sensitive. `403` while their
+  request is waiting, or if the login is turned off.
+- **Their profile.** `/dj/guests/me` is the public shape plus `username`, `mount`, `email`,
+  `links`, `stream_password` and `tailscale_invite_url`. `403` for the admin, who has no
+  profile. `PATCH` changes only what's sent: name (max 40, not blank), bio (max 1000, line
+  breaks kept), email (null clears), links (up to 6 `{label, url}`, label max 40, url max 500
+  and made absolute like recipe links; an empty list clears).
+- `POST /dj/guests/me/stream-password` makes them a new stream password (the old one stops
+  working on butt's next connect).
 - `PUT /dj/guests/me/password`: new password 8 to 128 characters, `403` if the current one is
   wrong. Tokens already issued keep working until they expire.
-- `PUT /dj/guests/me/photo` replaces their photo (max 40 MB); the site shows it in place of a
-  cover on their sets that have none. Every upload gets a new, never reused `photo_id`.
-- `POST /dj/guests/login`: username isn't case sensitive, `403` if the login is turned off.
+- `PUT /dj/guests/me/photo` replaces their photo (max 40 MB); the site shows it on their page
+  and in place of a cover on their sets that have none. Every upload gets a new, never reused
+  `photo_id`.
+- **Public pages.** `GET /dj/guests/profiles` lists approved guests who are on, by name.
+  `GET /dj/guests/profiles/{handle}` is one guest's page (`DjGuestProfile`: the public shape
+  plus `links` and their finished `sets`, newest first), still there once they're turned off;
+  `404` for a waiting request or no such handle. The public shape (`DjGuestPublic`, also on
+  sets and `/dj/status`) is `id`, `name`, `handle`, `bio`, `photo_id`.
+- **Stream password check** (icecast's url auth). `POST /dj/guests/stream-auth`, form fields
+  `mount` and `pass` (icecast also sends `action`, `user`, `ip`, `server`, `port`). Always
+  `200`; it carries `icecast-auth-user: 1` only when the mount is an active guest's and the
+  password is their stream password. Public on purpose: the passwords are random 128-bit
+  values, so asking it is no better than guessing. `/live` never comes here.
 
 **Live room chat** (`app/routers/dj_chat.py`). Anonymous like the Public Square: a nickname, no
 account, no IP stored. The room polls `GET /dj/chat` every 3 s and gets the latest 100

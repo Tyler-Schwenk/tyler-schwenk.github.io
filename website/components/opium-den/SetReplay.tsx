@@ -5,7 +5,6 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useState } from "react";
 import { formatDate, formatDuration, plural } from "@/app/admin/format";
 import {
-  djByline,
   djSetImageUrl,
   djSetThumbUrl,
   djSetTitle,
@@ -21,6 +20,7 @@ import { useDjSetReplay } from "@/components/opium-den/useDjSetReplay";
 import { useStickToBottom } from "@/lib/useStickToBottom";
 import ChatLine from "./ChatLine";
 import CoverViewer from "./CoverViewer";
+import DjLink from "./DjLink";
 import { useCoverPlayerBar, useDenPlayer } from "./DenPlayerProvider";
 import EqBars from "./EqBars";
 import MinimizeButton from "./MinimizeButton";
@@ -115,16 +115,15 @@ function SetCover({ set, playing, loading }: { set: DjSet; playing: boolean; loa
 }
 
 /**
- * the header line under the title, like "Nov 18, 8:55 PM · 1:12:40 · 23 messages", with
- * the guest dj first when it's one of theirs ("Tracepoint · Nov 18, ...").
+ * the header line under the title, like "Nov 18, 8:55 PM · 1:12:40 · 23 messages". a
+ * guest dj's name goes in front of it, as a link to their page.
  *
  * @param {DjSet} set - the set.
  * @param {DjSetChatMessage[] | null} messages - its chat, null while it loads.
  * @returns {string} the line.
  */
 function setMeta(set: DjSet, messages: DjSetChatMessage[] | null): string {
-  const byline = djByline(set.dj);
-  const parts = [...(byline ? [byline] : []), formatDate(set.started_at), formatDuration(set.duration_s)];
+  const parts = [formatDate(set.started_at), formatDuration(set.duration_s)];
   if (messages) parts.push(plural(messages.length, "message"));
   return parts.join(" · ");
 }
@@ -276,7 +275,13 @@ export default function SetReplay() {
             <SetCover set={set} playing={current && player.playing} loading={player.loading} />
             <div className="min-w-0 flex-1">
               <h1 className="truncate text-xl font-extrabold tracking-[-0.04em] sm:text-3xl">{djSetTitle(set)}</h1>
-              <p className="mt-1 truncate font-den-mono text-[11px] uppercase text-den-muted">{setMeta(set, messages)}</p>
+              <p className="mt-1 truncate font-den-mono text-[11px] uppercase text-den-muted">{set.dj && (
+                  <>
+                    <DjLink dj={set.dj} /> ·{" "}
+                  </>
+                )}
+                {setMeta(set, messages)}
+              </p>
             </div>
             {current && <VolumeControl player={player} className="hidden md:flex" />}
             <div className="flex shrink-0 items-center gap-1 sm:gap-3">
@@ -296,7 +301,7 @@ export default function SetReplay() {
                 {set.description && <p>{set.description}</p>}
                 {set.dj?.bio && (
                   <p className={set.description ? "mt-2" : ""}>
-                    <span className="font-den-mono text-[11px] uppercase text-den-ink">{set.dj.name}</span> {set.dj.bio}
+                    <DjLink dj={set.dj} className="font-den-mono text-[11px] uppercase text-den-ink" /> {set.dj.bio}
                   </p>
                 )}
               </div>

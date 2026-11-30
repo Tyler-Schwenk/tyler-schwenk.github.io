@@ -25,7 +25,7 @@ side, and [the API docs](../../pi/docs/api.md#kiln) for the endpoints.
 | `components/kiln/ReadingsTable.tsx` | The readings as a table, with adjustable spacing, sorting and CSV download |
 | `components/kiln/KilnCalculator.tsx` | Estimates how long until a temperature, and how hot it'll be later |
 | `components/kiln/FiringCard.tsx` | A past firing's tile in the grid |
-| `components/kiln/FiringAbout.tsx` | "About this firing": the firing's name and description, and the editor's form for them |
+| `components/kiln/FiringAbout.tsx` | "About this firing": the firing's name and description, and the editor's forms for them and for moving its start and finish |
 | `components/kiln/useFiringJournal.ts` | Loads and polls the shown firing's notes and photos, with the editor's token if logged in |
 | `components/kiln/FiringNotes.tsx` | The notes list, the add and edit form, and `numberPinnedNotes` for the chart's markers |
 | `components/kiln/FiringPhotos.tsx` | The photo grid, the upload form, and the full-size viewer |
@@ -133,6 +133,15 @@ chart legend (`firingLabel` in `kilnFormat.ts`), and it's added above the date o
 live view the section shows the name, since the title there is "Kiln". In a past firing's view the
 name's already the title, so the section only shows the description. Viewers who aren't logged in
 only see the section when there's something in it.
+
+**Start and finish**: logged in, "Adjust start and finish" sits next to the name button. It opens
+a date and time for when the firing started, and for when it finished once it's done (in the
+viewer's timezone), so Jude can trim warm-up or cool-down off a firing the detection got a bit
+wrong. Only times he changed get sent, since the inputs drop the seconds. It's only the range the
+page draws: every reading stays saved, so he can always move it back. The backend redoes the peak
+from the new range and turns away times that overlap another firing or have no readings, and the
+error shows under the form. Saving reloads the curve straight away, and the card's thumbnail
+reloads when its times change.
 
 **Notes**: the form has the text, then "When": General (about the whole firing), Right now, or
 Pick a time (a date and time in the viewer's timezone), then "Who sees it": Private or Public.

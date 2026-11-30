@@ -1,0 +1,151 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { adminRequest, errorMessage, useAdminFetch } from "@/app/admin/adminApi";
+import { Button, Card, FlashMessage, useFlash } from "@/app/admin/ui";
+import { DJ_GUESTS_PATH, DJ_STREAM_SERVER, GUEST_GUIDE_PATH, type DjGuestMe } from "@/app/opium-den/djApi";
+
+const STREAM_PASSWORD_PATH = `${DJ_GUESTS_PATH}/me/stream-password`;
+const HIDDEN_PASSWORD = "•".repeat(16);
+
+/**
+ * one of butt's settings: what it's called there, its value, and a copy button.
+ *
+ * @param {object} props
+ * @param {string} props.label - butt's name for it.
+ * @param {string} props.value - what goes in.
+ * @param {string} [props.shown] - what to show instead of the value (the hidden password).
+ * @param {(text: string) => void} props.onCopy - copies the value.
+ * @returns {JSX.Element} the row.
+ */
+function SettingRow({
+  label,
+  value,
+  shown,
+  onCopy,
+}: {
+  label: string;
+  value: string;
+  shown?: string;
+  onCopy: (text: string) => void;
+}) {
+  return (
+    <div className="flex items-center gap-3 border-b border-slate-800 py-2 text-sm last:border-b-0">
+      <dt className="w-28 shrink-0 text-slate-400 sm:w-40">{label}</dt>
+      <dd className="min-w-0 flex-1 truncate font-mono text-slate-100">{shown ?? value}</dd>
+      <Button size="sm" variant="quiet" onClick={() => onCopy(value)}>
+        Copy
+      </Button>
+    </div>
+  );
+}
+
+/**
+ * what a guest needs to get streaming: the tailscale invite tyler left them, and butt's
+ * server settings with their own mount and stream password (hidden until they ask, and
+ * renewable if it got out). the setup guide (/opium-den/live/guest/guide) explains the
+ * rest. see pi/docs/services/dj-stream.md#guest-djs.
+ *
+ * @param {object} props
+ * @param {DjGuestMe} props.me - the guest.
+ * @param {(me: DjGuestMe) => void} props.onChange - called with the profile after a new stream password.
+ * @returns {JSX.Element} the card.
+ */
+export default function GuestStreamCard({ me, onChange }: { me: DjGuestMe; onChange: (me: DjGuestMe) => void }) {
+  const adminFetch = useAdminFetch();
+  const [revealed, setRevealed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [flash, showFlash] = useFlash();
+
+  const copy = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      showFlash("success", "Copied.");
+    } catch {
+      showFlash("error", "couldn't copy -- select it and copy by hand");
+    }
+  };
+
+  const renew = async () => {
+    if (!window.confirm("Make a new stream password? butt stops connecting until you put the new one in.")) return;
+    setBusy(true);
+    try {
+      const updated = await adminRequest<DjGuestMe>(adminFetch, STREAM_PASSWORD_PATH, "couldn't make a new stream password", {
+        method: "POST",
+      });
+      if (updated) {
+        onChange(updated);
+        setRevealed(true);
+        showFlash("success", "New stream password made. Put it in butt.");
+      }
+    } catch (err) {
+      showFlash("error", errorMessage(err));
+    }
+    setBusy(false);
+  };
+
+  return (
+    <Card className="mb-4 flex flex-col gap-4 p-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-sm font-semibold text-slate-100">Your stream</h2>
+        <Link href={GUEST_GUIDE_PATH} className="text-xs text-slate-400 underline hover:text-slate-200">
+          Setup guide
+        </Link>
+      </div>
+
+      <div className="text-sm">
+        <p className="font-semibold text-slate-200">1. Tailscale</p>
+        {me.tailscale_invite_url ? (
+          <p className="mt-1 text-slate-400">
+            Install Tailscale on your DJ laptop, then{" "}
+            <a href={me.tailscale_invite_url} target="_blank" rel="noopener noreferrer" className="text-orange-400 underline">
+              accept the invite to the den&apos;s server
+            </a>
+            . Once accepted, fart-pi shows in your Tailscale.
+          </p>
+        ) : (
+          <p className="mt-1 text-slate-400">
+            Tyler hasn&apos;t added your Tailscale invite yet. It shows up here when he does; meanwhile install
+            Tailscale on your DJ laptop.
+          </p>
+        )}
+      </div>
+
+      <div className="text-sm">
+        <p className="font-semibold text-slate-200">2. butt&apos;s server settings</p>
+        {me.stream_password === null ? (
+          <p className="mt-1 text-slate-400">You haven&apos;t got a stream password yet. Make one below.</p>
+        ) : (
+          <dl className="mt-1">
+            <SettingRow label="Type" value="Icecast" onCopy={copy} />
+            <SettingRow label="Address" value={DJ_STREAM_SERVER.host} onCopy={copy} />
+            <SettingRow label="Port" value={String(DJ_STREAM_SERVER.port)} onCopy={copy} />
+            <SettingRow
+              label="Password"
+              value={me.stream_password}
+              shown={revealed ? undefined : HIDDEN_PASSWORD}
+              onCopy={copy}
+            />
+            <SettingRow label="Icecast mountpoint" value={me.mount} onCopy={copy} />
+            <SettingRow label="Icecast user" value={DJ_STREAM_SERVER.user} onCopy={copy} />
+          </dl>
+        )}
+        <div className="mt-2 flex flex-wrap gap-2">
+          {me.stream_password !== null && (
+            <Button size="sm" onClick={() => setRevealed(!revealed)}>
+              {revealed ? "Hide password" : "Show password"}
+            </Button>
+          )}
+          <Button size="sm" variant="quiet" onClick={renew} disabled={busy}>
+            {busy ? "Working..." : me.stream_password === null ? "Make a stream password" : "New stream password"}
+          </Button>
+        </div>
+        <p className="mt-2 text-xs text-slate-500">
+          The stream password is only for butt, not your login. Audio, codec and auto start settings are in the guide.
+        </p>
+      </div>
+      <FlashMessage flash={flash} />
+    </Card>
+  );
+}

@@ -103,3 +103,15 @@ export const firingLabel = (firing: { name: string | null; started_at: string },
  */
 export const formatDateTime = (when: string | number): string =>
   new Date(when).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+
+/** how long a datetime-local value is: "2026-11-02T08:07". */
+const LOCAL_INPUT_LENGTH = 16;
+
+/**
+ * turns a moment into what a datetime-local input shows, in the viewer's timezone.
+ *
+ * @param {Date} when - the moment.
+ * @returns {string} like "2026-11-02T08:07".
+ */
+export const toLocalInput = (when: Date): string =>
+  new Date(when.getTime() - when.getTimezoneOffset() * MS_PER_MINUTE).toISOString().slice(0, LOCAL_INPUT_LENGTH);

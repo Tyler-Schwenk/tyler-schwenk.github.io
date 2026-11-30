@@ -22,6 +22,7 @@ services:
       - SMTP_USERNAME=${SMTP_USERNAME:-}
       - SMTP_PASSWORD=${SMTP_PASSWORD:-}
       - MAIL_FROM=${MAIL_FROM:-}
+      - DJ_GUEST_REQUEST_EMAIL=${DJ_GUEST_REQUEST_EMAIL:-}
       - API_TITLE=Website Backend API
       - API_VERSION=1.0.0
     volumes:

@@ -61,33 +61,27 @@ Dark slate with an orange accent, matching the gallery pages.
 | `website/app/admin/UploadTab.tsx` | Photo and video upload |
 | `website/app/admin/RsvpsTab.tsx` | RSVPs |
 | `website/app/admin/PublicSquareTab.tsx` | Public Square moderation |
-| `website/app/admin/DjSetsTab.tsx` | DJ tab: the on-air set's cover, live alerts, chat moderation, the live room's uploaded pictures, then sets (cover, title and description, play, delete). Covers are picked or dropped like gallery photos and upload straight away. Types and urls come from `website/app/opium-den/djApi.ts`. Exports `OnAirCard`, `DjSetList` and `useDjSets` for the guest DJ page, which pass a guest's id to show only theirs |
-| `website/app/admin/DjAlertsPanel.tsx` | The DJ tab's live alerts: subject (blank for the default), message, send (asks first, then says how many it reached and any it couldn't), and the signup list with remove. Sent while a set's recording, the subject and message also become its title and description. `GuestAlertsPanel` is the guest DJ page's: the same form, only the count of who's signed up, usable only while they're on air |
-| `website/app/guest-dj/page.tsx`, `layout.tsx` | The guest DJ page (below) |
+| `website/app/admin/DjSetsTab.tsx` | DJ tab: the on-air set's cover, live alerts, chat moderation, the live room's uploaded pictures, then sets (cover, title and description, play, delete). Covers are picked or dropped like gallery photos and upload straight away. Types and urls come from `website/app/opium-den/djApi.ts`. Exports `OnAirCard`, `DjSetList` and `useDjSets` for the guest DJ booth, which passes a guest's id to show only theirs |
+| `website/app/admin/DjAlertsPanel.tsx` | The DJ tab's live alerts: subject (blank for the default), message, send (asks first, then says how many it reached and any it couldn't), and the signup list with remove. Sent while a set's recording, the subject and message also become its title and description. `GuestAlertsPanel` is the guest DJ booth's: the same form, only the count of who's signed up, usable only while they're on air |
+| `website/app/admin/DjGuestsPanel.tsx` | The DJ tab's guest DJs (below) |
 | `website/app/admin/RoomPhotosPanel.tsx` | The DJ tab's room pictures: every picture uploaded to stand in the live room as, newest first, with Remove (takes it off whoever's using it and out of replays) |
 | `website/lib/useAdminAuth.ts` | The JWT in localStorage, shared with The Kitchen and the kiln page (each page passes its own storage key; the kiln page also passes its own login endpoint) |
 
-## Guest DJ page
+## Guest DJs
 
-`/guest-dj` is the admin page's DJ tab cut down for a guest DJ (Tommy, aka Tracepoint):
-their own login (username and password from `scripts/create_dj_guest.py`, JWT from
-`POST /dj/guests/login`, kept under `djGuestToken`), then one page with
+The DJ tab's Guest DJs card (`DjGuestsPanel`) is where guest DJs are let in and looked after:
 
-- whether they're on air, someone else is (one DJ at a time, so they wait), or nobody is,
-  with their mountpoint for butt
-- while they're on air, the "On air now" card for the live set's cover
-- live alerts (`GuestAlertsPanel`): how many it'll go to, and the form, usable only while
-  they're on air, once per set (the backend enforces both)
-- their profile: DJ name, a bit about them (shown under "about this set" on their sets'
-  pages), and a photo (shown in place of a cover on their sets without one)
-- their sets, as the DJ tab's cards (cover, title, description, play, delete)
-- changing their password (current one, then the new one twice); a forgotten one is
-  reset by Tyler with the script
+- **Waiting**: requests from the site's join page, oldest first, with their handle, email,
+  when they asked and their note. Paste a fart-pi Tailscale share invite (optional) and
+  Approve: their login goes on, their stream password is made, and they're emailed. Turn
+  down deletes the request.
+- **Approved guests**, by name, linking to their page, marked on or off, and flagged when
+  they've no stream password or no Tailscale invite yet. Save an invite (their booth shows
+  it straight away), Turn off or on (off stops their login and their stream), and Reset
+  password (shows a new login password once, to send them).
 
-It's the same components inside an `AdminFetchContext` holding the guest's token, so
-every request carries their login and the backend decides what they can touch
-(`pi/docs/api.md#dj-stream`). Kept out of search engines; the player
-bar stays off it like on `/admin`. Setup: `pi/docs/services/dj-stream.md#guest-djs`.
+Their own side, the booth at `/opium-den/live/guest`, is in `website/docs/OPIUM_DEN.md#guest-djs`;
+the whole flow in `pi/docs/services/dj-stream.md#guest-djs`.
 
 ### Auth
 

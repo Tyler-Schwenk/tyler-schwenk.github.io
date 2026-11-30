@@ -82,19 +82,25 @@ async function sendJson<T>(path: string, token: string, method: string, body: un
   return res.json();
 }
 
+/** what can change on a firing. times are iso utc, and only a finished firing's finish can move. */
+export type KilnFiringChanges = {
+  name?: string | null;
+  description?: string | null;
+  started_at?: string;
+  ended_at?: string;
+};
+
 /**
- * names or describes a firing. only the fields given change, and null or blank clears one.
+ * names or describes a firing, or moves its start or finish. only the fields given change,
+ * and null or blank clears the name or description. moving the times redoes the peak.
  *
  * @param {number} firingId - the firing's id.
- * @param {Partial<Pick<KilnFiring, "name" | "description">>} changes - the new values.
+ * @param {KilnFiringChanges} changes - the new values.
  * @param {string} token - the kiln editor's jwt.
  * @returns {Promise<KilnFiring>} the firing as it is now.
  */
-export const updateKilnFiring = (
-  firingId: number,
-  changes: Partial<Pick<KilnFiring, "name" | "description">>,
-  token: string,
-): Promise<KilnFiring> => sendJson(`/firings/${firingId}`, token, "PATCH", changes);
+export const updateKilnFiring = (firingId: number, changes: KilnFiringChanges, token: string): Promise<KilnFiring> =>
+  sendJson(`/firings/${firingId}`, token, "PATCH", changes);
 
 /**
  * gets a firing's notes. without a token, only the public ones.
