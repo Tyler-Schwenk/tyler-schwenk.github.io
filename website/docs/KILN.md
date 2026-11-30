@@ -7,7 +7,7 @@ kiln otherwise.
 
 The readings come from a thermocouple logger on castpi, through the website backend on
 fart-pi. See [`pi/docs/services/kiln-logger.md`](../../pi/docs/services/kiln-logger.md) for that
-side, and [the API docs](../../pi/docs/api/website-backend-api.md#kiln) for the endpoints.
+side, and [the API docs](../../pi/docs/api.md#kiln) for the endpoints.
 
 ## Files
 
@@ -32,8 +32,8 @@ side, and [the API docs](../../pi/docs/api/website-backend-api.md#kiln) for the 
 | `components/kiln/JournalControls.tsx` | Shared bits for both: chip pickers, the private/public toggle, and `useJournalAction` for writes |
 | `components/kiln/KilnEditorLogin.tsx` | "Jude's login" at the bottom of the page |
 | `app/globals.css` (`.kiln-*` rules) | The page's theme tokens and styles |
-| `lib/useKilnFiring.ts` | Checks once whether a firing's in progress, for the home page sprite |
-| `lib/usePolling.ts` | Runs a task now and on an interval, skipping ticks while the tab's hidden |
+| `components/kiln/useKilnFiring.ts` | Checks once whether a firing's in progress, for the home page sprite |
+| `lib/usePoll.ts` (`usePollTask`) | Runs a task now and on an interval, skipping ticks while the tab's hidden |
 | `lib/useAdminAuth.ts` | Keeps the editor's token in localStorage (shared with the admin page and The Kitchen) |
 | `public/images/kiln/kiln-idle.png`, `kiln-firing.png` | The kiln art on this page |
 | `public/images/8bit/kiln-idle.png`, `kiln-firing.png` | The same art shrunk for the home page |
@@ -116,7 +116,7 @@ in, each section only shows if it has something public in it.
 
 **Logging in**: "Jude's login" at the very bottom of the page opens a username and password form.
 It's a separate login from the admin page's, made on the backend with
-`scripts/create_kiln_editor.py` (see [the API docs](../../pi/docs/api/website-backend-api.md#kiln-journal)),
+`scripts/create_kiln_editor.py` (see [the API docs](../../pi/docs/api.md#kiln-journal)),
 and its token can only write notes and photos. Removing the login with that script's `--remove`
 logs it out everywhere straight away. The token's kept in localStorage under
 `kiln-editor-token` and lasts 30 days, so a phone stays logged in. If a write comes back 401, the

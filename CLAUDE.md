@@ -101,6 +101,7 @@ A `PostToolUse` hook (`.claude/hooks/lint-edited-file.mjs`) runs eslint on edite
 - All pages in `website/app/` using App Router conventions
 - Client components must be explicitly marked with `'use client'`
 - Images in `website/public/images/`, fetched at runtime from `https://api.tyler-schwenk.com` for galleries
+- Where files go (`lib/` is generic only; a feature's calls, components and hooks live together) and how to talk to the backend: `website/docs/CONVENTIONS.md`
 
 ### Pi Backend (FastAPI / Python)
 

@@ -50,7 +50,7 @@ problem, the fallback is moving icecast to a small VPS and having the laptop sen
 | `pi/services/dj-stream/entrypoint.sh` | Checks the passwords are hex, writes the config (and a mount per guest DJ) to `/tmp`, starts icecast |
 | `pi/services/dj-stream/.env` | `ICECAST_SOURCE_PASSWORD`, `ICECAST_ADMIN_PASSWORD`, `ICECAST_GUEST_MOUNTS` (not in git) |
 | `pi/services/website-backend/app/dj_stream.py` | The watcher: live state (and whose mount), recording, listener count |
-| `pi/services/website-backend/app/routers/dj.py` | The `/dj` endpoints (see `pi/docs/api/website-backend-api.md#dj-stream`) |
+| `pi/services/website-backend/app/routers/dj.py` | The `/dj` endpoints (see `pi/docs/api.md#dj-stream`) |
 | `pi/services/website-backend/app/dj_waveform.py` | Works out and caches each set's waveform with ffmpeg |
 | `pi/services/website-backend/app/dj_live_meter.py` | The live meter: the set's loudness while it's on, for the live trace |
 | `pi/services/website-backend/app/routers/dj_chat.py` | The live room chat, `/dj/chat` (open only while live, admin can delete) |
@@ -96,7 +96,7 @@ problem, the fallback is moving icecast to a small VPS and having the laptop sen
   set ends the levels are dropped: the recording's own waveform takes over.
 - The live room's chat is never thrown away. A set's chat is whatever was sent while it was
   on air, matched by time, so the set page can replay it (see
-  `pi/docs/api/website-backend-api.md#get-djsetsset_idchat`).
+  `pi/docs/api.md#dj-stream`).
 
 Listeners hear the stream roughly 5-15 s behind the decks (butt's buffer, icecast's
 burst, the browser's buffer). The relay caps listeners at 25 (`MAX_LIVE_LISTENERS`).
@@ -213,7 +213,7 @@ admin page's DJ tab, or by a guest DJ from their page while they're on air (Gues
   ~150 subscribers sending needs to move to a background job.
 - Unsubscribing deletes the address. The admin tab lists everyone and can remove anyone.
 
-Endpoints: `pi/docs/api/website-backend-api.md#live-alerts`.
+Endpoints: `pi/docs/api.md#dj-stream`.
 
 ### Setting up email
 

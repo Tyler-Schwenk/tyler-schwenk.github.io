@@ -98,5 +98,5 @@ Tokens expire after 30 days (`JWT_EXPIRATION_MINUTES` on the backend). On page l
 
 ## See Also
 
-- [pi/docs/api/website-backend-api.md](../../pi/docs/api/website-backend-api.md) — full Recipes API reference
+- [pi/docs/api.md](../../pi/docs/api.md) — recipes API behavior ("Recipes")
 - [docs/themes/cookbook.md](themes/cookbook.md) — design system spec

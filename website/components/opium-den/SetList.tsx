@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { formatDate, formatDuration, plural } from "@/app/admin/format";
 import { djByline, djSetPagePath, djSetThumbUrl, djSetTitle, djSetTrackId, type DjSet } from "@/app/opium-den/djApi";
-import type { DjSetTrace } from "@/lib/useDjSetTraces";
+import type { DjSetTrace } from "@/components/opium-den/useDjSetTraces";
 import EqBars from "./EqBars";
 import SetArt from "./SetArt";
 import SetTrace from "./SetTrace";

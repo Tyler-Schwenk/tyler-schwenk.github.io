@@ -1,6 +1,7 @@
 import GalleryModal from "@/components/GalleryModal";
 import PageWrapper from "@/components/PageWrapper";
-import { API_BASE, photoUrl, videoStreamUrl, videoThumbnailUrl } from "@/lib/api";
+import { photoUrl, videoStreamUrl, videoThumbnailUrl } from "@/lib/api";
+import { fetchGalleries, fetchGalleryBySlug, fetchVideos, type ApiGallery, type ApiGalleryDetail, type ApiVideo } from "./galleryApi";
 import { ogCard, pageMetadata } from "@/lib/siteMetadata";
 
 export const metadata = pageMetadata({
@@ -9,37 +10,6 @@ export const metadata = pageMetadata({
   path: "/gallery",
   image: ogCard("gallery", "pixel art camera"),
 });
-
-// --- API types ---
-
-interface ApiPhoto {
-  id: number;
-  display_order: number;
-}
-
-// returned by GET /galleries (list)
-interface ApiGallery {
-  id: number;
-  name: string;
-  description: string | null;
-  slug: string;
-  photo_count: number | null;
-}
-
-// returned by GET /galleries/slug/{slug} (detail with photos)
-interface ApiGalleryDetail {
-  name: string;
-  description: string | null;
-  photos: ApiPhoto[];
-}
-
-interface ApiVideo {
-  id: number;
-  title: string;
-  description: string | null;
-  slug: string;
-  created_at: string;
-}
 
 // slugs that belong under the People section; everything else is Trips
 const PEOPLE_SLUGS = new Set(["friends", "college", "palestinepals", "family", "bikenite"]);
@@ -92,9 +62,7 @@ const FALLBACK_PEOPLE_COVER = "/images/pic00.jpeg";
  */
 async function fetchAllGalleries(): Promise<ApiGallery[]> {
   try {
-    const res = await fetch(`${API_BASE}/galleries`);
-    if (!res.ok) return [];
-    return res.json();
+    return await fetchGalleries();
   } catch {
     console.warn("could not fetch galleries from API");
     return [];
@@ -105,11 +73,9 @@ async function fetchAllGalleries(): Promise<ApiGallery[]> {
  * Fetches a gallery and its photos by slug from the Pi API.
  * Returns null if the gallery doesn't exist or the API is unreachable.
  */
-async function fetchGalleryBySlug(slug: string): Promise<ApiGalleryDetail | null> {
+async function loadGalleryBySlug(slug: string): Promise<ApiGalleryDetail | null> {
   try {
-    const res = await fetch(`${API_BASE}/galleries/slug/${slug}`);
-    if (!res.ok) return null;
-    return res.json();
+    return await fetchGalleryBySlug(slug);
   } catch {
     console.warn(`could not fetch gallery "${slug}" from API — leaving it empty`);
     return null;
@@ -122,9 +88,7 @@ async function fetchGalleryBySlug(slug: string): Promise<ApiGalleryDetail | null
  */
 async function fetchAllVideos(): Promise<ApiVideo[]> {
   try {
-    const res = await fetch(`${API_BASE}/videos`);
-    if (!res.ok) return [];
-    const videos: ApiVideo[] = await res.json();
+    const videos: ApiVideo[] = await fetchVideos();
     return videos.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
   } catch {
     console.warn("could not fetch videos from API — skipping video section");
@@ -140,7 +104,7 @@ async function buildApiGalleryEntry(
   gallery: ApiGallery,
   fallbackCover: string
 ): Promise<GalleryEntry> {
-  const detail = await fetchGalleryBySlug(gallery.slug);
+  const detail = await loadGalleryBySlug(gallery.slug);
   const photos = detail?.photos ?? [];
   const media = photos.map((photo) => ({
     src: photoUrl(photo.id),

@@ -2,8 +2,8 @@
 
 import type { ReactNode } from "react";
 import { djLiveTrack, djSetTrack, LIVE_TRACK_ID } from "@/app/opium-den/djApi";
-import { useDjSetTraces } from "@/lib/useDjSetTraces";
-import { useDjStream } from "@/lib/useDjStream";
+import { useDjSetTraces } from "@/components/opium-den/useDjSetTraces";
+import { useDjStream } from "@/components/opium-den/useDjStream";
 import AlertSignup from "./AlertSignup";
 import { useDenPlayer } from "./DenPlayerProvider";
 import LiveHero from "./LiveHero";

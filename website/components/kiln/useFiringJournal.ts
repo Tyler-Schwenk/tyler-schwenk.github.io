@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchKilnNotes, fetchKilnPhotos, type KilnNote, type KilnPhoto } from "@/app/kiln/kilnJournalApi";
-import { usePolling } from "@/lib/usePolling";
+import { usePollTask } from "@/lib/usePoll";
 
 /** notes can come in during a live firing, so viewers pick them up without a reload. */
 const JOURNAL_POLL_MS = 60_000;
@@ -47,7 +47,7 @@ export function useFiringJournal(firingId: number | null, token: string | null):
       .catch((error) => console.warn(`couldn't load notes and photos for firing ${firingId}:`, error));
   }, [firingId, token, key]);
 
-  usePolling(reload, JOURNAL_POLL_MS, key);
+  usePollTask(reload, JOURNAL_POLL_MS, key);
 
   const current = loaded?.key === key ? loaded : null;
   return { notes: current?.notes ?? [], photos: current?.photos ?? [], reload };

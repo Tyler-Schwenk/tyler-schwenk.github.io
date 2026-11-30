@@ -31,7 +31,7 @@ Strava API --> pac-tyler-updater (main.py, systemd timer, now disabled)
            --> /home/tyler/pac-tyler-data/pac-tyler-activities.json
            --> website-backend serves them (read-only mount at /app/pac-tyler)
                GET /pac-tyler/geojson, GET /pac-tyler/activities
-           --> PacTylerMapClient.tsx and BikeQuiver.tsx on the site
+           --> components/pac-tyler/PacTylerMapClient.tsx and BikeQuiver.tsx on the site
 ```
 
 Data is frozen at activities through 2026-06-30.

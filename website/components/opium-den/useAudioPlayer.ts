@@ -2,21 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-/** something the player can play: a recorded set, or the live stream. */
-export type PlayerTrack = {
-  /** stable key, like "live" or "set-3". */
-  id: string;
-  title: string;
-  /** second line, like the date or "live from the den". */
-  subtitle: string;
-  src: string;
-  /** the live stream: no seeking, and resuming jumps back to the live edge. */
-  live: boolean;
-  /** the site page that's this track's full view (a set's replay, the live room). */
-  href: string;
-  /** cover art, square-ish, null for none (the player shows a placeholder). */
-  artSrc: string | null;
-};
+import type { PlayerTrack } from "@/app/opium-den/djApi";
 
 /** what useAudioPlayer hands back. */
 export type AudioPlayer = {

@@ -3,8 +3,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useDjLive } from "@/lib/useDjLive";
-import { useKilnFiring } from "@/lib/useKilnFiring";
+import { useDjLive } from "@/components/opium-den/useDjLive";
+import { useKilnFiring } from "@/components/kiln/useKilnFiring";
 import { MENU_ENTRIES, currentIconSrc, pickLuckyRoute, type MenuEntry } from "./worldObjects";
 
 const MENU_ICON_PX = 48;

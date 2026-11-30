@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { parseBackendTime } from "@/app/admin/format";
 import { ChatNameTakenError, DJ_CHAT_MESSAGE_MAX_LENGTH, LIVE_SECTION_PATH } from "@/app/opium-den/djApi";
-import type { DjChat } from "@/lib/useDjChat";
+import type { DjChat } from "@/components/opium-den/useDjChat";
 import { useStickToBottom } from "@/lib/useStickToBottom";
 import AlertSignup from "./AlertSignup";
 import ChatLine from "./ChatLine";

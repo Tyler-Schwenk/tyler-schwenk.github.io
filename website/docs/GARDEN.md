@@ -197,7 +197,7 @@ ssh "$PI" "echo '$LOCAL_HASH  $VIDEOS/.garden-timelapse.new.mp4' | sha256sum -c 
 ```
 
 If the `garden-timelapse` video doesn't exist on the Pi yet (fresh database), upload it once
-to `http://192.168.1.116:8000/videos` instead, see `pi/docs/api/video-api-reference.md`.
+to `http://192.168.1.116:8000/videos` instead, see the video notes in `pi/docs/api.md`.
 
 ### 3. Deploy the website
 

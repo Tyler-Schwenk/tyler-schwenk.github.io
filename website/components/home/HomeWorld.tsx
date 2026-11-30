@@ -4,8 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type CSSProperties } from "react";
-import { useDjLive } from "@/lib/useDjLive";
-import { useKilnFiring } from "@/lib/useKilnFiring";
+import { useDjLive } from "@/components/opium-den/useDjLive";
+import { useKilnFiring } from "@/components/kiln/useKilnFiring";
 import worldMeta from "./world.generated.json";
 import { WORLD_OBJECTS, currentIconSrc, pickLuckyRoute, type LayoutName, type WorldObject } from "./worldObjects";
 

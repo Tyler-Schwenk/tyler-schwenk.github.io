@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import { usePoll } from "@/lib/usePoll";
 import TideGraph from "./TideGraph";
 import { useDisplayEnvironment } from "./displayEnvironment";
 import {
   type SurfCamId,
-  type SurfConditions,
   type TideReading,
   type WavesReading,
   type WindReading,
@@ -205,27 +205,18 @@ function TideView({ tide }: { tide: TideReading | null }) {
 }
 
 export default function SurfConditionsPanel({ camId }: { camId: SurfCamId }) {
-  const [conditions, setConditions] = useState<SurfConditions | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const { fetchSurfConditions } = useDisplayEnvironment();
 
-  useEffect(() => {
-    let unmounted = false;
-    const load = () => {
-      fetchSurfConditions(camId).then((result) => {
-        if (unmounted) return;
-        // a failed refresh keeps the last readings up; the error only shows before the first load
-        if (result.data) setConditions(result.data);
-        setError(result.error ?? null);
-      });
-    };
-    load();
-    const refreshTimer = setInterval(load, CONDITIONS_REFRESH_INTERVAL_MS);
-    return () => {
-      unmounted = true;
-      clearInterval(refreshTimer);
-    };
-  }, [camId, fetchSurfConditions]);
+  // a failed refresh keeps the last readings up; the error only shows before the first load
+  const { data: conditions, error } = usePoll(
+    async () => {
+      const result = await fetchSurfConditions(camId);
+      if (!result.data) throw new Error(result.error ?? "couldn't load surf conditions");
+      return result.data;
+    },
+    CONDITIONS_REFRESH_INTERVAL_MS,
+    { restartKey: `${camId}` }
+  );
 
   if (!conditions) {
     return (

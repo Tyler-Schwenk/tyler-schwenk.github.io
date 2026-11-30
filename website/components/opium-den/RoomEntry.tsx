@@ -8,7 +8,7 @@ import {
   type DjRoomLook,
   type DjRoomPerson,
 } from "@/app/opium-den/djApi";
-import { chatOwnerKey } from "@/lib/useDjChat";
+import { chatOwnerKey } from "@/components/opium-den/useDjChat";
 import { usePoll } from "@/lib/usePoll";
 import RoomAvatar from "./RoomAvatar";
 import { characterFor, ROOM_CHARACTER_COUNT } from "./roomCharacters";

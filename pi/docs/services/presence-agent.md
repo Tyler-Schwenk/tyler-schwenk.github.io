@@ -29,7 +29,7 @@ phones on wifi -> arp-scan on fart-pi (presence-agent.service) -> PUT /presence/
   An agent restart keeps what the backend already knew.
 - An empty scan means fart-pi's network is down, so nobody's last-seen time moves.
 
-API: `pi/docs/api/website-backend-api.md` ("Presence").
+API: `pi/docs/api.md` ("Presence").
 
 ## Limits of Wi-Fi detection
 

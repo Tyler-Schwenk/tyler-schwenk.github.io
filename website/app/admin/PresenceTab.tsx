@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { usePollTask } from "@/lib/usePoll";
 import { useAdminData } from "./adminApi";
 import { formatElapsed } from "./format";
 import type { PresencePerson, PresenceState } from "./types";
@@ -70,10 +70,8 @@ export default function PresenceTab() {
   const presence = useAdminData<PresenceState>("/presence", "couldn't load who's home");
   const { reload } = presence;
 
-  useEffect(() => {
-    const timer = window.setInterval(reload, REFRESH_INTERVAL_MS);
-    return () => window.clearInterval(timer);
-  }, [reload]);
+  // useAdminData already loaded it on mount
+  usePollTask(reload, REFRESH_INTERVAL_MS, null, false);
 
   if (!presence.data) return <Muted>{presence.error ?? "Checking who's home..."}</Muted>;
 

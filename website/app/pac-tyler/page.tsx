@@ -1,6 +1,6 @@
 ﻿import Image from "next/image";
-import PacTylerCoverage from "@/components/PacTylerCoverage";
-import PacTylerMap from "@/components/PacTylerMap";
+import PacTylerCoverage from "@/components/pac-tyler/PacTylerCoverage";
+import PacTylerMap from "@/components/pac-tyler/PacTylerMap";
 import PageWrapper from "@/components/PageWrapper";
 
 /**

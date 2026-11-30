@@ -11,7 +11,12 @@ import NeoBadge from "@/components/neobrutalism/NeoBadge";
 import NeoSortToggle, { SortOption } from "@/components/neobrutalism/NeoSortToggle";
 import { NeoInput, NeoLabel, NeoTextarea } from "@/components/neobrutalism/NeoFormControls";
 import { postAccentColor } from "@/components/neobrutalism/postAccent";
-import { API_BASE } from "@/lib/api";
+import {
+  createPost,
+  fetchPosts as fetchPostsFromApi,
+  votePost,
+  type ApiPost,
+} from "./publicSquareApi";
 
 // mirrors MAX_POST_TITLE_LENGTH / MAX_POST_CONTENT_LENGTH / MAX_NICKNAME_LENGTH in the backend's schemas.py
 const MAX_TITLE_LENGTH = 200;
@@ -24,20 +29,6 @@ const MAX_NICKNAME_LENGTH = 50;
 const PREVIEW_CHAR_THRESHOLD = 280;
 
 type SubmitState = "idle" | "submitting" | "success" | "error";
-
-interface ApiPost {
-  id: number;
-  title: string;
-  content: string;
-  nickname: string | null;
-  score: number;
-  comment_count: number;
-  created_at: string;
-}
-
-interface ApiPostList {
-  posts: ApiPost[];
-}
 
 /**
  * Formats an ISO timestamp as a short relative time string (e.g. "5m ago").
@@ -64,10 +55,7 @@ function relativeTime(isoDate: string): string {
  */
 async function fetchPosts(sort: SortOption): Promise<ApiPost[]> {
   try {
-    const res = await fetch(`${API_BASE}/public-square/posts?sort=${sort}`);
-    if (!res.ok) return [];
-    const data: ApiPostList = await res.json();
-    return data.posts;
+    return await fetchPostsFromApi(sort);
   } catch {
     console.warn("could not fetch Public Square posts from API");
     return [];
@@ -123,39 +111,18 @@ export default function PublicSquarePage() {
 
     setFormState("submitting");
     try {
-      const res = await fetch(`${API_BASE}/public-square/posts`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: title.trim(),
-          content: content.trim(),
-          nickname: nickname.trim() || null,
-        }),
+      const created = await createPost({
+        title: title.trim(),
+        content: content.trim(),
+        nickname: nickname.trim() || null,
       });
-
-      if (res.status === 429) {
-        setFormError("too many posts from your network — give it a bit and try again");
-        setFormState("error");
-        return;
-      }
-
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        const detail =
-          typeof data.detail === "string" ? data.detail : "something went wrong — try again in a moment";
-        setFormError(detail);
-        setFormState("error");
-        return;
-      }
-
-      const created: ApiPost = await res.json();
       setTitle("");
       setContent("");
       setNickname("");
       setFormState("success");
       setPosts((prev) => (sort === "new" ? [created, ...prev] : [...prev, created]));
-    } catch {
-      setFormError("couldn't reach the server — check your connection and try again");
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "something went wrong — try again in a moment");
       setFormState("error");
     }
   }
@@ -168,13 +135,7 @@ export default function PublicSquarePage() {
    */
   async function handleVote(postId: number, direction: 1 | -1) {
     try {
-      const res = await fetch(`${API_BASE}/public-square/posts/${postId}/vote`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ value: direction }),
-      });
-      if (!res.ok) return;
-      const result: { score: number; your_vote: 1 | -1 | 0 } = await res.json();
+      const result = await votePost(postId, direction);
       setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, score: result.score } : p)));
       setVotes((prev) => ({ ...prev, [postId]: result.your_vote }));
     } catch {

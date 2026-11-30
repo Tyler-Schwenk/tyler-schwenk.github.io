@@ -2,7 +2,7 @@
 
 import type { MonitorDevice } from "@/app/monitor/monitorApi";
 import { formatDiskBytes, formatPercent, orderDevices, storageTotals } from "@/app/monitor/monitorFormat";
-import { useMonitor } from "@/lib/useMonitor";
+import { useMonitor } from "@/components/monitor/useMonitor";
 import DeviceStorage from "./DeviceStorage";
 import DeviceVitals from "./DeviceVitals";
 import { DeviceHeader, StorageLegend } from "./MonitorParts";

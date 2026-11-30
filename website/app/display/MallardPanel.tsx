@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { API_BASE } from "@/lib/api";
+import { fetchJson } from "@/lib/http";
+import { usePoll } from "@/lib/usePoll";
 import { watchCanvasContainer } from "./useCanvasLoop";
 
 /**
@@ -133,36 +135,20 @@ function buildDuckSprite(): HTMLCanvasElement {
 
 /**
  * Fetches the current mallard count.
- * @returns The count, or null if the request failed or the response was malformed.
+ * @returns The count.
+ * @throws {Error} if the request failed or the response was malformed.
  */
-async function fetchMallardCount(): Promise<number | null> {
-  try {
-    const res = await fetch(MALLARD_COUNT_API_URL);
-    if (!res.ok) return null;
-    const data = await res.json();
-    return typeof data.count === "number" ? data.count : null;
-  } catch {
-    console.warn("display: could not fetch mallard count");
-    return null;
-  }
+async function fetchMallardCount(): Promise<number> {
+  const data = await fetchJson<{ count?: unknown }>(MALLARD_COUNT_API_URL, {}, "couldn't read the mallard count");
+  if (typeof data.count !== "number") throw new Error("couldn't read the mallard count: the counter sent no number");
+  return data.count;
 }
 
 export default function MallardPanel() {
-  const [mallardCount, setMallardCount] = useState<number | null>(null);
+  const { data: mallardCount } = usePoll(fetchMallardCount, MALLARD_FETCH_INTERVAL_MS);
   const mallardCountRef = useRef<number | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const flockRef = useRef<Duck[]>([]);
-
-  useEffect(() => {
-    const loadCount = () => {
-      fetchMallardCount().then((count) => {
-        if (count !== null) setMallardCount(count);
-      });
-    };
-    loadCount();
-    const countTimer = setInterval(loadCount, MALLARD_FETCH_INTERVAL_MS);
-    return () => clearInterval(countTimer);
-  }, []);
 
   // keep a ref in sync so the resize handler (set up once, below) always reads the latest count
   useEffect(() => {

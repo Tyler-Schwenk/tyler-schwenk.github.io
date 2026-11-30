@@ -207,7 +207,7 @@ alert emails point.
     straight away when it's shown again, and gets everyone back. Closing the page sends a
     leave (`POST /dj/room/leave`, `keepalive`); otherwise the Pi drops anyone it hasn't
     heard from in 40 s. The room empties when the set ends. Every stay is saved on the Pi
-    for the set's replay. Backend side: `pi/docs/api/website-backend-api.md#live-room-people`.
+    for the set's replay. Backend side: `pi/docs/api.md#dj-stream`.
 - **Chat** (`LiveChat`): anyone can read it: the last few hours of messages, so the last
   set's chat stays up for a while. It follows new messages unless you've scrolled up to
   read, and scrolling it doesn't drag the page. Sending only works while the stream's live;
@@ -227,7 +227,7 @@ alert emails point.
     every message, and the room's check-ins. Coming into the room while live claims the
     name too, so it's yours before you've said anything. Sending as a name someone else
     has this set says so and opens the name panel, the message still waiting in the box. Backend side:
-    `pi/docs/api/website-backend-api.md#post-djchat`.
+    `pi/docs/api.md#dj-stream`.
   - Messages are one line, up to 280 characters; names up to 24. Inputs are 16px on phones,
     since iOS zooms the page into anything smaller. Sending too fast (more than 8 a minute)
     gets a "slow down" note instead of the message.
@@ -241,7 +241,7 @@ alert emails point.
   set) keeps the bar.
 
 The backend side (`/dj/chat`, limits, moderation) is in
-`pi/docs/api/website-backend-api.md#live-room-chat`.
+`pi/docs/api.md#dj-stream`.
 
 ## Live Alerts
 
@@ -308,7 +308,7 @@ player bar when it's showing.
   the room.
 - Messages are matched to a set by time, and placed a few seconds earlier than they were
   sent, since listeners hear the stream behind the decks. How that works is in
-  `pi/docs/api/website-backend-api.md` (`GET /dj/sets/{set_id}/chat`).
+  `pi/docs/api.md` (`GET /dj/sets/{set_id}/chat`).
 - The set, its chat and its waveform are loaded once (`useDjSetReplay`), no polling. The
   waveform loads on its own since an older set's first one can take the Pi a few seconds.
 - A bad or missing id, or a deleted set, shows a note pointing back to the section.
@@ -374,7 +374,7 @@ along the bottom of every other page.
 | `website/components/opium-den/RoomEntry.tsx` | The live room's way in: name, character picker, picture upload |
 | `website/components/opium-den/RoomAvatar.tsx` | How someone looks in the room: their character or their picture |
 | `website/components/opium-den/roomCharacters.ts` | The room's twelve characters, and which one an avatar number is |
-| `website/lib/useRoomLook.ts` | Remembers the character or picture you picked, in this browser |
+| `website/components/opium-den/useRoomLook.ts` | Remembers the character or picture you picked, in this browser |
 | `website/app/admin/RoomPhotosPanel.tsx` | The DJ tab's list of uploaded room pictures, with Remove |
 | `website/components/opium-den/RoomPeople.tsx` | The live room's people, live and replayed: characters, name tags, chat bubbles, who was in at a point in a set |
 | `website/components/opium-den/LiveStatus.tsx` | The "Live now / Off air" line, shared by the den's link and the room |
@@ -387,9 +387,9 @@ along the bottom of every other page.
 | `website/components/opium-den/SetReplay.tsx` | The set page: header, waveform, chat replay |
 | `website/components/opium-den/Waveform.tsx` | The set page's waveform seek bar with chat markers, plus the shared bars (`WaveBars`) and helpers |
 | `website/components/opium-den/ChatLine.tsx` | One chat line, shared by the room and the replay |
-| `website/lib/useDjSetTraces.ts` | Loads each listed set's waveform and chat once, for the to-scale list |
+| `website/components/opium-den/useDjSetTraces.ts` | Loads each listed set's waveform and chat once, for the to-scale list |
 | `website/lib/useNow.ts` | The current time, ticking, for the monitor's elapsed clock |
-| `website/lib/useDjSetReplay.ts` | Loads a set, its chat, who was in the room and its waveform for the set page |
+| `website/components/opium-den/useDjSetReplay.ts` | Loads a set, its chat, who was in the room and its waveform for the set page |
 | `website/lib/useStickToBottom.ts` | Keeps a chat list on its newest line unless you've scrolled up |
 | `website/components/opium-den/MinimizeButton.tsx` | A full view's Minimize button, back to the page you were on with the bar |
 | `website/components/opium-den/PlayerBar.tsx` | The minimized player along the bottom (mini player on phones) |
@@ -397,12 +397,12 @@ along the bottom of every other page.
 | `website/components/opium-den/SliderBar.tsx` | Seek and volume slider, and `RangeOverlay` (the invisible range input the slider and waveform sit under) |
 | `website/components/opium-den/EqBars.tsx` | The bouncing equalizer (`.den-eq-bar` in `globals.css`) |
 | `website/components/opium-den/playerIcons.tsx` | Play, pause, skip, volume, chevron, send, external link, record and spinner icons |
-| `website/lib/useAudioPlayer.ts` | The audio element: play/pause/seek/volume state, live-edge reconnects, media session |
+| `website/components/opium-den/useAudioPlayer.ts` | The audio element: play/pause/seek/volume state, live-edge reconnects, media session |
 | `website/lib/useScrub.ts` | Holds a slider's drag position and commits it on release |
 | `website/lib/usePoll.ts` | Fetch now and every so often while the tab's visible; used by the hooks below and the room's status |
-| `website/lib/useDjStream.ts` | Polls `/dj/status` and `/dj/sets` for the live section |
-| `website/lib/useDjChat.ts` | Polls `/dj/chat`, sends messages, remembers the nickname and the browser's key |
-| `website/lib/useDjRoom.ts` | Keeps you in the live room (check-ins to `/dj/room`) and gets who's in it |
+| `website/components/opium-den/useDjStream.ts` | Polls `/dj/status` and `/dj/sets` for the live section |
+| `website/components/opium-den/useDjChat.ts` | Polls `/dj/chat`, sends messages, remembers the nickname and the browser's key |
+| `website/components/opium-den/useDjRoom.ts` | Keeps you in the live room (check-ins to `/dj/room`) and gets who's in it |
 | `website/components/opium-den/AlertSignup.tsx` | The live alerts signup: a link that opens an email box |
 | `website/components/opium-den/AlertsLanding.tsx` | The alerts page: unsubscribes from an email's link, or the signup |
 | `website/app/opium-den/djApi.ts` | Types, fetchers, urls and limits for the `/dj` endpoints (chat, covers, live alerts, guest DJs), the live section's paths, and sets and the stream as player tracks (`djSetTrack`, `djLiveTrack`), shared with the admin tab |

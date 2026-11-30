@@ -1,7 +1,7 @@
 "use client";
 
 import { FLY_KILLERS } from "@/app/flies/flyKillsApi";
-import { useFlyKills } from "@/lib/useFlyKills";
+import { useFlyKills } from "@/components/flies/useFlyKills";
 import FlyPile from "./FlyPile";
 import KillerCard from "./KillerCard";
 import styles from "./flies.module.css";

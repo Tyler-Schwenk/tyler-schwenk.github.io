@@ -1,10 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { KilnJournalError } from "@/app/kiln/kilnJournalApi";
-
-/** the http status the backend answers an expired or bad login with. */
-const UNAUTHORIZED_STATUS = 401;
+import { ApiError, HTTP_UNAUTHORIZED } from "@/lib/http";
 
 /** one option in a ChoiceChips row. */
 export type Choice<T extends string> = { value: T; label: string };
@@ -101,7 +98,7 @@ export function useJournalAction(onAuthExpired: () => void): JournalAction {
       } catch (caught) {
         const message = caught instanceof Error ? caught.message : "Something went wrong. Try again.";
         setError(message);
-        if (caught instanceof KilnJournalError && caught.status === UNAUTHORIZED_STATUS) onAuthExpired();
+        if (caught instanceof ApiError && caught.status === HTTP_UNAUTHORIZED) onAuthExpired();
         return false;
       } finally {
         setBusy(false);

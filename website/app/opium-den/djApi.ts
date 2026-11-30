@@ -1,12 +1,12 @@
 import { formatDate, parseBackendTime } from "@/app/admin/format";
 import { API_BASE } from "@/lib/api";
-import type { PlayerTrack } from "@/lib/useAudioPlayer";
+import { errorDetail, fetchJson, HTTP_TOO_MANY_REQUESTS, sendRequest } from "@/lib/http";
 
 /**
  * types, fetchers and urls for the backend's /dj endpoints: the live stream, the
  * recorded sets (with their replayed chat, waveforms and cover images), guest djs and the
  * live room's chat, plus the live section's site paths (see
- * pi/docs/api/website-backend-api.md#dj-stream).
+ * pi/docs/api.md#dj-stream).
  */
 
 /** a guest dj, as their stream and sets carry them. tyler's own have none. */
@@ -140,7 +140,6 @@ export const DJ_CHAT_PATH = "/dj/chat";
 // match the backend's limits (MAX_DJ_CHAT_* in schemas.py)
 export const DJ_CHAT_NICKNAME_MAX_LENGTH = 24;
 export const DJ_CHAT_MESSAGE_MAX_LENGTH = 280;
-const HTTP_TOO_MANY_REQUESTS = 429;
 const HTTP_FORBIDDEN = 403;
 
 /** a chat send turned away because another browser is already chatting under that name this set. */
@@ -323,6 +322,22 @@ export function djLiveTrack(status: DjStreamStatus | null): PlayerTrack {
   };
 }
 
+/** something the player can play: a recorded set, or the live stream. */
+export type PlayerTrack = {
+  /** stable key, like "live" or "set-3". */
+  id: string;
+  title: string;
+  /** second line, like the date or "live from the den". */
+  subtitle: string;
+  src: string;
+  /** the live stream: no seeking, and resuming jumps back to the live edge. */
+  live: boolean;
+  /** the site page that's this track's full view (a set's replay, the live room). */
+  href: string;
+  /** cover art, square-ish, null for none (the player shows a placeholder). */
+  artSrc: string | null;
+};
+
 /**
  * fetches json from the dj endpoints, or throws with what went wrong.
  *
@@ -330,12 +345,8 @@ export function djLiveTrack(status: DjStreamStatus | null): PlayerTrack {
  * @param {string} action - what we were doing, for the error message.
  * @returns {Promise<T>} the parsed body.
  */
-async function fetchDjJson<T>(path: string, action: string): Promise<T> {
-  const response = await fetch(`${API_BASE}${path}`, { cache: "no-store" });
-  if (!response.ok) {
-    throw new Error(`couldn't ${action} (the pi said ${response.status})`);
-  }
-  return (await response.json()) as T;
+function fetchDjJson<T>(path: string, action: string): Promise<T> {
+  return fetchJson<T>(`${API_BASE}${path}`, { cache: "no-store" }, `couldn't ${action}`);
 }
 
 /**
@@ -424,9 +435,9 @@ export function fetchDjChat(): Promise<DjChatMessage[]> {
  */
 async function chatSendFailure(response: Response): Promise<string> {
   if (response.status === HTTP_TOO_MANY_REQUESTS) return "slow down a little, you're sending messages too fast.";
-  const body = await response.json().catch(() => ({}));
+  const detail = await errorDetail(response);
   // the backend's own sentence for things like the chat being closed off air
-  if (typeof body.detail === "string") return `${body.detail}.`;
+  if (typeof detail === "string") return `${detail}.`;
   return `couldn't send that (the pi said ${response.status}). try again in a moment.`;
 }
 
@@ -504,8 +515,8 @@ export async function fetchDjRoom(): Promise<DjRoomPerson[]> {
  * @returns {Promise<string>} the reason.
  */
 async function roomFailure(response: Response): Promise<string> {
-  const body = await response.json().catch(() => ({}));
-  if (typeof body.detail === "string") return `${body.detail}.`;
+  const detail = await errorDetail(response);
+  if (typeof detail === "string") return `${detail}.`;
   return `couldn't get into the room (the pi said ${response.status}). it'll keep trying.`;
 }
 
@@ -622,10 +633,10 @@ export type DjAlertSendResult = {
  */
 async function alertsFailure(response: Response): Promise<string> {
   if (response.status === HTTP_TOO_MANY_REQUESTS) return "too many tries from here, wait a minute and try again.";
-  const body = await response.json().catch(() => ({}));
-  if (typeof body.detail === "string") return `${body.detail}.`;
+  const detail = await errorDetail(response);
+  if (typeof detail === "string") return `${detail}.`;
   // pydantic's 422 for an address that doesn't look like one
-  if (Array.isArray(body.detail)) return "that doesn't look like an email address.";
+  if (Array.isArray(detail)) return "that doesn't look like an email address.";
   return `something went wrong (the pi said ${response.status}). try again in a moment.`;
 }
 
@@ -638,16 +649,15 @@ async function alertsFailure(response: Response): Promise<string> {
  * @throws {Error} with a reason fit to show.
  */
 async function postAlerts(path: string, body?: unknown): Promise<Response> {
-  let response: Response;
-  try {
-    response = await fetch(`${API_BASE}${DJ_ALERTS_PATH}${path}`, {
+  const response = await sendRequest(
+    `${API_BASE}${DJ_ALERTS_PATH}${path}`,
+    {
       method: "POST",
       headers: body === undefined ? undefined : { "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
-    });
-  } catch {
-    throw new Error("couldn't reach the pi. check your connection and try again.");
-  }
+    },
+    "couldn't reach the pi. check your connection and try again."
+  );
   if (!response.ok) throw new Error(await alertsFailure(response));
   return response;
 }

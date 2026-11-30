@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect } from "react";
-import type { AudioPlayer } from "@/lib/useAudioPlayer";
+import type { AudioPlayer } from "@/components/opium-den/useAudioPlayer";
 import EqBars from "./EqBars";
 import { PlayerProgress, PlayPauseButton, SkipButton, VolumeControl } from "./PlayerControls";
 import SetArt from "./SetArt";

@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { API_BASE } from "@/lib/api";
+import { ensureOk, sendRequest } from "@/lib/http";
 
 /**
  * Talking to the backend as the admin: every request carries the JWT, a 401
@@ -9,7 +10,7 @@ import { API_BASE } from "@/lib/api";
  * become errors that say what went wrong, ready to show as-is.
  */
 
-/** Sends one request to the backend with the admin token. Throws AdminRequestError. */
+/** Sends one request to the backend with the admin token. Throws ApiError, or AdminRequestError once the session expired. */
 export type AdminFetch = (path: string, init?: RequestInit) => Promise<Response>;
 
 /** A request that failed, with a message fit for showing to the admin. */
@@ -38,16 +39,11 @@ const UNREACHABLE_MESSAGE = `couldn't reach ${API_BASE} - check your connection,
  */
 export function createAdminFetch(token: string, onUnauthorized: () => void): AdminFetch {
   return async (path, init = {}) => {
-    let res: Response;
-    try {
-      res = await fetch(`${API_BASE}${path}`, {
-        ...init,
-        headers: { ...init.headers, Authorization: `Bearer ${token}` },
-      });
-    } catch (err) {
-      if (err instanceof DOMException && err.name === "AbortError") throw err;
-      throw new AdminRequestError(UNREACHABLE_MESSAGE);
-    }
+    const res = await sendRequest(
+      `${API_BASE}${path}`,
+      { ...init, headers: { ...init.headers, Authorization: `Bearer ${token}` } },
+      UNREACHABLE_MESSAGE
+    );
     if (res.status === 401) {
       onUnauthorized();
       throw new AdminRequestError("your login expired - log in again", true);
@@ -57,22 +53,13 @@ export function createAdminFetch(token: string, onUnauthorized: () => void): Adm
 }
 
 /**
- * The backend's reason for a failed response, if it gave one.
- * @param res - A non-ok response.
- * @returns FastAPI's `detail` when it's a string, else the status.
- */
-async function failureReason(res: Response): Promise<string> {
-  const body = await res.json().catch(() => ({}));
-  return typeof body.detail === "string" ? body.detail : `HTTP ${res.status}`;
-}
-
-/**
  * Sends a request and reads its json, throwing on any failure.
  * @param adminFetch - From useAdminFetch.
  * @param path - Path under the API, with any query string.
  * @param failure - What failed, like "couldn't load galleries"; the backend's reason is appended.
  * @param init - Fetch options.
  * @returns The parsed body, or null for an empty one (204).
+ * @throws ApiError when the backend answers with an error.
  */
 export async function adminRequest<T>(
   adminFetch: AdminFetch,
@@ -81,7 +68,7 @@ export async function adminRequest<T>(
   init?: RequestInit
 ): Promise<T | null> {
   const res = await adminFetch(path, init);
-  if (!res.ok) throw new AdminRequestError(`${failure}: ${await failureReason(res)}`);
+  await ensureOk(res, failure);
   const text = await res.text();
   return text ? (JSON.parse(text) as T) : null;
 }
