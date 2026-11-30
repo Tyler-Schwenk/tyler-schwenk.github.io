@@ -191,8 +191,9 @@ admin page's DJ tab, or by a guest DJ from their page while they're on air (Gues
   be there gets removed from the admin tab.
 - **Sending**: admin page, DJ tab, "Live alerts" (or a guest's `/guest-dj`). An optional
   subject (default "Tyler's live in the den", or "<name>'s live in the den" for a guest),
-  the message, Send. Everyone gets their own copy, as html dressed like the den (cream
-  background, the subject as a big heading ending in a red dot, a small red "Opium Den
+  the message, Send. A written subject goes out as "Live now: <subject>"; the defaults go
+  out as they are. Everyone gets their own copy, as html dressed like the den (cream
+  background, the subject without "Live now:" as a big heading ending in a red dot, a small red "Opium Den
   · Live now" over it) with a plain text version alongside for mail apps that won't show
   html. It's the message, "Join the room here" (linked), and a footer with their own
   "Unsubscribe" link. One-click unsubscribe headers are on it too, so Gmail and Apple
