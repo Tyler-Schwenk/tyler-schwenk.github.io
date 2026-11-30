@@ -8,13 +8,13 @@ to create your account. Token lasts 30 days. The kiln editor has its own login
 from datetime import UTC, datetime, timedelta
 
 import bcrypt
+import jwt
 from app.config import settings
 from app.database import get_db
 from app.models import User
 from app.rate_limit import LOGIN_RATE_LIMIT, limiter
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
-from jose import jwt
 from sqlalchemy.orm import Session
 
 router = APIRouter(prefix="/auth", tags=["Auth"])

@@ -36,7 +36,7 @@ This service powers the backend for tyler-schwenk.com.
 - **FastAPI**: Modern Python web framework
 - **SQLAlchemy**: SQL ORM for database operations
 - **SQLite**: Lightweight database (single file)
-- **python-jose**: JWT signing and checking for the admin, device and guest logins
+- **PyJWT**: JWT signing and checking for the admin, device and guest logins
 - **Pydantic**: Data validation
 - **SlowAPI**: Rate limiting
 - **JWT**: Token-based authentication
@@ -489,6 +489,6 @@ Public Square (posts, comments, votes) is implemented — see the API Endpoints 
 ## References
 
 - [FastAPI Documentation](https://fastapi.tiangolo.com/)
-- [python-jose](https://python-jose.readthedocs.io/)
+- [PyJWT](https://pyjwt.readthedocs.io/)
 - [SQLAlchemy](https://docs.sqlalchemy.org/)
 - [Pydantic](https://docs.pydantic.dev/)

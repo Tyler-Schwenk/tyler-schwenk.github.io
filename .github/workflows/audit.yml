@@ -1,0 +1,50 @@
+name: Dependency audit
+
+# known-vulnerability scan of both dependency trees. separate from deploy.yml and
+# pi-checks.yml so an advisory showing up never blocks a deploy; it just shows as a
+# failed run (and GitHub emails about it).
+on:
+  schedule:
+    - cron: '0 15 * * 1'
+  workflow_dispatch:
+  push:
+    paths:
+      - 'website/package-lock.json'
+      - 'pi/services/website-backend/requirements.txt'
+      - '.github/workflows/audit.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  website:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Audit npm dependencies
+        working-directory: ./website
+        run: npm audit --audit-level=high
+
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          # matches the backend Dockerfile
+          python-version: '3.11'
+
+      - name: Audit python dependencies
+        run: |
+          pip install pip-audit
+          pip-audit -r pi/services/website-backend/requirements.txt
