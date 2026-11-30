@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { useAudioPlayer, type AudioPlayer } from "@/lib/useAudioPlayer";
+import { useAudioPlayer, type AudioPlayer } from "@/components/opium-den/useAudioPlayer";
 import PlayerBar from "./PlayerBar";
 
 /**

@@ -74,7 +74,7 @@ Everything's in the backend's SQLite database, and nothing gets deleted:
   use the full data
 - **`kiln_firings`**: one row per firing, a time range plus its peak, and Jude's name and description for it
 - **`kiln_notes`**, **`kiln_photos`**: Jude's notes and photos on a firing, and **`kiln_editors`**
-  his login. See [the API docs](../api/website-backend-api.md#kiln-journal)
+  his login. See [the API docs](../api.md#kiln-journal)
 
 ### Firing detection
 
@@ -94,7 +94,7 @@ A firing takes about a day to heat and up to a day to cool, the probe usually ge
 So after the probe's pulled, the page shows that firing as in progress for up to 6 more hours.
 
 Storing readings needs the `KILN_TOKEN` shared secret, and raw readings need an admin login. Status
-and firings are public. See [the API docs](../api/website-backend-api.md#kiln).
+and firings are public. See [the API docs](../api.md#kiln).
 
 ## Setup
 

@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { API_BASE } from "@/lib/api";
+import { submitRsvp, type RsvpContactType } from "@/app/events/eventsApi";
 
-type ContactType = "phone" | "email";
+type ContactType = RsvpContactType;
 type SubmitState = "idle" | "submitting" | "success" | "error";
 
 const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -86,44 +86,23 @@ export default function EventRsvpForm({ eventSlug, successPath }: { eventSlug: s
 
     setState("submitting");
     try {
-      const res = await fetch(`${API_BASE}/events/rsvp`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          event_slug: eventSlug,
-          name: name.trim() || null,
-          contact_type: contactType,
-          contact_value: contactValue.trim(),
-          friends_count: clampFriends(friendsCount),
-          wants_address: wantsAddress,
-          wants_reminder: wantsReminder,
-        }),
+      await submitRsvp({
+        event_slug: eventSlug,
+        name: name.trim() || null,
+        contact_type: contactType,
+        contact_value: contactValue.trim(),
+        friends_count: clampFriends(friendsCount),
+        wants_address: wantsAddress,
+        wants_reminder: wantsReminder,
       });
-
-      if (res.status === 429) {
-        setError("too many submissions from your network - give it a minute and try again");
-        setState("error");
-        return;
-      }
-
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        const detail =
-          typeof data.detail === "string"
-            ? data.detail
-            : "something went wrong - try again in a moment";
-        setError(detail);
-        setState("error");
-        return;
-      }
 
       if (successPath) {
         router.push(successPath);
       } else {
         setState("success");
       }
-    } catch {
-      setError("couldn't reach the server - check your connection and try again");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "something went wrong - try again in a moment");
       setState("error");
     }
   }

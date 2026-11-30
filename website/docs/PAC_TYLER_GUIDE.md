@@ -38,12 +38,12 @@ Main page component containing:
 - Optimized images with Next.js Image component
 - Responsive layout with Tailwind
 
-### 2. `components/PacTylerCoverage.tsx`
+### 2. `components/pac-tyler/PacTylerCoverage.tsx`
 "Streets Eaten" panel above the map: one row per coverage tier (Central, Coast & College, Greater San Diego) with the tier's percent ridden, ridden/total miles, and a progress bar whose unridden part is a row of pac-dots. Each tier's label and bar border use its ghost color (`tierColor()`), matching its outline on the map. If the request fails it shows a one-line "isn't available" message instead, so the rest of the page is unaffected.
 
 The data comes from `lib/pacTylerCoverage.ts`, which fetches `GET /pac-tyler/coverage` once per page load and shares the result with the map. The numbers and tier shapes are computed on the Pi by `pi/services/pac-tyler-updater/update_coverage.py` from the hand-drawn `coverage-tiers.geojson` -- see that README for how to redraw the tiers and what counts as a street.
 
-### 3. `components/PacTylerMap.tsx`
+### 3. `components/pac-tyler/PacTylerMap.tsx`
 Wrapper component that dynamically loads the map to avoid SSR issues.
 
 **Why Dynamic Import?**
@@ -52,8 +52,20 @@ Leaflet requires browser APIs (`window`, `document`) which aren't available duri
 **Loading State**:
 Shows a loading indicator with the same styling as the final map.
 
-### 4. `components/PacTylerMapClient.tsx`
-Client-side map implementation with full Leaflet integration.
+### 4. `components/pac-tyler/PacTylerMapClient.tsx` and its helpers
+Client-side map implementation with full Leaflet integration. Everything for the page is in `components/pac-tyler/`:
+
+| File | What it does |
+|------|--------------|
+| `PacTylerMapClient.tsx` | The map, its loading/error states and legend, then `ActivityStatsPanel` |
+| `ActivityStatsPanel.tsx` | Range pickers, stat cards and the distance chart; loads the activity dataset |
+| `MonthlyDistanceChart.tsx`, `StatCard.tsx` | The chart and a stat tile |
+| `activityData.ts` | Fetches `/pac-tyler/activities` and `/pac-tyler/geojson` |
+| `geo.ts` | Haversine distance, and merging nearby route segments for display |
+| `ranges.ts` | Year/month options, range filtering and range stats |
+| `series.ts` | Daily, weekly and monthly distance series, and the chart's point/path math |
+| `mapLayers.ts` | Draws the coverage tier outlines |
+| `constants.ts`, `types.ts` | Named constants and the dataset types |
 
 **Responsibilities**:
 - Initialize Leaflet map centered on San Diego
@@ -133,7 +145,7 @@ interface ActivityDatasetEntry {
 - **Last Activity**: Most recent date in dataset
 
 ### Street Coverage
-Served separately at `GET /pac-tyler/coverage` (see `pi/docs/api/website-backend-api.md`). Types live in `lib/pacTylerCoverage.ts`:
+Served separately at `GET /pac-tyler/coverage` (see `pi/docs/api.md`). Types live in `lib/pacTylerCoverage.ts`:
 
 ```typescript
 interface CoverageTier {
@@ -156,7 +168,7 @@ interface CoverageSummary {
 ### Color Scheme
 - **Primary Gold**: `#E3B800` - Pac-Man inspired signature color
 - **Background**: `#1a1a1a` - Off-black for retro feel
-- **Dark Theme**: CARTO's Dark Matter basemap tiles (`dark_all`), fetched with our free CARTO key (`CARTO_BASEMAP_KEY` in `components/PacTylerMapClient.tsx`). Without a key CARTO serves an "API key required" watermark instead of the map. The key is free for non-commercial use up to 5M requests a month, and CARTO emails at 80%. It's in the page on purpose: CARTO's terms don't allow fetching tiles through our own server, so the browser has to send it. To restrict it to the site's domain, revoke it or make a new one, sign in at carto.com/basemaps/apikey with Tyler's email (no password). A new key only needs swapping into that constant.
+- **Dark Theme**: CARTO's Dark Matter basemap tiles (`dark_all`), fetched with our free CARTO key (`CARTO_BASEMAP_KEY` in `components/pac-tyler/constants.ts`). Without a key CARTO serves an "API key required" watermark instead of the map. The key is free for non-commercial use up to 5M requests a month, and CARTO emails at 80%. It's in the page on purpose: CARTO's terms don't allow fetching tiles through our own server, so the browser has to send it. To restrict it to the site's domain, revoke it or make a new one, sign in at carto.com/basemaps/apikey with Tyler's email (no password). A new key only needs swapping into that constant.
 - **Accents**: Gold shadows and borders for glow effect
 
 ### Retro Elements

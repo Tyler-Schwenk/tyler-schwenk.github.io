@@ -5,7 +5,7 @@ same components run on the display kiosk as the "System monitor" slot (see `DISP
 on the console page too.
 
 Each machine's monitor agent reports every 30 s (`pi/docs/services/monitor-agent.md`); the page
-polls `GET /monitor` (`pi/docs/api/website-backend-api.md`, "Monitor") on the same interval.
+polls `GET /monitor` (`pi/docs/api.md`, "Monitor") on the same interval.
 
 The home page links here from the Raspberry Pi on the house floor (`/images/8bit/pi.png`, see
 `HOME.md`). The link preview card is `public/images/og/monitor.jpg`.
@@ -17,7 +17,7 @@ The home page links here from the Raspberry Pi on the house floor (`/images/8bit
 | `app/monitor/page.tsx` | The page shell and its metadata |
 | `app/monitor/monitorApi.ts` | Types for the endpoint's json, and `fetchMonitorState` |
 | `app/monitor/monitorFormat.ts` | Units, thresholds, machine roles and order, volume names, fill levels and totals |
-| `lib/useMonitor.ts` | Polls every 30 s. On a failed poll it keeps the last numbers and reports the error |
+| `components/monitor/useMonitor.ts` | Polls every 30 s. On a failed poll it keeps the last numbers and reports the error |
 | `components/monitor/MonitorDashboard.tsx` | The page body: totals, then a card per machine |
 | `components/monitor/DeviceStorage.tsx` | A machine's disks: the split bar and the volume list |
 | `components/monitor/DeviceVitals.tsx` | A machine's memory, cpu, temperature, uptime and battery tiles |

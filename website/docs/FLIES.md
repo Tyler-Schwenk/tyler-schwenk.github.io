@@ -10,7 +10,7 @@ It's also in the "I'm feeling lucky" routes and the sitemap, and in the house di
 (scoreboard and pile on the bottom screen, the total on top, see `DISPLAY.md`).
 
 The counts live in the website backend on fart-pi. See
-[the API docs](../../pi/docs/api/website-backend-api.md#fly-kills) for the endpoints.
+[the API docs](../../pi/docs/api.md#fly-kills) for the endpoints.
 
 ## Files
 
@@ -19,7 +19,7 @@ The counts live in the website backend on fart-pi. See
 | `app/flies/page.tsx` | Route and metadata |
 | `app/flies/flyKillsApi.ts` | The people (`FLY_KILLERS`, which has to match `FlyKiller` in the backend's `app/schemas/fly_kills.py`), types, and fetchers for `/fly-kills` |
 | `app/flies/flyPile.ts` | Lays out the pile. No React |
-| `lib/useFlyKills.ts` | Loads and polls the tally, and applies clicks straight away |
+| `components/flies/useFlyKills.ts` | Loads and polls the tally, and applies clicks straight away |
 | `components/flies/FlyKillCounter.tsx` | Page layout: wall, scoreboard, floor. `display` renders it read-only for `/display` |
 | `components/flies/KillerCard.tsx` | One person's tile. Without `onAdd`/`onRemove` it has no buttons |
 | `components/flies/FlyPile.tsx` | Draws the pile and drops new flies onto it |

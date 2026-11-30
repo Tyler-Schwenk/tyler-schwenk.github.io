@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pytest
 from app.config import settings
+from app.database import SessionLocal
+from app.models import Video
 
 from tests.conftest import TEST_ADMIN_EMAIL
 
@@ -166,3 +168,47 @@ def test_public_square_vote_and_comment(client):
     assert comment.status_code == 201, comment.text
     vote = client.post(f"/public-square/posts/{post['id']}/vote", json={"value": 1})
     assert vote.status_code == 200, vote.text
+
+
+def _add_video(tmp_path: Path, *, is_public: bool) -> int:
+    """Stores a one-file video row straight in the db and returns its id."""
+
+    video_file = tmp_path / "clip.mp4"
+    video_file.write_bytes(b"not really a video")
+    thumb_file = tmp_path / "clip.jpg"
+    thumb_file.write_bytes(b"not really a jpeg")
+    db = SessionLocal()
+    try:
+        video = Video(
+            filename="clip.mp4",
+            file_path=str(video_file),
+            thumbnail_path=str(thumb_file),
+            title="clip",
+            slug="clip",
+            mime_type="video/mp4",
+            file_size=video_file.stat().st_size,
+            is_public=is_public,
+        )
+        db.add(video)
+        db.commit()
+        return video.id
+    finally:
+        db.close()
+
+
+@pytest.mark.parametrize("suffix", ["stream", "thumbnail"])
+def test_private_video_files_404_without_the_admin_token(client, tmp_path, suffix):
+    video_id = _add_video(tmp_path, is_public=False)
+    assert client.get(f"/videos/{video_id}/{suffix}").status_code == 404
+
+
+@pytest.mark.parametrize("suffix", ["stream", "thumbnail"])
+def test_private_video_files_are_served_to_the_admin(client, admin_headers, tmp_path, suffix):
+    video_id = _add_video(tmp_path, is_public=False)
+    assert client.get(f"/videos/{video_id}/{suffix}", headers=admin_headers).status_code == 200
+
+
+@pytest.mark.parametrize("suffix", ["stream", "thumbnail"])
+def test_public_video_files_are_served_to_anyone(client, tmp_path, suffix):
+    video_id = _add_video(tmp_path, is_public=True)
+    assert client.get(f"/videos/{video_id}/{suffix}").status_code == 200

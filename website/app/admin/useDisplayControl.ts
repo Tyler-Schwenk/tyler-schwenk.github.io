@@ -6,7 +6,7 @@ import { replayControl, type ControlLog, type ControlState } from "@/app/display
 import { CONTROL_CONFIG } from "@/app/display/displayConfig";
 import { AdminRequestError, adminRequest, errorMessage, jsonBody, useAdminFetch, type AdminFetch } from "./adminApi";
 
-/** What GET /display-control/state answers (see pi/docs/api/website-backend-api.md). */
+/** What GET /display-control/state answers (see pi/docs/api.md). */
 interface KioskStateResponse {
   revision: number;
   online: boolean;

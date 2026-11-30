@@ -15,21 +15,21 @@ Phase 1: Guardrails
 - [x] T3. CI runtime bump, Dependabot, version alignment
 - [x] T4. Claude Code verification hooks
 - [x] T5. Repo hygiene and duplicated docs
-- [ ] T6. Consolidate the backend API docs
+- [x] T6. Consolidate the backend API docs
 
 Phase 2: Backend
 - [x] T7. Backend smoke test suite
-- [ ] T8. Stop blocking the event loop with sync DB calls
+- [x] T8. Stop blocking the event loop with sync DB calls
 - [x] T9. Versioned schema migrations
 - [x] T10. Split `models.py` and `schemas.py` by feature
 
 Phase 3: Frontend
-- [ ] T11. Shared fetch helper
-- [ ] T12. Move inline fetches into feature API modules
-- [ ] T13. Consolidate polling
-- [ ] T14. Feature code co-location
-- [ ] T15. Split `PacTylerMapClient.tsx`
-- [ ] T16. Unit tests for pure frontend logic
+- [x] T11. Shared fetch helper
+- [x] T12. Move inline fetches into feature API modules
+- [x] T13. Consolidate polling
+- [x] T14. Feature code co-location
+- [x] T15. Split `PacTylerMapClient.tsx`
+- [x] T16. Unit tests for pure frontend logic
 
 Phase 4: Needs Tyler
 - [ ] T17. Get unused large media out of the repo

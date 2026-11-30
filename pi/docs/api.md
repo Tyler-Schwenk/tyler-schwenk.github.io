@@ -1,0 +1,458 @@
+# Website Backend API
+
+Backend for tyler-schwenk.com: FastAPI on fart-pi, one SQLite file (`website_backend.db`),
+media on the external SSD. Code: `pi/services/website-backend/app/`.
+
+| | |
+|---|---|
+| Public base URL | `https://api.tyler-schwenk.com` (Cloudflare Tunnel to port 8000) |
+| Home LAN | `http://192.168.1.116:8000` |
+| Endpoint shapes | `GET /docs` (Swagger UI) and `GET /openapi.json`, always current |
+| Liveness | `GET /health` returns `{status, version, timestamp}` |
+
+This doc covers what the generated schema can't say: who's allowed to call what, rate limits,
+upload rules, error formats, and the behavior behind each router. Request and response shapes
+live in `/docs` only. Don't copy them back in here, they go stale.
+
+## Auth model
+
+Four kinds of credential. Every token below is a JWT signed with `JWT_SECRET`, sent as
+`Authorization: Bearer <token>`, and valid for 30 days (`JWT_EXPIRATION_MINUTES`). Code:
+`app/dependencies.py`, `app/routers/auth.py`.
+
+| Credential | How you get it | Claims | Works on |
+|---|---|---|---|
+| Admin (Tyler) | `POST /auth/login`, form fields `username` (the email) and `password` | no `scope` | everything |
+| Kiln editor (Jude) | `POST /kiln/auth/login` | `scope: kiln`, `sub: kiln-editor:<username>` | the kiln journal's write endpoints, and reads that include private notes and photos |
+| Guest DJ | `POST /dj/guests/login` | `scope: dj`, `sub: dj-guest:<id>` | their own profile, their own sets, live alerts while they're on air |
+| Device token | a shared secret in the backend's `.env`, sent in a header (table below) | none | one machine-to-backend endpoint group each |
+
+- There's one admin account and no registration or `/auth/me` endpoint. Make or reset it with
+  `scripts/create_admin.py`.
+- Admin-only endpoints (`require_admin`) answer a scoped token (kiln, dj) with `403`, and a
+  missing, bad or expired one with `401`.
+- Kiln editor and guest DJ tokens are checked against their login on every request. Removing
+  a kiln login (`scripts/create_kiln_editor.py --remove`) or turning a guest off
+  (`scripts/create_dj_guest.py --disable`) kills their tokens straight away. Admin tokens are
+  checked against the secret only. Resetting a password doesn't log anyone out.
+- Public endpoints that show more to some logins (`is_admin`, `is_kiln_editor`) treat a bad
+  or expired token as no token, so a stale login never breaks a public page. Hidden things
+  (private galleries, videos, kiln notes and photos) answer `404`, not `403`, to anyone who
+  can't see them, so they don't show they exist.
+- Image and video file endpoints (`/galleries/photos/{id}/file`, `/videos/{id}/stream` and
+  `/thumbnail`) apply the same rule: private items 404 unless the request carries the admin
+  token. `<img>` and `<video>` tags can't send a token, so the admin can't preview a private
+  item through a plain tag. Private kiln photos need a kiln token and are sent with
+  `Cache-Control: private, no-store`.
+
+### Device tokens
+
+Compared in constant time. With the env var unset the endpoints answer `503`, with a wrong
+token `401`.
+
+| Header | Env var | Who sends it | Endpoints |
+|---|---|---|---|
+| `X-Kiosk-Token` | `KIOSK_TOKEN` | surfcam agent on displaytop | `/display-control/kiosk/*` |
+| `X-Kiln-Token` | `KILN_TOKEN` | kiln logger on castpi | `POST /kiln/readings` |
+| `X-Presence-Token` | `PRESENCE_TOKEN` | presence agent on fart-pi | `PUT /presence/agent` |
+| `X-Monitor-Token` | `MONITOR_TOKEN` | monitor agent on each machine | `PUT /monitor/report` |
+
+Generate each with `openssl rand -hex 32`; setup is in the matching service doc.
+
+## Routers
+
+One row per file in `app/routers/`. Every router is included in `app/main.py`.
+
+| Router | Prefix | What it's for | Called by | Auth |
+|---|---|---|---|---|
+| `auth` | `/auth` | admin login | admin page (`lib/useAdminAuth.ts`) | none (rate limited) |
+| `gallery` | `/galleries` | photo galleries and photos, thumbnails | gallery pages, garden, display kiosk, admin | reads public, writes admin |
+| `videos` | `/videos` | video upload, ranged streaming, thumbnails | garden, video pages, admin | reads public, writes admin |
+| `pac_tyler` | `/pac-tyler` | tracks, activity list and street coverage, written by the updater service | `/pac-tyler` page | none |
+| `rsvp` | `/events/rsvp` | event RSVP form | events pages, admin | create public, list and delete admin |
+| `public_square` | `/public-square` | anonymous forum | `/public-square` | post, comment and vote public, delete admin |
+| `recipes` | `/recipes` | the kitchen: recipes, tags, photos | `/kitchen` | create and reads public, edits admin |
+| `mallard` | `/mallard-count` | proxy for the external mallard counter (it sends no CORS headers) | display kiosk's mallard panel | none |
+| `display_control` | `/display-control` | in-memory relay between the admin remote and the kiosk | admin page, surfcam agent | admin, and `X-Kiosk-Token` |
+| `kiln` | `/kiln` | logger readings, live status, firings and curves | castpi logger, `/kiln` page | token for readings, reads public, raw readings admin |
+| `kiln_journal` | `/kiln` | Jude's firing names, notes and photos, kiln login | `/kiln` page | reads public, writes kiln editor or admin |
+| `entrance` | `/entrance` | plays the entrance song through the speaker agent | admin page | admin |
+| `presence` | `/presence` | who's home, pushed by the presence agent | admin page, presence agent | admin, and `X-Presence-Token` |
+| `fly_kills` | `/fly-kills` | the house fly kill counter | `/flies` | none (rate limited) |
+| `dj` | `/dj` | on-air status, live relay, recorded sets, set covers | `/opium-den/live`, admin, guest page, site-wide player | reads public, edits admin or guest DJ |
+| `dj_guests` | `/dj/guests` | guest DJ login, profile, photo, password | `/guest-dj` | guest DJ |
+| `dj_chat` | `/dj/chat` | live room chat | live room | read and send public, delete admin |
+| `dj_room` | `/dj/room` | who's in the live room, room pictures | live room, admin | public, picture list and delete admin |
+| `dj_alerts` | `/dj/alerts` | "it's live" emails | live alerts page, admin, guest page | signup public, rest admin or guest DJ |
+| `monitor` | `/monitor` | each machine's storage, memory, cpu, temperature | `/monitor`, display kiosk, monitor agents | reads public, report `X-Monitor-Token` |
+
+## Rate limits
+
+Per client IP, via slowapi. Exceeding one gives `429` (body format under Errors). Limits sit
+next to the routes as named constants (`*_RATE_LIMIT`) and are loose on purpose for a
+low-traffic site. Tighten them only if abuse shows up.
+
+| Endpoint | Limit |
+|---|---|
+| Any password login (`/auth/login`, `/kiln/auth/login`, `/dj/guests/login`, `PUT /dj/guests/me/password`) | 5/minute (`LOGIN_RATE_LIMIT`, `app/rate_limit.py`) |
+| `POST /public-square/posts` | 5/hour |
+| `POST /public-square/posts/{id}/comments` | 20/hour |
+| Votes on a post or comment | 60/minute |
+| `POST /events/rsvp` | 5/minute and 30/hour |
+| `POST /recipes` | 10/hour |
+| `POST /recipes/{id}/photos` | 30/hour |
+| `POST` and `DELETE /fly-kills/{killer}` | 60/minute and 1000/day, one shared bucket |
+| `POST /dj/chat` | 8/minute and 120/hour |
+| `POST /dj/room` (check-in) | 30/minute |
+| `POST /dj/room/photos` | 6/minute and 30/hour |
+| `POST /dj/alerts/signup` | 5/minute and 20/hour |
+| `GET /kiln/status`, `/kiln/firings`, `/kiln/firings/{id}/curve`, and the journal's public reads | 240/minute |
+| `GET /monitor` | 60/minute |
+
+Nothing else is limited, including gallery and video reads.
+
+### Client IP
+
+"Per IP" (rate limits, and Public Square's vote dedup) means the visitor's own address.
+Requests through the Cloudflare Tunnel all arrive from the cloudflared container, so for
+those the address comes from the `CF-Connecting-IP` header, which Cloudflare sets itself.
+Only requests from that container get the header believed: the backend looks up `TUNNEL_HOST`
+(default `cloudflared-tunnel`, the container's name on the `website-backend_default` network)
+and compares it to the request's source address, looking it up again at most every 5 s when
+they don't match (the container gets a new address when it's recreated). Anything else, like
+the LAN or the tailnet, is keyed on its own address, and a `CF-Connecting-IP` it sends is
+ignored. Code: `app/rate_limit.py`.
+
+## Errors
+
+- Handled errors are `{"detail": "<what failed and what to do>"}` with the right status.
+- `422` validation errors have `detail` as a list of `{loc, msg, type}` objects.
+- `429` is slowapi's default body, `{"error": "Rate limit exceeded: <limit>"}`, with no
+  `Retry-After` header (slowapi's header support is off). Clients that read `detail` won't
+  find it here.
+- Common statuses: `400` not an image or bad upload, `401` bad token, `403` wrong kind of
+  token or not yours, `404` missing or hidden, `409` wrong state (stream off air, name
+  taken), `413` upload over its size cap, `502` an upstream (mail server, mallard counter)
+  can't be reached, `503` a feature that isn't configured or whose backing service is down.
+
+## CORS
+
+Allowed origins come from `CORS_ORIGINS` in the backend's `.env` (comma separated; in
+production the tyler-schwenk.com domains, the GitHub Pages domain, and the localhost dev
+ports). Methods `GET POST PUT DELETE PATCH`, any headers, credentials allowed. A browser
+request from another origin fails CORS; add the origin to `.env` and restart the container.
+
+## Uploads
+
+### Images
+
+Galleries, recipes, kiln photos, set covers, guest DJ photos and live room pictures all go
+through `app/image_utils.py`:
+
+- Validity is checked by decoding the bytes, not by trusting `Content-Type` (some clients send
+  `application/octet-stream` for HEIC). A file that doesn't decode is `400`.
+- HEIC/HEIF (iPhone photos) is converted to JPEG, and EXIF rotation is baked into the
+  pixels. Other web-safe formats (JPEG, PNG, WebP, GIF) are kept as they are. The stored
+  file carries no EXIF.
+- An image over 100 million pixels (`MAX_UPLOAD_PIXELS`) is `400`, checked from the header
+  before any pixels are decoded.
+- Thumbnails are made on upload, 400x400 max, aspect ratio kept, JPEG quality 85
+  (`THUMBNAIL_*` in `app/config.py`). If making one fails, the photo is kept and the thumbnail
+  path is null, and clients fall back to the full image.
+- Size caps (`413` over them): recipe photos, kiln photos, set covers and guest DJ photos
+  40 MB, live room pictures 15 MB. Gallery photo uploads have no byte cap, only the pixel cap.
+- `?thumbnail=true` on a file endpoint returns the thumbnail. Set covers, guest DJ photos and
+  room pictures are served `immutable` for a year, since ids are never reused and the site
+  puts the id in the url (`?v=<id>`).
+- Stored under `PHOTOS_DIR`, `RECIPE_PHOTOS_DIR`, `KILN_PHOTOS_DIR` and `DJ_SETS_DIR` (all on
+  the SSD in production).
+
+### Videos
+
+`POST /videos` is a plain multipart upload, not chunked, and admin only. The file is
+streamed to disk as `<slug>.<ext>` under `VIDEOS_DIR` (`/mnt/ssd/videos`). Allowed types:
+mp4, webm, ogg and quicktime/mov (`400` for others, and for a duplicate slug). ffprobe fills
+in width, height and duration, and ffmpeg makes a thumbnail one second in, both with a 30 s
+timeout; if either fails the video is still saved, just without that metadata. ffmpeg has to
+be in the container. `GET /videos/{id}/stream` supports `Range` (`206`) so browsers can seek.
+A video that's private or missing is `404` on the metadata, stream and thumbnail endpoints
+unless the admin token is sent, see Auth model.
+
+## In-memory state
+
+Display control, presence and monitor keep their state in memory only. They rely on uvicorn
+running a single worker, and a backend restart empties them until the agents next report
+(within 25 s for the surfcam agent, 30 s for the monitor agent). Don't add workers.
+
+## Behavior notes by router
+
+What each router does that its schema doesn't show. Anything not listed here is plain CRUD;
+read `/docs`.
+
+### Pac-Tyler
+
+Data files are written by the `pac-tyler-updater` service into `PAC_TYLER_DATA_DIR` and served
+as they are. `GET /pac-tyler/geojson` (all tracks), `/activities` (flat list for charts, no
+coordinates) and `/coverage` (percent of streets ridden per hand-drawn tier, see
+`pi/services/pac-tyler-updater/README.md`) answer `503` until the updater has run.
+
+### Galleries
+
+- `GET /galleries` sorts by `display_order` descending (higher first). `public_only` defaults
+  true and only the admin can turn it off; without an admin token private galleries are left
+  out either way. Photos inside a gallery sort by `display_order`, then `created_at`.
+- A private gallery is `404` on every gallery and photo-metadata endpoint without an admin
+  token. Deleting a gallery deletes its photo files.
+- Galleries are addressed by id or `slug` (`/galleries/slug/{slug}`); slugs are unique.
+
+### Public Square
+
+- Anonymous. Votes are deduped per post or comment by `sha256(ip + IP_HASH_SALT)`; raw IPs
+  are never stored. Voting the same direction again retracts the vote (`your_vote` 0), the
+  opposite direction flips it.
+- Comments are flat (they reply to a post, never to each other). Posts sort `top` (score, then
+  newest) or `new`. `comment_count` is computed per request.
+- Deleting is admin only and hard: a post goes with its comments and votes.
+
+### Event RSVPs
+
+Creating is public. `contact_value` is validated against `contact_type` (phone is 7 to 15
+digits after stripping separators, email must look like one), else `422`. `friends_count` is
+0 to 50.
+
+### Recipes (the kitchen)
+
+- Create is public with every field optional, as multipart. Max 12 photos per recipe and 20
+  tags. A bare-domain `link` gets `https://` prepended.
+- Tags are freeform and matched case-insensitively; an unknown one is created on the fly.
+  `tags` on `PATCH` replaces the whole list. `GET /recipes?tags=a,b` needs a recipe to have
+  all of them.
+- The cover is whichever photo sorts first by `display_order`. There's no flag:
+  `POST /recipes/{id}/photos/{photo_id}/thumbnail` gives the chosen photo a lower order than
+  the rest. Editing, deleting and adding photos later are admin only.
+
+### Mallard count
+
+`GET /mallard-count` fetches `api.traderoutes.cards` server-side and answers `{count}`, `502`
+if that's unreachable.
+
+### Display control
+
+A relay: the admin page queues key presses and the kiosk's surfcam agent long-polls for them,
+and the agent pushes its key log and the admin page long-polls that (see
+`pi/services/surfcam-agent/README.md`, "Remote control", and `website/docs/ADMIN.md`).
+
+- Long-polls wait up to 25 s and then answer anyway, so callers just loop.
+- A queued press is dropped if the agent hasn't collected it in 30 s, so an offline kiosk
+  doesn't jump screens later. A press is 1 to 4 keys, applied in order as one change;
+  unknown keys are `422`. The key names are in `app/schemas/display.py` and
+  `website/docs/DISPLAY.md`.
+- `GET /display-control/state?after=<revision>` waits until the revision *differs* (not just
+  grows), so a page holding one from before a backend restart gets the new state at once.
+  `online` means the agent checked in within 60 s.
+- `GET /display-control/kiosk/commands?after=-1` answers at once with the current cursor and
+  no commands, so presses from before the agent was listening aren't replayed. A cursor above
+  the newest id means the backend restarted, and the agent gets everything queued since.
+- `PUT /display-control/kiosk/log` takes the agent's whole key log (at most 1000 events), on
+  every change and as a 25 s heartbeat.
+
+### Kiln
+
+Detail for the logger is in `pi/docs/services/kiln-logger.md`; the page is
+`website/docs/KILN.md`.
+
+- `POST /kiln/readings` is safe to retry: a reading that's already stored is skipped
+  (`{stored, duplicates}`). The logger's Pi has no real-time clock, so each reading sends its
+  age (`age_s`) and `recorded_at` is worked out on arrival. 1 to 500 readings per batch,
+  `thermocouple_c` is null when the amp reports a fault.
+- `GET /kiln/status` is the live readout. `online` means a reading in the last 60 s. The
+  `rise_*_c_per_h` rates are null while offline or on a probe fault, and null when the data in
+  the window covers under a third of it. `outdoor_forecast_c` is the 12-hour Open-Meteo
+  average at `KILN_WEATHER_LATITUDE/LONGITUDE`, cached 30 minutes, null with no firing in
+  progress or no successful fetch in 6 hours; a failed fetch never fails the request.
+- `GET /kiln/firings/{id}/curve` averages readings into buckets to fit `max_points`
+  (10 to 3000, default 1500). `bucket_s` is how much time each point covers, so a bigger jump
+  between points is a hole in the data. A point's temperature is null when every reading in it
+  had a fault. `GET /kiln/firings` takes `limit` 1 to 200, default 24.
+- `GET /kiln/readings` is the raw list, admin only, `limit` up to 20000.
+- Times without a timezone in a request are taken as UTC. Responses are UTC.
+
+### Kiln journal
+
+Jude's names, notes and photos on firings (code `app/routers/kiln_journal.py`, page behavior
+in `website/docs/KILN.md#notes-and-photos`).
+
+- Make or reset a login on fart-pi (asks for the password twice, usernames are lowercase),
+  remove one with `--remove`:
+
+  ```bash
+  docker exec -it website-backend-api python scripts/create_kiln_editor.py --username jude
+  docker exec -it website-backend-api python scripts/create_kiln_editor.py --username jude --remove
+  ```
+
+- A note is general (`noted_at` null) or pinned to a moment in the firing. Notes and photos
+  are each public or private and start private. Without a kiln token, reads only return
+  public items; with a kiln editor or admin token they return everything.
+- `PATCH /kiln/firings/{id}` sets a firing's `name` (max 100) and `description` (max 5000).
+  Only fields sent change, and null or blank clears one. Both are always public.
+- Notes: body max 5000, trimmed, not blank. Listed general first, then pinned by time.
+  `noted_at: null` on `PATCH` makes a note general.
+- Photos: HEIC and rotation handled like any image upload, stored in a `firing_<id>` folder
+  under `KILN_PHOTOS_DIR`.
+
+### Entrance song
+
+All three endpoints (`/entrance/status`, `/start`, `/stop`) are admin only and talk to the
+speaker agent on displaytop (`pi/docs/services/entrance-song.md`). `503` if the agent can't
+be reached or the rendered wav is missing, `409` on start if another service has the speakers.
+Starting while playing, and stopping while stopped, do nothing.
+
+### Presence
+
+`PUT /presence/agent` (up to 50 people, names to 50 characters) updates last-seen times; a null
+`last_seen_ms` keeps what the backend already had. `GET /presence` (admin) marks someone `home`
+if their phone answered within `away_after_ms` (90 minutes). `arrived_at_ms` is when it answered
+after at least that long a silence while the agent was pushing. `agent_online` means the agent
+pushed in the last 2 minutes; if not, the times are stale. `people` is empty until the first
+push after a restart. See `pi/docs/services/presence-agent.md`.
+
+### Fly kills
+
+`{killer}` is one of `jude`, `dax`, `tyler`, `joel` (`FlyKiller` in
+`app/schemas/fly_kills.py`), else `422`. Each kill is a row; `DELETE` removes that person's
+newest row (`409` if they have none). All three endpoints answer with the full tally.
+`website/docs/FLIES.md`.
+
+### Monitor
+
+`PUT /monitor/report` replaces that machine's last report (keyed by `name`; up to 16 disks,
+32 volumes per disk, names to 64 characters). `GET /monitor` lists every machine that has
+reported since the backend started; `online` means it reported within 2 minutes, otherwise its
+numbers are from its last report. `volumes[].kind` is `filesystem`, `swap`, `unmounted`,
+`unallocated` (free space in an LVM volume group) or `unpartitioned`. For ext4,
+`used_bytes + available_bytes` is a bit under `size_bytes` because ext4 reserves about 5%.
+`cpu.usage_pct` covers the agent's last 30 s and is null on its first report. See
+`pi/docs/services/monitor-agent.md`.
+
+### DJ stream
+
+butt on the DJ laptop sends to icecast on fart-pi (Tyler to `/live`, each guest DJ to their
+own mount). The backend watches icecast, records each session into `dj_sets` (mp3s in
+`DJ_SETS_DIR`), and relays the stream publicly. Sets under 2 minutes are thrown away. All
+times are naive UTC. Operations side: `pi/docs/services/dj-stream.md`; the page:
+`website/docs/OPIUM_DEN.md`.
+
+**Who can change a set.** The admin (any set) and a guest DJ (their own). A guest gets `403`
+on someone else's set.
+
+**Status and live relay.**
+- `GET /dj/status` is refreshed every 3 s from icecast, so it's cheap to poll. `started_at` is
+  when butt connected. `set_id` and `image_id` are the set being recorded and its cover (null
+  when nothing's recording). `dj` is the guest on air, null for Tyler.
+- `GET /dj/live` is the endless `audio/mpeg` stream from whichever mount is live. `503` when
+  off air, when 25 people are already listening, or when icecast won't serve it.
+- `GET /dj/live/trace` is the live set's loudness so far, one 0 to 1 level a second, squeezed to
+  at most 600 bars (`MAX_TRACE_BARS`) once the set is longer, so `interval_s` grows with it.
+  Measured by a second ffmpeg on the stream (`app/dj_live_meter.py`). Off air it's
+  `{live: false, interval_s: 0, peaks: []}`.
+
+**Recorded sets.**
+- `GET /dj/sets` lists finished sets only, newest first. `title` and `description` are null
+  until set; without a title the site shows the date. Max 200 and 5000 characters, blank or
+  null clears.
+- `GET /dj/sets/{id}/audio` is the mp3 with `Range` support (`206`, `416` for a bad range).
+- `GET /dj/sets/{id}/waveform` is about 1000 RMS peaks (`WAVEFORM_BUCKETS`), computed by
+  ffmpeg when the set finishes and cached as `<set>.waveform.json` beside the mp3. A set
+  without one computes it on first request, which takes a few seconds for a long set.
+  `500` if ffmpeg can't read the mp3 (`app/dj_waveform.py`).
+- Deleting a set removes its mp3, waveform and cover. Its chat stays in `dj_chat_messages`.
+
+**Replaying chat and people.** There's no stored link between a message and a set. A set's chat
+is every message sent between its `started_at` and `ended_at` plus `LISTENER_LAG_S` (8 s),
+because listeners hear the stream a few seconds behind the decks. `offset_s` is the send time
+less the set's start less that lag, kept between 0 and `duration_s`. `GET /dj/sets/{id}/people`
+uses the `dj_room_visits` rows overlapping the set, placed on the timeline the same way. A
+stay's end is pushed 15 s past its last check-in (`ROOM_CHECK_IN_INTERVAL_S`). Someone who left
+and came back, or changed name or look, has one stay each. Sets recorded before stays were
+saved get one stay per person who chatted instead (names matched ignoring case).
+
+**Set covers** (`PUT/GET/DELETE /dj/sets/{id}/image`). One per set, in `dj_set_images` (its own
+table, since startup creates new tables but never adds columns), files in
+`DJ_SETS_DIR/images/set_<id>/` with a thumbnail. Works while the set is still recording. Each
+upload gets a new, never reused image id, which is why the site's `?v=<image_id>` urls can be
+cached forever. `PUT` replaces any cover, old files and all. `DELETE` is `204` even with none.
+
+**Guest DJs** (`app/routers/dj_guests.py`, `app/dependencies.py`). Friends who stream from
+their own laptops, in `dj_guests`. Each has their own icecast mount and password, so the
+watcher knows whose set it is from which mount is live and links the set in `dj_set_guests`.
+Make one with `scripts/create_dj_guest.py` (setup in `pi/docs/services/dj-stream.md#guest-djs`);
+turn one off with `--disable`; a forgotten password is reset by running the script again.
+- `/dj/guests/me` is their own profile (the public shape plus `username` and `mount`).
+  `403` for the admin, who has no profile. Name max 40 and not blank; bio max 1000 with its
+  line breaks kept.
+- `PUT /dj/guests/me/password`: new password 8 to 128 characters, `403` if the current one is
+  wrong. Tokens already issued keep working until they expire.
+- `PUT /dj/guests/me/photo` replaces their photo (max 40 MB); the site shows it in place of a
+  cover on their sets that have none. Every upload gets a new, never reused `photo_id`.
+- `POST /dj/guests/login`: username isn't case sensitive, `403` if the login is turned off.
+
+**Live room chat** (`app/routers/dj_chat.py`). Anonymous like the Public Square: a nickname, no
+account, no IP stored. The room polls `GET /dj/chat` every 3 s and gets the latest 100
+messages from the last 6 hours (`MAX_CHAT_MESSAGES`, `CHAT_HISTORY_WINDOW`), readable off air
+too. Older ones are only reachable per set. Sending (`POST /dj/chat`) only works while live
+(`409` off air).
+- Nickname and message are squashed onto one line and trimmed, then the nickname must be 1 to
+  24 characters and the message 1 to 280.
+- **One person per name per set.** `owner_key` is a random secret the browser makes once and
+  keeps (16 to 128 characters). The first message under a name during a live session claims it
+  for that key in `dj_chat_names` (session start time, lowercased name, sha256 of the key,
+  never the key). Anyone else sending that name this session gets `403`. A session is the
+  watcher's `started_at`, so the next set (or a butt reconnect) starts with every name free,
+  and the first claim in it deletes the previous session's. If icecast gives no readable start
+  time, names aren't checked at all, and that's logged as a warning.
+
+**Live room people** (`app/routers/dj_room.py`, `app/dj_room.py`). Who's standing on the
+stage, only while the stream is live. The current list is in memory, so a restart empties it
+until everyone's next check-in, and it empties when a set ends. Each stay is also saved in
+`dj_room_visits` (and `dj_room_visit_photos` for people standing in as a picture).
+- The page sends `POST /dj/room` every 15 s; anyone not heard from in 40 s
+  (`PRESENCE_TIMEOUT_S`) is gone. Max 100 people (`MAX_ROOM_PEOPLE`, `503` past it).
+- Avatar numbers are unique in the room. `0` to `11` are the twelve site characters
+  (`DJ_ROOM_CHARACTER_COUNT`, matching `ROOM_CHARACTER_COUNT` in
+  `website/components/opium-den/roomCharacters.ts`); someone can ask for a free one or get the
+  lowest free one. Someone standing in as their own picture gets a number from 12 up so they
+  don't use up a character. `photo_id` wins over `avatar` when both are sent. `403` if the
+  character is someone else's or the picture was removed or isn't this browser's.
+- Names are one per person in the room ignoring case, and a check-in also claims the name for
+  the set like a first chat message, so `403` also covers a name used in this set's chat.
+  Coming in or changing name or look starts a new stay.
+- `POST /dj/room/leave` ends the stay right away (sent as the page closes), `204` either way.
+- Pictures (`POST /dj/room/photos`, only while live, max 15 MB) belong to the browser's
+  `owner_key`: only that browser can come in as one. Admin lists the latest 200 and deletes one:
+  it drops off whoever's standing in as it (their next check-in gets `403`), out of every
+  replay (those stays show their character number), and off the disk.
+
+**Live alerts** (`app/routers/dj_alerts.py`, `app/mailer.py`). Emails saying the stream is
+live, to `dj_alert_subscribers`. Setup: `pi/docs/services/dj-stream.md#live-alerts`.
+- Signup is immediate with no confirmation email, and always answers the same `202` whether the
+  address is new or already there, so the form can't be used to check who's signed up. The
+  admin removes anyone who shouldn't be there. Guests only ever see the count
+  (`GET /dj/alerts/audience`), never who.
+- Nothing sends automatically. `POST /dj/alerts/send` (admin or guest DJ) emails every
+  subscriber. A guest can only send while their own set is recording and once per set
+  (`dj_set_guests.alert_sent_at`, marked as the send starts and cleared if the mail server
+  can't be reached).
+- Subject is optional, max 120, one line; blank means "Tyler's live in the den" or
+  "<name>'s live in the den". Body is required, max 2000, line breaks kept. Each subscriber gets
+  their own `multipart/alternative` copy (`app/dj_alert_email.py`) with `List-Unsubscribe` and
+  `List-Unsubscribe-Post` headers. Sent one at a time over one connection, 0.6 s apart
+  (`SEND_INTERVAL_S`), and the request waits for all of them.
+- If a set is recording, the subject and body first become its title and description (a blank
+  subject leaves the title alone), whatever happens to the emails afterwards.
+- The unsubscribe link goes to `/opium-den/live/alerts?unsubscribe=<token>` and that page makes
+  the `POST /dj/alerts/unsubscribe?token=` call, so a mail scanner opening the link doesn't
+  unsubscribe anyone. The POST is `204` whether or not the token matched.
+- Statuses: `409` with nobody signed up or a guest who isn't on air or already sent one,
+  `502` mail server unreachable or login refused (nothing sent), `503` when `SMTP_HOST` or
+  `MAIL_FROM` is empty. The response lists `failed` addresses for the admin only (a guest gets
+  `failed_count`).

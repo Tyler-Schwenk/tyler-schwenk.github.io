@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { fetchMonitorState, type MonitorState } from "@/app/monitor/monitorApi";
+import { usePoll } from "@/lib/usePoll";
 
 // the agents report every 30 s, so polling faster would just fetch the same numbers
 const POLL_INTERVAL_MS = 30_000;
@@ -22,28 +22,6 @@ export type MonitorHookState = {
  * @returns {MonitorHookState} the stats and the last error.
  */
 export function useMonitor(): MonitorHookState {
-  const [state, setState] = useState<MonitorState | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    const refresh = async () => {
-      try {
-        const latest = await fetchMonitorState();
-        if (cancelled) return;
-        setState(latest);
-        setError(null);
-      } catch (err) {
-        if (!cancelled) setError((err as Error).message);
-      }
-    };
-    refresh();
-    const timer = setInterval(refresh, POLL_INTERVAL_MS);
-    return () => {
-      cancelled = true;
-      clearInterval(timer);
-    };
-  }, []);
-
-  return { state, error };
+  const { data, error } = usePoll(fetchMonitorState, POLL_INTERVAL_MS);
+  return { state: data, error };
 }

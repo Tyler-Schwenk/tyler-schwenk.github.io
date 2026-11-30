@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { abortableDelay } from "@/lib/abortableDelay";
 import { AdminRequestError, adminRequest, errorMessage, useAdminFetch } from "./adminApi";
 
-/** What the /entrance endpoints answer (see pi/docs/api/website-backend-api.md). */
+/** What the /entrance endpoints answer (see pi/docs/api.md). */
 interface EntranceStatusResponse {
   playing: boolean;
   position_ms: number;

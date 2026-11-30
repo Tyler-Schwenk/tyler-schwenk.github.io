@@ -394,4 +394,4 @@ npm run dev
 3. Set up Cloudflare Tunnel for public access
 4. Test end-to-end from GitHub Pages to Pi API
 
-Public Square (posts, comments, votes) is implemented — see `pi/docs/api/website-backend-api.md`.
+Public Square (posts, comments, votes) is implemented — see `pi/docs/api.md`.

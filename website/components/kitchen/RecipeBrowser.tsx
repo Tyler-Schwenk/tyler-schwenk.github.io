@@ -9,28 +9,12 @@ import RecipeCard from "./RecipeCard";
 import AddRecipeModal from "./AddRecipeModal";
 import RecipeDetailModal from "./RecipeDetailModal";
 import AdminLoginModal from "./AdminLoginModal";
+import { fetchRandomRecipe, fetchRecipes, fetchRecipeTags } from "@/app/kitchen/recipesApi";
 import { useAdminAuth } from "@/lib/useAdminAuth";
-import { ADMIN_TOKEN_STORAGE_KEY, API_BASE, Recipe, TagWithCount } from "./types";
+import { ADMIN_TOKEN_STORAGE_KEY, Recipe, TagWithCount } from "./types";
 
 // wait this long after the last keystroke before re-querying the backend
 const SEARCH_DEBOUNCE_MS = 300;
-
-/**
- * Fetches recipes from the backend, applying the current search text and
- * selected tag filters.
- *
- * @param {string} search - Free-text search query.
- * @param {string[]} selectedTags - Tag names the recipe must all have.
- * @returns {Promise<Recipe[]>} Matching recipes.
- */
-async function fetchRecipes(search: string, selectedTags: string[]): Promise<Recipe[]> {
-  const params = new URLSearchParams();
-  if (search.trim()) params.set("search", search.trim());
-  if (selectedTags.length > 0) params.set("tags", selectedTags.join(","));
-  const res = await fetch(`${API_BASE}/recipes?${params.toString()}`);
-  if (!res.ok) throw new Error("failed to load recipes");
-  return res.json();
-}
 
 /**
  * The Kitchen's recipe box: search, tag filters, a random-pick button, a
@@ -57,8 +41,7 @@ export default function RecipeBrowser() {
   /** Reloads the tag list (with fresh recipe counts) from the backend. */
   const refreshTags = useCallback(async () => {
     try {
-      const res = await fetch(`${API_BASE}/recipes/tags`);
-      if (res.ok) setAllTags(await res.json());
+      setAllTags(await fetchRecipeTags());
     } catch {
       // non-critical -- the tag picker just won't show suggestions
     }
@@ -72,7 +55,7 @@ export default function RecipeBrowser() {
     let cancelled = false;
     setLoading(true);
     const timer = setTimeout(() => {
-      fetchRecipes(search, selectedTags)
+      fetchRecipes({ search, tags: selectedTags })
         .then((data) => {
           if (!cancelled) setErrorMsg(null);
           if (!cancelled) setRecipes(data);
@@ -101,18 +84,14 @@ export default function RecipeBrowser() {
     setRandomizing(true);
     setErrorMsg(null);
     try {
-      const params = new URLSearchParams();
-      if (search.trim()) params.set("search", search.trim());
-      if (selectedTags.length > 0) params.set("tags", selectedTags.join(","));
-      const res = await fetch(`${API_BASE}/recipes/random?${params.toString()}`);
-      if (res.status === 404) {
+      const recipe = await fetchRandomRecipe({ search, tags: selectedTags });
+      if (!recipe) {
         setErrorMsg("no recipes match those filters yet");
         return;
       }
-      if (!res.ok) throw new Error("random pick failed");
-      setSelectedRecipe(await res.json());
-    } catch {
-      setErrorMsg("couldn't reach the server - check your connection and try again");
+      setSelectedRecipe(recipe);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "couldn't pick a random recipe - try again");
     } finally {
       setRandomizing(false);
     }

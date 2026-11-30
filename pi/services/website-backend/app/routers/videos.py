@@ -5,8 +5,8 @@ Provides endpoints for uploading videos, managing metadata, and streaming
 video content with support for range requests (seeking).
 
 Private videos (is_public false) only show up for the admin in the list and when read by
-id or slug. The stream and thumbnail are still served by id to anyone, since <video> and
-<img> tags can't send the admin token.
+id or slug. The stream and thumbnail 404 for private videos too (a <video> or <img> tag
+can't send the admin token, so the admin previews a private one through the admin page).
 """
 
 import json
@@ -349,7 +349,12 @@ def delete_video(
 
 
 @router.get("/{video_id}/stream")
-def stream_video(video_id: int, request: Request, db: Session = Depends(get_db)):
+def stream_video(
+    video_id: int,
+    request: Request,
+    db: Session = Depends(get_db),
+    admin: bool = Depends(is_admin),
+):
     """
     Stream video content with proper HTTP range request support for seeking.
 
@@ -360,13 +365,12 @@ def stream_video(video_id: int, request: Request, db: Session = Depends(get_db))
         video_id: Video ID
         request: Incoming HTTP request (needed to read Range header)
         db: Database session
+        admin: Whether the admin's asking (private videos 404 for everyone else)
 
     Returns:
         StreamingResponse with 206 for range requests, FileResponse for full requests.
     """
-    video = db.query(Video).filter(Video.id == video_id).first()
-    if not video:
-        raise HTTPException(status_code=404, detail="Video not found")
+    video = visible_video(db.query(Video).filter(Video.id == video_id).first(), admin)
 
     video_path = Path(video.file_path)
     if not video_path.exists():
@@ -376,20 +380,23 @@ def stream_video(video_id: int, request: Request, db: Session = Depends(get_db))
 
 
 @router.get("/{video_id}/thumbnail")
-def get_video_thumbnail(video_id: int, db: Session = Depends(get_db)):
+def get_video_thumbnail(
+    video_id: int,
+    db: Session = Depends(get_db),
+    admin: bool = Depends(is_admin),
+):
     """
     Get video thumbnail image.
     
     Args:
         video_id: Video ID
         db: Database session
-        
+        admin: Whether the admin's asking (private videos 404 for everyone else)
+
     Returns:
         Thumbnail image file
     """
-    video = db.query(Video).filter(Video.id == video_id).first()
-    if not video:
-        raise HTTPException(status_code=404, detail="Video not found")
+    video = visible_video(db.query(Video).filter(Video.id == video_id).first(), admin)
     
     if not video.thumbnail_path:
         raise HTTPException(status_code=404, detail="Thumbnail not available")

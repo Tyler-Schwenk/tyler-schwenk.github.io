@@ -36,7 +36,7 @@ This service powers the backend for tyler-schwenk.com.
 - **FastAPI**: Modern Python web framework
 - **SQLAlchemy**: SQL ORM for database operations
 - **SQLite**: Lightweight database (single file)
-- **FastAPI-Users**: Authentication and user management
+- **python-jose**: JWT signing and checking for the admin, device and guest logins
 - **Pydantic**: Data validation
 - **SlowAPI**: Rate limiting
 - **JWT**: Token-based authentication
@@ -276,7 +276,7 @@ curl http://localhost:8000/galleries/slug/summer-2026
 - `POST /public-square/posts/{id}/vote` - Upvote/downvote a post (public, no auth). Same direction again retracts it; opposite direction flips it.
 - `POST /public-square/comments/{id}/vote` - Same, for a comment.
 
-Full request/response shapes: `pi/docs/api/website-backend-api.md`.
+Full request/response shapes: `/docs` on the running API. Auth, limits and behavior: `pi/docs/api.md`.
 
 ## Database
 
@@ -481,7 +481,7 @@ sudo chown -R $USER:$USER data/
 
 ## Next Steps
 
-Public Square (posts, comments, votes) is implemented — see the API Endpoints section above and `pi/docs/api/website-backend-api.md`.
+Public Square (posts, comments, votes) is implemented — see the API Endpoints section above and `pi/docs/api.md`.
 
 1. Connect frontend to API
 2. Access via the home LAN (`http://192.168.1.116:8000`) or the Cloudflare Tunnel
@@ -489,6 +489,6 @@ Public Square (posts, comments, votes) is implemented — see the API Endpoints 
 ## References
 
 - [FastAPI Documentation](https://fastapi.tiangolo.com/)
-- [FastAPI-Users](https://fastapi-users.github.io/fastapi-users/)
+- [python-jose](https://python-jose.readthedocs.io/)
 - [SQLAlchemy](https://docs.sqlalchemy.org/)
 - [Pydantic](https://docs.pydantic.dev/)

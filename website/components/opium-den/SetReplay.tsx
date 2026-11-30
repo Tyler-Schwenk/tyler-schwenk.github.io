@@ -13,10 +13,11 @@ import {
   LIVE_SECTION_PATH,
   type DjSet,
   type DjSetChatMessage,
+  type PlayerTrack,
 } from "@/app/opium-den/djApi";
-import type { AudioPlayer, PlayerTrack } from "@/lib/useAudioPlayer";
-import { useChatNickname } from "@/lib/useDjChat";
-import { useDjSetReplay } from "@/lib/useDjSetReplay";
+import type { AudioPlayer } from "@/components/opium-den/useAudioPlayer";
+import { useChatNickname } from "@/components/opium-den/useDjChat";
+import { useDjSetReplay } from "@/components/opium-den/useDjSetReplay";
 import { useStickToBottom } from "@/lib/useStickToBottom";
 import ChatLine from "./ChatLine";
 import CoverViewer from "./CoverViewer";

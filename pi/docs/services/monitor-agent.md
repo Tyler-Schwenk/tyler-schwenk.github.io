@@ -20,7 +20,7 @@ LAN. This covers every machine and feeds the public page.
 ## What it reports
 
 Every 30 s (`REPORT_INTERVAL_S`), one JSON report, named by the machine's hostname. The shape is
-in `pi/docs/api/website-backend-api.md` ("Monitor").
+in `pi/docs/api.md` ("Monitor").
 
 - **Storage**, per physical disk, from `lsblk`: every partition in order. A mounted filesystem
   gets its used and available space from `statvfs`, counted like `df` (used + available is a

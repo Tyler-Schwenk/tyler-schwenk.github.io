@@ -21,7 +21,7 @@ how loud it gets is up to the big speakers' own knob.
 uploads it to the [speaker agent](speaker-agent.md) on displaytop. Pressing the button calls
 `POST /entrance/start`, the backend tells the agent to play it, and the agent runs `aplay` from its
 own copy, so a Wi-Fi hiccup can't stutter the song. The API is in
-`pi/docs/api/website-backend-api.md` ("Entrance Song").
+`pi/docs/api.md` ("Entrance Song").
 
 - **Countdown**: the backend reports the agent's position in the song and the page counts from
   there, correcting every 3 s, so the phone's clock doesn't matter. The page asks the phone to keep

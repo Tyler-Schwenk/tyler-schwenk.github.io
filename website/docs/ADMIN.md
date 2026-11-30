@@ -86,7 +86,7 @@ their own login (username and password from `scripts/create_dj_guest.py`, JWT fr
 
 It's the same components inside an `AdminFetchContext` holding the guest's token, so
 every request carries their login and the backend decides what they can touch
-(`pi/docs/api/website-backend-api.md#guest-djs`). Kept out of search engines; the player
+(`pi/docs/api.md#dj-stream`). Kept out of search engines; the player
 bar stays off it like on `/admin`. Setup: `pi/docs/services/dj-stream.md#guest-djs`.
 
 ### Auth
@@ -115,7 +115,7 @@ into the same key log (see `website/docs/DISPLAY.md`, "Keyboard Control").
 on displaytop long-polls the backend for them and adds them to its key log, and both
 display pages replay that log as usual. Displaytop only makes outbound requests, so
 nothing on it is exposed. Details: `pi/services/surfcam-agent/README.md` ("Remote control")
-and `pi/docs/api/website-backend-api.md` ("Display Control").
+and `pi/docs/api.md` ("Display Control").
 
 **How the page knows what's on screen:** the agent pushes its whole key log to the
 backend whenever it changes (local key presses included), and every 25 s as a heartbeat.

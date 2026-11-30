@@ -11,11 +11,11 @@ import {
   LIVE_TRACK_ID,
   type DjStreamStatus,
 } from "@/app/opium-den/djApi";
-import type { AudioPlayer } from "@/lib/useAudioPlayer";
-import { useChatNickname, useDjChat } from "@/lib/useDjChat";
-import { useDjRoom } from "@/lib/useDjRoom";
+import type { AudioPlayer } from "@/components/opium-den/useAudioPlayer";
+import { useChatNickname, useDjChat } from "@/components/opium-den/useDjChat";
+import { useDjRoom } from "@/components/opium-den/useDjRoom";
 import { useNow } from "@/lib/useNow";
-import { useRoomLook } from "@/lib/useRoomLook";
+import { useRoomLook } from "@/components/opium-den/useRoomLook";
 import { usePoll } from "@/lib/usePoll";
 import { useCoverPlayerBar, useDenPlayer } from "./DenPlayerProvider";
 import EqBars from "./EqBars";

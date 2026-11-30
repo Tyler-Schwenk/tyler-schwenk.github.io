@@ -5,7 +5,8 @@ import KitchenModal from "./KitchenModal";
 import KitchenButton from "./KitchenButton";
 import { KitchenFileInput, KitchenInput, KitchenLabel, KitchenTextarea } from "./KitchenFormControls";
 import TagPicker from "./TagPicker";
-import { API_BASE, Recipe, TagWithCount } from "./types";
+import { createRecipe } from "@/app/kitchen/recipesApi";
+import { Recipe, TagWithCount } from "./types";
 
 // keep in sync with MAX_PHOTOS_PER_RECIPE in pi/services/website-backend/app/schemas.py
 const MAX_PHOTOS = 12;
@@ -88,25 +89,9 @@ export default function AddRecipeModal({ availableTags, onClose, onCreated }: Ad
     photos.forEach((photo) => formData.append("files", photo.file));
 
     try {
-      const res = await fetch(`${API_BASE}/recipes`, { method: "POST", body: formData });
-
-      if (res.status === 429) {
-        setError("too many recipes submitted from your network - give it a minute and try again");
-        setSubmitting(false);
-        return;
-      }
-
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        setError(typeof data.detail === "string" ? data.detail : "something went wrong - try again in a moment");
-        setSubmitting(false);
-        return;
-      }
-
-      const recipe: Recipe = await res.json();
-      onCreated(recipe);
-    } catch {
-      setError("couldn't reach the server - check your connection and try again");
+      onCreated(await createRecipe(formData));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "something went wrong - try again in a moment");
       setSubmitting(false);
     }
   }
