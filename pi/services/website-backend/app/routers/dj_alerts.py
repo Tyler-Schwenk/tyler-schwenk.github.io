@@ -56,6 +56,9 @@ LIVE_ROOM_PATH = "/opium-den/live/room"
 DEFAULT_ALERT_SUBJECT = "Tyler's live in the den"
 # a guest dj's default subject, with their name in it
 GUEST_ALERT_SUBJECT = "{name}'s live in the den"
+# goes in front of a written subject (the set's title) on the email's subject line. the
+# defaults above already say they're live, so they go out as they are
+LIVE_SUBJECT_PREFIX = "Live now: "
 
 MAIL_NOT_CONFIGURED_DETAIL = "live alerts aren't set up on the pi yet -- SMTP_HOST and MAIL_FROM need setting in the backend's .env"
 
@@ -88,7 +91,7 @@ def unsubscribe_headers(token: str) -> dict[str, str]:
     return {"List-Unsubscribe": f"<{api_url}>", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"}
 
 
-def alert_email(subscriber: DjAlertSubscriber, subject: str, body: str) -> OutgoingEmail:
+def alert_email(subscriber: DjAlertSubscriber, subject: str, heading: str, body: str) -> OutgoingEmail:
     """
     One subscriber's copy of an alert: the dj's words, the room link, and their own
     unsubscribe link and headers, as html with a plain text fallback.
@@ -96,6 +99,7 @@ def alert_email(subscriber: DjAlertSubscriber, subject: str, body: str) -> Outgo
     Args:
         subscriber: A subscriber.
         subject: The subject line.
+        heading: The html's big heading (the set's title, without the subject's prefix).
         body: What the dj wrote.
 
     Returns:
@@ -107,7 +111,7 @@ def alert_email(subscriber: DjAlertSubscriber, subject: str, body: str) -> Outgo
         to=subscriber.email,
         subject=subject,
         body=alert_text(body, room_url, unsubscribe_url),
-        html=alert_html(subject, body, room_url, unsubscribe_url),
+        html=alert_html(heading, body, room_url, unsubscribe_url),
         headers=unsubscribe_headers(subscriber.token),
     )
 
@@ -344,14 +348,15 @@ def _prepare_send(db: Session, alert: DjAlertSend, actor: DjActor) -> tuple[list
     if not subscribers:
         raise HTTPException(status_code=409, detail="nobody's signed up yet, so there's no one to send to")
     default_subject = DEFAULT_ALERT_SUBJECT if actor.is_admin else GUEST_ALERT_SUBJECT.format(name=actor.guest.name)
-    subject = alert.subject or default_subject
+    heading = alert.subject or default_subject
+    subject = f"{LIVE_SUBJECT_PREFIX}{alert.subject}" if alert.subject else default_subject
     # marked before sending, so a guest can't send twice by clicking again while it's going out
     if guest_set is not None:
         guest_set.guest_link.alert_sent_at = utc_now_naive()
         db.commit()
     # built after the commit on purpose: that expires the subscribers, and reading them here
     # reloads them on this thread instead of on the event loop
-    emails = [alert_email(subscriber, subject, alert.body) for subscriber in subscribers]
+    emails = [alert_email(subscriber, subject, heading, alert.body) for subscriber in subscribers]
     sender = "admin" if actor.is_admin else actor.guest.username
     return emails, labelled_set_id, f"{sender} sent {subject!r}", guest_set
 

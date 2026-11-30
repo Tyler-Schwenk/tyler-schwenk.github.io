@@ -92,7 +92,8 @@ def alert_html(subject: str, body: str, room_url: str, unsubscribe_url: str) -> 
     breaks become <br>s.
 
     Args:
-        subject: The subject line, shown as the heading too.
+        subject: The heading (and the document's title) -- the set's title, not the
+            prefixed subject line, since the kicker above it already says live now.
         body: What the dj wrote.
         room_url: The live room.
         unsubscribe_url: This subscriber's unsubscribe link.

@@ -443,7 +443,8 @@ live, to `dj_alert_subscribers`. Setup: `pi/docs/services/dj-stream.md#live-aler
   (`dj_set_guests.alert_sent_at`, marked as the send starts and cleared if the mail server
   can't be reached).
 - Subject is optional, max 120, one line; blank means "Tyler's live in the den" or
-  "<name>'s live in the den". Body is required, max 2000, line breaks kept. Each subscriber gets
+  "<name>'s live in the den". A written subject's subject line is "Live now: <subject>" (the
+  html heading and the set's title stay just the subject). Body is required, max 2000, line breaks kept. Each subscriber gets
   their own `multipart/alternative` copy (`app/dj_alert_email.py`) with `List-Unsubscribe` and
   `List-Unsubscribe-Post` headers. Sent one at a time over one connection, 0.6 s apart
   (`SEND_INTERVAL_S`), and the request waits for all of them.
