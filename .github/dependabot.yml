@@ -1,19 +1,39 @@
+# one grouped pull request per ecosystem per month, and no major-version bumps:
+# majors (and the pinned python deps' big jumps) get upgraded by hand and tested.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /website
     schedule:
       interval: monthly
+    open-pull-requests-limit: 1
     groups:
-      npm-minor-and-patch:
+      npm:
         update-types:
           - minor
           - patch
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: pip
     directory: /pi/services/website-backend
     schedule:
       interval: monthly
+    open-pull-requests-limit: 1
+    groups:
+      pip:
+        update-types:
+          - minor
+          - patch
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly
+    open-pull-requests-limit: 1
+    groups:
+      actions:
+        patterns:
+          - "*"
