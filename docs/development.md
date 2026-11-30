@@ -20,3 +20,7 @@ It pulls main on the pi, backs up the database (keeps the last 10), runs `pi/scr
 On the pi itself, `pi/scripts/deploy.sh [service...]` does the pull and rebuild without the backup or checks.
 
 Full procedure and first-time setup: [pi/docs/internal/deployment.md](../pi/docs/internal/deployment.md).
+
+## Dependencies
+
+Monthly update routine, the weekly audit, and which major versions are on hold: [dependencies.md](dependencies.md).
