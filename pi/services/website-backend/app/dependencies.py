@@ -18,12 +18,12 @@ turning a guest off (scripts/create_dj_guest.py --disable) works straight away.
 
 from dataclasses import dataclass
 
+import jwt
 from app.config import settings
 from app.database import get_db
 from app.models import DjGuest, KilnEditor
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from jose import JWTError, jwt
 from sqlalchemy.orm import Session
 
 # the scope claim on kiln editor tokens, and how their subject starts (the username
@@ -71,7 +71,7 @@ def decode_token(token: str) -> dict:
     """
     try:
         payload = jwt.decode(token, settings.JWT_SECRET, algorithms=[settings.JWT_ALGORITHM])
-    except JWTError:
+    except jwt.PyJWTError:
         raise _unauthorized("invalid or expired token -- log in again") from None
     if payload.get("sub") is None:
         raise _unauthorized("invalid token -- no subject claim, log in again")
