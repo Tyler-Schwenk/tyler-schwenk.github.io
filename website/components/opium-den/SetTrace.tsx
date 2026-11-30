@@ -1,7 +1,7 @@
 "use client";
 
 import { formatDuration } from "@/app/admin/format";
-import type { DjSetTrace } from "@/lib/useDjSetTraces";
+import type { DjSetTrace } from "@/components/opium-den/useDjSetTraces";
 import { useScrub } from "@/lib/useScrub";
 import { RangeOverlay } from "./SliderBar";
 import {

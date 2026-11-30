@@ -11,31 +11,21 @@ import NeoBadge from "@/components/neobrutalism/NeoBadge";
 import NeoSortToggle, { SortOption } from "@/components/neobrutalism/NeoSortToggle";
 import { NeoInput, NeoLabel, NeoTextarea } from "@/components/neobrutalism/NeoFormControls";
 import { postAccentColor } from "@/components/neobrutalism/postAccent";
-import { API_BASE } from "@/lib/api";
+import {
+  createComment,
+  fetchComments as fetchCommentsFromApi,
+  fetchPost as fetchPostFromApi,
+  votePost,
+  voteComment,
+  type ApiComment,
+  type ApiPost,
+} from "../publicSquareApi";
 
 // mirrors MAX_COMMENT_CONTENT_LENGTH / MAX_NICKNAME_LENGTH in the backend's schemas.py
 const MAX_COMMENT_LENGTH = 5000;
 const MAX_NICKNAME_LENGTH = 50;
 
 type SubmitState = "idle" | "submitting" | "success" | "error";
-
-interface ApiPost {
-  id: number;
-  title: string;
-  content: string;
-  nickname: string | null;
-  score: number;
-  created_at: string;
-}
-
-interface ApiComment {
-  id: number;
-  post_id: number;
-  content: string;
-  nickname: string | null;
-  score: number;
-  created_at: string;
-}
 
 /**
  * Formats an ISO timestamp as a short relative time string (e.g. "5m ago").
@@ -62,9 +52,7 @@ function relativeTime(isoDate: string): string {
  */
 async function fetchPost(postId: string): Promise<ApiPost | null> {
   try {
-    const res = await fetch(`${API_BASE}/public-square/posts/${postId}`);
-    if (!res.ok) return null;
-    return res.json();
+    return await fetchPostFromApi(postId);
   } catch {
     console.warn(`could not fetch Public Square post ${postId} from API`);
     return null;
@@ -80,9 +68,7 @@ async function fetchPost(postId: string): Promise<ApiPost | null> {
  */
 async function fetchComments(postId: string, sort: SortOption): Promise<ApiComment[]> {
   try {
-    const res = await fetch(`${API_BASE}/public-square/posts/${postId}/comments?sort=${sort}`);
-    if (!res.ok) return [];
-    return res.json();
+    return await fetchCommentsFromApi(postId, sort);
   } catch {
     console.warn(`could not fetch comments for Public Square post ${postId}`);
     return [];
@@ -167,13 +153,7 @@ function ThreadContent() {
    */
   async function handlePostVote(direction: 1 | -1) {
     try {
-      const res = await fetch(`${API_BASE}/public-square/posts/${postId}/vote`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ value: direction }),
-      });
-      if (!res.ok) return;
-      const result: { score: number; your_vote: 1 | -1 | 0 } = await res.json();
+      const result = await votePost(postId, direction);
       setPost((prev) => (prev ? { ...prev, score: result.score } : prev));
       setPostVote(result.your_vote);
     } catch {
@@ -189,13 +169,7 @@ function ThreadContent() {
    */
   async function handleCommentVote(commentId: number, direction: 1 | -1) {
     try {
-      const res = await fetch(`${API_BASE}/public-square/comments/${commentId}/vote`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ value: direction }),
-      });
-      if (!res.ok) return;
-      const result: { score: number; your_vote: 1 | -1 | 0 } = await res.json();
+      const result = await voteComment(commentId, direction);
       setComments((prev) => prev.map((c) => (c.id === commentId ? { ...c, score: result.score } : c)));
       setCommentVotes((prev) => ({ ...prev, [commentId]: result.your_vote }));
     } catch {
@@ -220,38 +194,17 @@ function ThreadContent() {
 
     setFormState("submitting");
     try {
-      const res = await fetch(`${API_BASE}/public-square/posts/${postId}/comments`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          content: content.trim(),
-          nickname: nickname.trim() || null,
-        }),
+      const created = await createComment(postId, {
+        content: content.trim(),
+        nickname: nickname.trim() || null,
       });
-
-      if (res.status === 429) {
-        setFormError("too many comments from your network — give it a bit and try again");
-        setFormState("error");
-        return;
-      }
-
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        const detail =
-          typeof data.detail === "string" ? data.detail : "something went wrong — try again in a moment";
-        setFormError(detail);
-        setFormState("error");
-        return;
-      }
-
-      const created: ApiComment = await res.json();
       setContent("");
       setNickname("");
       setFormState("success");
       setShowCommentForm(false);
       setComments((prev) => (sort === "new" ? [created, ...prev] : [...prev, created]));
-    } catch {
-      setFormError("couldn't reach the server — check your connection and try again");
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "something went wrong — try again in a moment");
       setFormState("error");
     }
   }

@@ -1,4 +1,5 @@
 import { API_BASE } from "@/lib/api";
+import { fetchJson } from "@/lib/http";
 
 /** a firing's summary. times are iso utc, temps are celsius. */
 export type KilnFiring = {
@@ -47,14 +48,10 @@ export type KilnFiringCurve = {
  *
  * @param {string} path - path under /kiln, with any query string.
  * @returns {Promise<T>} the parsed response.
- * @throws {Error} when the backend can't be reached or answers with an error.
+ * @throws {ApiError} when the backend can't be reached or answers with an error.
  */
-async function getKiln<T>(path: string): Promise<T> {
-  const res = await fetch(`${API_BASE}/kiln${path}`, { cache: "no-store" });
-  if (!res.ok) {
-    throw new Error(`GET /kiln${path} failed with status ${res.status}`);
-  }
-  return res.json();
+function getKiln<T>(path: string): Promise<T> {
+  return fetchJson<T>(`${API_BASE}/kiln${path}`, { cache: "no-store" }, `couldn't load /kiln${path}`);
 }
 
 /**

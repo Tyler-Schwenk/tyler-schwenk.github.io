@@ -1,7 +1,7 @@
 "use client";
 
 import { formatDuration } from "@/app/admin/format";
-import { SKIP_BACK_S, SKIP_FORWARD_S, type AudioPlayer } from "@/lib/useAudioPlayer";
+import { SKIP_BACK_S, SKIP_FORWARD_S, type AudioPlayer } from "@/components/opium-den/useAudioPlayer";
 import { useScrub } from "@/lib/useScrub";
 import SliderBar from "./SliderBar";
 import { MutedIcon, PauseIcon, PlayIcon, SkipIcon, SpinnerIcon, VolumeIcon } from "./playerIcons";

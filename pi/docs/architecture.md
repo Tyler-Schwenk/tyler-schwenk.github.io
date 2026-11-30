@@ -26,7 +26,7 @@ System architecture for fart-pi multi-service home server.
    - Features:
      - **Photo Galleries**: 13 albums (250+ photos), display_order sorting, admin panel management
      - **Video Hosting**: Upload, streaming, thumbnail generation with ffmpeg
-     - **Public Square**: Anonymous forum — posts, comments, upvote/downvote, no login required (see `pi/docs/api/website-backend-api.md`)
+     - **Public Square**: Anonymous forum — posts, comments, upvote/downvote, no login required (see `pi/docs/api.md`)
      - **Admin Panel**: `https://tyler-schwenk.com/admin` — gallery/photo/video management UI, Public Square moderation (hard delete posts/comments), and the display kiosk remote
      - JWT authentication (bcrypt password hashing, 30-day token expiry) — single admin account, not used by Public Square
    - Photo Storage: /mnt/ssd/public-gallery
@@ -97,7 +97,7 @@ architecture.
   - **Photo Galleries**: 13 albums, 250+ photos, display_order sorting, automatic thumbnails (operational)
   - **Video Hosting**: Upload, streaming, automatic thumbnail generation (operational)
   - **Public Square**: Anonymous forum — posts, comments, upvote/downvote (operational)
-  - **The Kitchen (Recipes)**: Public, rate-limited recipe submission (name/description/tags/photos, all optional) with search/tag-filter/random browsing; admin-only edit/delete (see `pi/docs/api/website-backend-api.md`)
+  - **The Kitchen (Recipes)**: Public, rate-limited recipe submission (name/description/tags/photos, all optional) with search/tag-filter/random browsing; admin-only edit/delete (see `pi/docs/api.md`)
   - **Fly Kills**: The house fly kill counter on `/flies`, one `fly_kills` row per kill, no login, rate limited per IP
   - **DJ Stream**: Live DJ stream relayed from icecast (`dj-stream` service) at `/dj/live`, each session recorded to `/mnt/ssd/dj-sets` as a `dj_sets` row, shown in the Opium Den's live section (see `pi/docs/services/dj-stream.md`)
   - **Admin Panel**: `https://tyler-schwenk.com/admin` — gallery/photo/video management UI, Public Square moderation, and the display kiosk remote (relayed through `/display-control`, in memory, no database)
@@ -366,7 +366,7 @@ Visitor's Browser → Cloudflare Edge → Tunnel → Pi → Website Backend API
 **Remote Access:**
 - Private access (SSH, Beszel, direct API) is home LAN, plus our tailnet and friends we've shared fart-pi with, as allowed by our tailnet ACLs; Raspberry Pi Connect for a remote shell
 - Public access via Cloudflare Tunnel — gallery/video reads are public; Public Square reads AND writes (post/comment/vote) are public and rate-limited per IP; admin-only writes (gallery/video management, Public Square moderation) require a JWT
-- The visitor IP for rate limits comes from `CF-Connecting-IP` only on requests from the cloudflared container, so LAN and tailnet clients can't fake it (see "Client IP" in `pi/docs/api/website-backend-api.md`)
+- The visitor IP for rate limits comes from `CF-Connecting-IP` only on requests from the cloudflared container, so LAN and tailnet clients can't fake it (see "Client IP" in `pi/docs/api.md`)
 - No ports exposed directly to internet
 - No router port forwarding
 
@@ -419,7 +419,7 @@ Probably Restic:
 **Deployed:**
 - Website Backend API (FastAPI + SQLite)
   - Photo galleries: 16 albums, 255 photos migrated
-  - Public Square routers: Implemented — anonymous posts/comments/votes, admin moderation (see `pi/docs/api/website-backend-api.md`)
+  - Public Square routers: Implemented — anonymous posts/comments/votes, admin moderation (see `pi/docs/api.md`)
 - Beszel monitoring
 - Cloudflare Tunnel (quick tunnel mode)
 
@@ -441,7 +441,7 @@ Probably Restic:
 ## Open Questions
 
 ### Website Backend
-- [x] Public Square is anonymous by design — no auth routers, see `pi/docs/api/website-backend-api.md`
+- [x] Public Square is anonymous by design — no auth routers, see `pi/docs/api.md`
 - [x] Rate limiting on Public Square post/comment/vote creation, per IP
 - [x] Moderation: admin-only hard delete for posts/comments (via the `/admin` panel)
 - [ ] Custom domain for permanent tunnel URL

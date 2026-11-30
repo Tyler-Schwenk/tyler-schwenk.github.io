@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ChatNameTakenError, checkInDjRoom, leaveDjRoom, type DjRoomLook, type DjRoomPerson } from "@/app/opium-den/djApi";
-import { chatOwnerKey } from "@/lib/useDjChat";
+import { chatOwnerKey } from "@/components/opium-den/useDjChat";
 
 // the pi drops anyone it hasn't heard from in 40 s, so this leaves room for a missed one
 const CHECK_IN_INTERVAL_MS = 15000;

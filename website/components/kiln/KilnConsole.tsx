@@ -24,7 +24,7 @@ import {
 import { KILN_LOGIN_PATH, KILN_TOKEN_KEY } from "@/app/kiln/kilnJournalApi";
 import Navigation from "@/components/Navigation";
 import { useAdminAuth } from "@/lib/useAdminAuth";
-import { usePolling } from "@/lib/usePolling";
+import { usePollTask } from "@/lib/usePoll";
 import CompareFirings, { useComparedFirings } from "./CompareFirings";
 import FiringAbout from "./FiringAbout";
 import FiringCard from "./FiringCard";
@@ -182,7 +182,7 @@ export default function KilnConsole() {
   const [curveMissing, setCurveMissing] = useState(false);
   const [nowMs, setNowMs] = useState(0);
 
-  usePolling(
+  usePollTask(
     () => {
       fetchKilnStatus()
         .then((next) => {
@@ -199,7 +199,7 @@ export default function KilnConsole() {
     "status",
   );
 
-  usePolling(
+  usePollTask(
     () => {
       fetchKilnFirings()
         .then(setFirings)
@@ -212,7 +212,7 @@ export default function KilnConsole() {
   const liveFiringId = status?.firing?.id ?? null;
   const shownFiringId = selectedId ?? liveFiringId;
 
-  usePolling(
+  usePollTask(
     () => {
       if (shownFiringId === null) {
         setCurve(null);

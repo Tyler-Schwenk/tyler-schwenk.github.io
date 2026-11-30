@@ -76,7 +76,7 @@ pi/
 
 - **Add photos**: See [docs/FORTYLER/photo-upload-workflow.md](docs/FORTYLER/photo-upload-workflow.md)
 - **Access services**: See Quick Reference sections in [docs/README.md](docs/README.md)
-- **API documentation**: See [docs/api/website-backend-api.md](docs/api/website-backend-api.md)
+- **API documentation**: See [docs/api.md](docs/api.md)
 
 For deploying new services or making changes, see [docs/architecture.md](docs/architecture.md).
    - Follow step-by-step: [docs/phase1-deployment.md](docs/phase1-deployment.md)
@@ -144,7 +144,7 @@ All documentation is in the [docs/](docs) directory:
 - [Pre-Deployment Checklist](docs/pre-deployment.md) - Start here!
 - [Architecture Plan](docs/architecture.md) - Overall system design with open questions
 - [Phase 1 Deployment](docs/phase1-deployment.md) - Step-by-step deployment guide
-- [Website Backend API](docs/api/website-backend-api.md) - API documentation for frontend
+- [Website Backend API](docs/api.md) - auth, limits, uploads and behavior of the backend API
 - [Hardware & Network](docs/hardware.md) - Physical setup and networking
 
 ## Security Considerations

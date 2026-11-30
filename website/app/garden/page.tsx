@@ -7,7 +7,8 @@ import PageWrapper from "@/components/PageWrapper";
 import PhotoLightbox from "@/components/PhotoLightbox";
 import TimelapsePlayer from "./TimelapsePlayer";
 import { TIMELAPSE_SPAN } from "./timelapse-utils";
-import { API_BASE, photoUrl, videoStreamUrl, videoThumbnailUrl } from "@/lib/api";
+import { fetchGalleryBySlug, fetchVideoBySlug, type ApiPhoto } from "@/app/gallery/galleryApi";
+import { photoUrl, videoStreamUrl, videoThumbnailUrl } from "@/lib/api";
 
 const TIMELAPSE_SLUG = "garden-timelapse";
 // slug of the Pi gallery that feeds the photographs section — create this
@@ -59,12 +60,6 @@ const HERBARIUM_FIELDS = [
 
 interface VideoMeta {
   id: number;
-}
-
-interface GalleryPhoto {
-  id: number;
-  width: number | null;
-  height: number | null;
 }
 
 /**
@@ -125,11 +120,11 @@ function plateNumber(n: number): string {
  * numbers still read left to right across the top. CSS columns would fill
  * top-to-bottom instead and leave ragged bottoms with only a few photos.
  *
- * @param {GalleryPhoto[]} photos - Photos in display order.
+ * @param {ApiPhoto[]} photos - Photos in display order.
  * @param {number} columnCount - How many columns to fill.
  * @returns {number[][]} Photo indices for each column, top to bottom.
  */
-function balanceColumns(photos: GalleryPhoto[], columnCount: number): number[][] {
+function balanceColumns(photos: ApiPhoto[], columnCount: number): number[][] {
   const columns: number[][] = Array.from({ length: columnCount }, () => []);
   const heights = new Array<number>(columnCount).fill(0);
   photos.forEach((photo, i) => {
@@ -141,7 +136,7 @@ function balanceColumns(photos: GalleryPhoto[], columnCount: number): number[][]
 }
 
 interface PhotoPlateProps {
-  photo: GalleryPhoto;
+  photo: ApiPhoto;
   index: number;
   onOpen: (index: number) => void;
 }
@@ -183,11 +178,11 @@ function PhotoPlate({ photo, index, onOpen }: PhotoPlateProps) {
  * resize listener; the hidden one's lazy images never load.
  *
  * @param {object} props - Component props.
- * @param {GalleryPhoto[]} props.photos - Photos in display order.
+ * @param {ApiPhoto[]} props.photos - Photos in display order.
  * @param {(index: number) => void} props.onOpen - Called with a photo's index when it's clicked.
  * @returns {JSX.Element} The photo columns.
  */
-function PhotoColumns({ photos, onOpen }: { photos: GalleryPhoto[]; onOpen: (index: number) => void }) {
+function PhotoColumns({ photos, onOpen }: { photos: ApiPhoto[]; onOpen: (index: number) => void }) {
   const layouts = [
     { count: NARROW_PHOTO_COLUMNS, className: "flex gap-3 sm:gap-5 lg:hidden" },
     { count: WIDE_PHOTO_COLUMNS, className: "hidden gap-5 lg:flex" },
@@ -219,30 +214,20 @@ function PhotoColumns({ photos, onOpen }: { photos: GalleryPhoto[]; onOpen: (ind
 export default function GardenPage() {
   const [videoMeta, setVideoMeta] = useState<VideoMeta | null>(null);
   const [videoNotFound, setVideoNotFound] = useState(false);
-  const [galleryPhotos, setGalleryPhotos] = useState<GalleryPhoto[] | null>(null);
+  const [galleryPhotos, setGalleryPhotos] = useState<ApiPhoto[] | null>(null);
   const [openPhotoIndex, setOpenPhotoIndex] = useState<number | null>(null);
 
   // fetch the video ID by slug on mount — slug is stable, numeric ID is not
   useEffect(() => {
-    fetch(`${API_BASE}/videos/slug/${TIMELAPSE_SLUG}`)
-      .then((res) => {
-        if (!res.ok) {
-          setVideoNotFound(true);
-          return null;
-        }
-        return res.json();
-      })
-      .then((data) => {
-        if (data) setVideoMeta({ id: data.id });
-      })
+    fetchVideoBySlug(TIMELAPSE_SLUG)
+      .then((video) => setVideoMeta({ id: video.id }))
       .catch(() => setVideoNotFound(true));
   }, []);
 
   // fetch the garden photo gallery by slug — null until loaded, [] if it's empty/missing
   useEffect(() => {
-    fetch(`${API_BASE}/galleries/slug/${GARDEN_GALLERY_SLUG}`)
-      .then((res) => (res.ok ? res.json() : { photos: [] }))
-      .then((data) => setGalleryPhotos(data.photos ?? []))
+    fetchGalleryBySlug(GARDEN_GALLERY_SLUG)
+      .then((gallery) => setGalleryPhotos(gallery.photos ?? []))
       .catch(() => setGalleryPhotos([]));
   }, []);
 

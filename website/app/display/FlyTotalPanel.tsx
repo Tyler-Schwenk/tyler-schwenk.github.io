@@ -1,7 +1,7 @@
 "use client";
 
 import type { CSSProperties } from "react";
-import { useFlyKills } from "@/lib/useFlyKills";
+import { useFlyKills } from "@/components/flies/useFlyKills";
 import styles from "@/components/flies/flies.module.css";
 
 // the top screen's bottom edge is partly hidden, so the count sits above center

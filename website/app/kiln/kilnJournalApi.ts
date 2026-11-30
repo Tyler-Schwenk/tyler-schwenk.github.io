@@ -1,5 +1,6 @@
 import type { KilnFiring } from "@/app/kiln/kilnApi";
 import { API_BASE } from "@/lib/api";
+import { ApiError, failureReason, HTTP_UNAUTHORIZED, sendRequest } from "@/lib/http";
 
 /** the kiln editor login (pi/services/website-backend/app/routers/kiln_journal.py). */
 export const KILN_LOGIN_PATH = "/kiln/auth/login";
@@ -34,20 +35,6 @@ export type KilnPhoto = {
   created_at: string;
 };
 
-/** a failed journal request. status 401 means the login's expired. */
-export class KilnJournalError extends Error {
-  status: number;
-
-  /**
-   * @param {string} message - what went wrong, readable as is.
-   * @param {number} status - the http status, 0 when the backend couldn't be reached.
-   */
-  constructor(message: string, status: number) {
-    super(message);
-    this.status = status;
-  }
-}
-
 /**
  * builds the headers for a request, with the editor's token if there is one.
  *
@@ -63,24 +50,18 @@ const authHeaders = (token: string | null): HeadersInit => (token ? { Authorizat
  * @param {string | null} token - the kiln editor's jwt, or null for the public view.
  * @param {RequestInit} [init] - method, body and so on.
  * @returns {Promise<Response>} the successful response.
- * @throws {KilnJournalError} when the backend can't be reached or answers with an error.
+ * @throws {ApiError} when the backend can't be reached or answers with an error. status 401 means the login's expired.
  */
 async function journalRequest(path: string, token: string | null, init: RequestInit = {}): Promise<Response> {
-  let res: Response;
-  try {
-    res = await fetch(`${API_BASE}/kiln${path}`, {
-      ...init,
-      cache: "no-store",
-      headers: { ...authHeaders(token), ...init.headers },
-    });
-  } catch {
-    throw new KilnJournalError("Couldn't reach the kiln server. Check your connection and try again.", 0);
-  }
+  const res = await sendRequest(
+    `${API_BASE}/kiln${path}`,
+    { ...init, cache: "no-store", headers: { ...authHeaders(token), ...init.headers } },
+    "Couldn't reach the kiln server. Check your connection and try again."
+  );
   if (res.ok) return res;
-  const data = await res.json().catch(() => ({}));
-  const detail = typeof data.detail === "string" ? data.detail : `the server said ${res.status}`;
-  const message = res.status === 401 ? "Your login has expired. Log in again." : `That didn't work: ${detail}.`;
-  throw new KilnJournalError(message, res.status);
+  const message =
+    res.status === HTTP_UNAUTHORIZED ? "Your login has expired. Log in again." : `That didn't work: ${await failureReason(res)}.`;
+  throw new ApiError(message, res.status);
 }
 
 /**

@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
+import { fetchGalleries, fetchGalleryById, type ApiGalleryDetail } from "@/app/gallery/galleryApi";
 import { API_BASE } from "@/lib/api";
+import { usePoll } from "@/lib/usePoll";
 import { wrapIndex } from "./kioskControl";
 import { clockSlotAt, useClockSlot } from "./useClockSlot";
 
@@ -26,18 +28,8 @@ const PRELOAD_AHEAD_COUNT = 2;
 // how often to re-fetch the gallery list while the panel stays up, so new photos show up (ms)
 const PHOTO_LIST_REFRESH_INTERVAL_MS = 30 * 60 * 1000;
 
-interface ApiGallery {
-  id: number;
-  is_public: boolean;
-}
-
-interface ApiPhoto {
-  id: number;
-}
-
-interface ApiGalleryWithPhotos {
-  photos: ApiPhoto[];
-}
+// stable empty list, so effects that depend on the photo list don't rerun every render before the first load
+const NO_PHOTOS: string[] = [];
 
 /** A photo hold: freeze on the photo showing at `frozenAtMs`, moved on `photoStep` photos. */
 export interface PhotoHold {
@@ -68,36 +60,26 @@ function shuffle<T>(items: T[]): T[] {
 
 /**
  * Fetches every public gallery's photos and flattens them into one shuffled
- * list of image URLs. Returns an empty array if the API is unreachable.
+ * list of image URLs.
  * @returns Shuffled list of full-resolution photo URLs.
+ * @throws {ApiError} if the gallery list can't be fetched.
  */
 async function fetchAllPhotoUrls(): Promise<string[]> {
-  try {
-    const galleriesRes = await fetch(`${API_BASE}/galleries`);
-    if (!galleriesRes.ok) return [];
-    const galleries: ApiGallery[] = await galleriesRes.json();
+  const galleries = await fetchGalleries();
 
-    const detailed = await Promise.all(
-      galleries.map(async (gallery) => {
-        const res = await fetch(`${API_BASE}/galleries/${gallery.id}`);
-        if (!res.ok) return null;
-        return (await res.json()) as ApiGalleryWithPhotos;
-      })
-    );
+  // a gallery that fails to load just drops out of the rotation
+  const detailed = await Promise.all(galleries.map((gallery) => fetchGalleryById(gallery.id).catch(() => null)));
 
-    const photoIds = detailed
-      .filter((gallery): gallery is ApiGalleryWithPhotos => gallery !== null)
-      .flatMap((gallery) => gallery.photos.map((photo) => photo.id));
+  const photoIds = detailed
+    .filter((gallery): gallery is ApiGalleryDetail => gallery !== null)
+    .flatMap((gallery) => gallery.photos.map((photo) => photo.id));
 
-    return shuffle(photoIds.map((id) => `${API_BASE}/galleries/photos/${id}/file`));
-  } catch {
-    console.warn("display: could not fetch gallery photos from API");
-    return [];
-  }
+  return shuffle(photoIds.map((id) => `${API_BASE}/galleries/photos/${id}/file`));
 }
 
 export default function PhotoPanel({ staggered = false, hold = null }: PhotoPanelProps) {
-  const [photoUrls, setPhotoUrls] = useState<string[]>([]);
+  // a failed refresh keeps the last list, so the wall never goes blank over a blip
+  const photoUrls = usePoll(fetchAllPhotoUrls, PHOTO_LIST_REFRESH_INTERVAL_MS).data ?? NO_PHOTOS;
   const offsetMs = staggered ? PHOTO_STAGGER_OFFSET_MS : 0;
   const liveSlot = useClockSlot(PHOTO_ROTATE_INTERVAL_MS, offsetMs);
   const slot = hold
@@ -120,15 +102,6 @@ export default function PhotoPanel({ staggered = false, hold = null }: PhotoPane
       preloadCacheRef.current.set(url, image);
     }
   }, [photoIndex, photoUrls]);
-
-  useEffect(() => {
-    const loadPhotos = () => {
-      fetchAllPhotoUrls().then(setPhotoUrls);
-    };
-    loadPhotos();
-    const refreshTimer = setInterval(loadPhotos, PHOTO_LIST_REFRESH_INTERVAL_MS);
-    return () => clearInterval(refreshTimer);
-  }, []);
 
   const currentUrl = photoIndex !== null ? photoUrls[photoIndex] : undefined;
 

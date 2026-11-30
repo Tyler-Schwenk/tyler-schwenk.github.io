@@ -1,8 +1,9 @@
 import { API_BASE } from "@/lib/api";
+import { readJson } from "@/lib/http";
 
 /**
  * types and fetchers for the backend's /fly-kills endpoints (see
- * pi/docs/api/website-backend-api.md#fly-kills).
+ * pi/docs/api.md#fly-kills).
  */
 
 /** everyone in the house, in page order. has to match FlyKiller in the backend's schemas.py. */
@@ -34,27 +35,13 @@ export type FlyKillTally = {
 const FLY_KILLS_URL = `${API_BASE}/fly-kills`;
 
 /**
- * reads a tally response, or throws with what went wrong.
- *
- * @param {Response} response - the fetch response.
- * @param {string} action - what we were doing, for the error message.
- * @returns {Promise<FlyKillTally>} the tally.
- */
-async function readTally(response: Response, action: string): Promise<FlyKillTally> {
-  if (!response.ok) {
-    throw new Error(`couldn't ${action} (the fly counter said ${response.status})`);
-  }
-  return (await response.json()) as FlyKillTally;
-}
-
-/**
  * fetches everyone's kills.
  *
  * @returns {Promise<FlyKillTally>} the current tally.
  */
 export async function fetchFlyKills(): Promise<FlyKillTally> {
   const response = await fetch(FLY_KILLS_URL, { cache: "no-store" });
-  return readTally(response, "load the kill count");
+  return readJson<FlyKillTally>(response, "couldn't load the kill count");
 }
 
 /**
@@ -65,7 +52,7 @@ export async function fetchFlyKills(): Promise<FlyKillTally> {
  */
 export async function addFlyKill(killer: FlyKiller): Promise<FlyKillTally> {
   const response = await fetch(`${FLY_KILLS_URL}/${killer}`, { method: "POST" });
-  return readTally(response, `add a kill for ${FLY_KILLER_NAMES[killer]}`);
+  return readJson<FlyKillTally>(response, `couldn't add a kill for ${FLY_KILLER_NAMES[killer]}`);
 }
 
 /**
@@ -76,7 +63,7 @@ export async function addFlyKill(killer: FlyKiller): Promise<FlyKillTally> {
  */
 export async function removeFlyKill(killer: FlyKiller): Promise<FlyKillTally> {
   const response = await fetch(`${FLY_KILLS_URL}/${killer}`, { method: "DELETE" });
-  return readTally(response, `take back a kill from ${FLY_KILLER_NAMES[killer]}`);
+  return readJson<FlyKillTally>(response, `couldn't take back a kill from ${FLY_KILLER_NAMES[killer]}`);
 }
 
 /**

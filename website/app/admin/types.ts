@@ -1,6 +1,6 @@
 /**
  * Shapes of what the admin page reads from the backend (see
- * pi/docs/api/website-backend-api.md). Only the fields the page uses.
+ * pi/docs/api.md). Only the fields the page uses.
  */
 
 /** One person on the Home tab (GET /presence). */

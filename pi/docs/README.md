@@ -9,11 +9,11 @@ Documentation for fart-pi Raspberry Pi 5 home server.
 - [**Website Integration**](website-integration.md) - How to integrate GitHub Pages frontend with Pi backend
 
 ### External Documentation
-- [**Website Backend API**](api/website-backend-api.md) - API documentation for frontend developers
+- [**Website Backend API**](api.md) - Auth model, rate limits, uploads, errors and per-router behavior. Endpoint shapes are at https://api.tyler-schwenk.com/docs
 - [**Website Integration**](website-integration.md) - How to integrate GitHub Pages frontend with Pi backend
 
 ### Services
-- [**Website Backend**](api/website-backend-api.md) - Public Square (forum) and photo gallery API
+- [**Website Backend**](api.md) - Public Square (forum), galleries, videos, recipes, kiln, DJ stream and the rest of the API
 - [**Beszel**](services/beszel.md) - System monitoring and health tracking
 - [**Cloudflare Tunnel**](services/cloudflare-tunnel.md) - Public API access
 - [**Tailscale**](services/tailscale.md) - Our tailnet, and sharing machines with friends' tailnets
@@ -57,10 +57,9 @@ See [Architecture Plan](architecture.md) for full details.
 **SSH (home LAN only, 192.168.1.0/24)**:
 ```bash
 ssh tyler@192.168.1.116      # Via Ethernet (primary)
-ssh tyler@192.168.1.167      # Via Wi-Fi (DHCP, address drifts)
 ```
 
-Off the home network, use Raspberry Pi Connect (see [hardware.md](internal/hardware.md)).
+Off the home network, use Tailscale: `ssh tyler@fart-pi.taila4ff35.ts.net` (see [services/tailscale.md](services/tailscale.md)).
 
 **Web Services**:
 - Website Backend API: http://192.168.1.116:8000 (home LAN) or http://localhost:8000 (on Pi)
@@ -105,8 +104,7 @@ docs/
 ├── README.md                      # This file
 ├── architecture.md                # System design and deployment status
 ├── website-integration.md         # Frontend integration guide
-├── api/
-│   └── website-backend-api.md     # API documentation
+├── api.md                         # API auth, limits, uploads, behavior
 ├── services/
 │   ├── beszel.md                  # Monitoring setup
 │   ├── cloudflare-tunnel.md       # Public access setup

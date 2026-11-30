@@ -8,11 +8,18 @@ import KitchenButton from "./KitchenButton";
 import { KitchenFileInput, KitchenInput, KitchenLabel, KitchenTextarea } from "./KitchenFormControls";
 import TagChip from "./TagChip";
 import TagPicker from "./TagPicker";
-import { API_BASE, Recipe, TagWithCount, recipePhotoUrl } from "./types";
+import {
+  addRecipePhotos,
+  deleteRecipe,
+  removeRecipePhoto,
+  setRecipeCoverPhoto,
+  updateRecipe,
+} from "@/app/kitchen/recipesApi";
+import { ApiError, HTTP_UNAUTHORIZED } from "@/lib/http";
+import { Recipe, TagWithCount, recipePhotoUrl } from "./types";
 
 // keep in sync with MAX_PHOTOS_PER_RECIPE in pi/services/website-backend/app/schemas.py
 const MAX_PHOTOS = 12;
-const HTTP_UNAUTHORIZED = 401;
 
 interface RecipeDetailModalProps {
   recipe: Recipe;
@@ -54,21 +61,21 @@ export default function RecipeDetailModal({
   const [error, setError] = useState<string | null>(null);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
-  const authHeaders = { Authorization: `Bearer ${token}` };
-
   /**
-   * Handles the backend rejecting our admin token: drops out of edit mode,
-   * logs out, and tells the user to log in again.
+   * Shows why an admin request failed. When the backend rejected our admin
+   * token it also drops out of edit mode, logs out, and tells the user to
+   * log in again.
    *
-   * @param {Response} res - Response from an admin-only endpoint.
-   * @returns {boolean} True if the token was rejected and the caller should stop.
+   * @param {unknown} err - What the recipes api threw.
    */
-  function handleRejectedToken(res: Response): boolean {
-    if (res.status !== HTTP_UNAUTHORIZED) return false;
-    setEditing(false);
-    setError("your admin login expired - log in again with the Admin button, then retry");
-    onAuthExpired();
-    return true;
+  function showFailure(err: unknown) {
+    if (err instanceof ApiError && err.status === HTTP_UNAUTHORIZED) {
+      setEditing(false);
+      setError("your admin login expired - log in again with the Admin button, then retry");
+      onAuthExpired();
+      return;
+    }
+    setError(err instanceof Error ? err.message : "something went wrong - try again");
   }
 
   /** Saves the edited name/description/link/tags via the admin-only PATCH endpoint. */
@@ -76,27 +83,16 @@ export default function RecipeDetailModal({
     setError(null);
     setSaving(true);
     try {
-      const res = await fetch(`${API_BASE}/recipes/${recipe.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json", ...authHeaders },
-        body: JSON.stringify({
-          name: name.trim() || null,
-          description: description.trim() || null,
-          link: link.trim() || null,
-          tags,
-        }),
+      const updated = await updateRecipe(recipe.id, token, {
+        name: name.trim() || null,
+        description: description.trim() || null,
+        link: link.trim() || null,
+        tags,
       });
-      if (handleRejectedToken(res)) return;
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        setError(typeof data.detail === "string" ? data.detail : "couldn't save - try again");
-        return;
-      }
-      const updated: Recipe = await res.json();
       onUpdated(updated);
       setEditing(false);
-    } catch {
-      setError("couldn't reach the server - check your connection and try again");
+    } catch (err) {
+      showFailure(err);
     } finally {
       setSaving(false);
     }
@@ -107,16 +103,11 @@ export default function RecipeDetailModal({
     if (!window.confirm(`Delete "${recipe.name || "this recipe"}"? This can't be undone.`)) return;
     setError(null);
     try {
-      const res = await fetch(`${API_BASE}/recipes/${recipe.id}`, { method: "DELETE", headers: authHeaders });
-      if (handleRejectedToken(res)) return;
-      if (!res.ok && res.status !== 204) {
-        setError("couldn't delete - try again");
-        return;
-      }
+      await deleteRecipe(recipe.id, token);
       onDeleted(recipe.id);
       onClose();
-    } catch {
-      setError("couldn't reach the server - check your connection and try again");
+    } catch (err) {
+      showFailure(err);
     }
   }
 
@@ -136,20 +127,9 @@ export default function RecipeDetailModal({
     const formData = new FormData();
     Array.from(files).forEach((file) => formData.append("files", file));
     try {
-      const res = await fetch(`${API_BASE}/recipes/${recipe.id}/photos`, {
-        method: "POST",
-        headers: authHeaders,
-        body: formData,
-      });
-      if (handleRejectedToken(res)) return;
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        setError(typeof data.detail === "string" ? data.detail : "couldn't add photos - try again");
-        return;
-      }
-      onUpdated(await res.json());
-    } catch {
-      setError("couldn't reach the server - check your connection and try again");
+      onUpdated(await addRecipePhotos(recipe.id, token, formData));
+    } catch (err) {
+      showFailure(err);
     } finally {
       setPhotoBusy(false);
     }
@@ -164,18 +144,9 @@ export default function RecipeDetailModal({
     setError(null);
     setPhotoBusy(true);
     try {
-      const res = await fetch(`${API_BASE}/recipes/${recipe.id}/photos/${photoId}/thumbnail`, {
-        method: "POST",
-        headers: authHeaders,
-      });
-      if (handleRejectedToken(res)) return;
-      if (!res.ok) {
-        setError("couldn't set cover photo - try again");
-        return;
-      }
-      onUpdated(await res.json());
-    } catch {
-      setError("couldn't reach the server - check your connection and try again");
+      onUpdated(await setRecipeCoverPhoto(recipe.id, photoId, token));
+    } catch (err) {
+      showFailure(err);
     } finally {
       setPhotoBusy(false);
     }
@@ -190,18 +161,10 @@ export default function RecipeDetailModal({
     setError(null);
     setPhotoBusy(true);
     try {
-      const res = await fetch(`${API_BASE}/recipes/${recipe.id}/photos/${photoId}`, {
-        method: "DELETE",
-        headers: authHeaders,
-      });
-      if (handleRejectedToken(res)) return;
-      if (!res.ok && res.status !== 204) {
-        setError("couldn't remove photo - try again");
-        return;
-      }
+      await removeRecipePhoto(recipe.id, photoId, token);
       onUpdated({ ...recipe, photos: recipe.photos.filter((p) => p.id !== photoId) });
-    } catch {
-      setError("couldn't reach the server - check your connection and try again");
+    } catch (err) {
+      showFailure(err);
     } finally {
       setPhotoBusy(false);
     }

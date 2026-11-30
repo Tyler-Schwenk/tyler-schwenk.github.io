@@ -7,7 +7,7 @@ import DeviceStorage from "@/components/monitor/DeviceStorage";
 import DeviceVitals from "@/components/monitor/DeviceVitals";
 import { DeviceHeader, StorageLegend } from "@/components/monitor/MonitorParts";
 import styles from "@/components/monitor/monitor.module.css";
-import { useMonitor } from "@/lib/useMonitor";
+import { useMonitor } from "@/components/monitor/useMonitor";
 
 /**
  * Display panels for the system monitor slot: every machine's storage on the

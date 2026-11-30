@@ -1,4 +1,5 @@
 import { API_BASE } from "@/lib/api";
+import { fetchJson } from "@/lib/http";
 
 /**
  * client for the backend's monitor endpoint: every house machine's latest
@@ -82,15 +83,8 @@ export type MonitorState = {
 /**
  * fetches every machine's latest stats.
  * @returns {Promise<MonitorState>} the machines, in name order.
- * @throws {Error} if the pi can't be reached or answers with an error.
+ * @throws {ApiError} if the pi can't be reached or answers with an error.
  */
-export async function fetchMonitorState(): Promise<MonitorState> {
-  let res: Response;
-  try {
-    res = await fetch(MONITOR_URL);
-  } catch {
-    throw new Error("can't reach the pi");
-  }
-  if (!res.ok) throw new Error(`the pi answered ${res.status}`);
-  return res.json();
+export function fetchMonitorState(): Promise<MonitorState> {
+  return fetchJson<MonitorState>(MONITOR_URL, {}, "couldn't load the monitor");
 }
