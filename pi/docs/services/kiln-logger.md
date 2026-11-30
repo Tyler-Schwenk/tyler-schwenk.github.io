@@ -93,6 +93,10 @@ A firing takes about a day to heat and up to a day to cool, the probe usually ge
 
 So after the probe's pulled, the page shows that firing as in progress for up to 6 more hours.
 
+Jude can move a firing's start or finish afterwards from the kiln page, like trimming off
+warm-up readings that aren't really part of it. Detection never moves a start, so his stays.
+A hot reading within 24 hours of the last reading he kept still reopens it, as above.
+
 Storing readings needs the `KILN_TOKEN` shared secret, and raw readings need an admin login. Status
 and firings are public. See [the API docs](../api.md#kiln).
 

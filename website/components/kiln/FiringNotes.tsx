@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import type { KilnCurvePoint } from "@/app/kiln/kilnApi";
 import { maxJumpMs, nearestPoint, toChartPoints } from "@/app/kiln/kilnCurve";
-import { formatDateTime, formatTemp } from "@/app/kiln/kilnFormat";
+import { formatDateTime, formatTemp, toLocalInput } from "@/app/kiln/kilnFormat";
 import {
   createKilnNote,
   deleteKilnNote,
@@ -12,10 +12,6 @@ import {
   type KilnNoteInput,
 } from "@/app/kiln/kilnJournalApi";
 import { ChoiceChips, JournalError, useJournalAction, VisibilityChips, type Choice } from "./JournalControls";
-
-/** how long a datetime-local value is: "2026-11-02T08:07". */
-const LOCAL_INPUT_LENGTH = 16;
-const MS_PER_MINUTE = 60_000;
 
 type TimeMode = "none" | "now" | "pick";
 
@@ -38,15 +34,6 @@ export function numberPinnedNotes(notes: KilnNote[]): Map<number, number> {
     .sort((a, b) => new Date(a.noted_at as string).getTime() - new Date(b.noted_at as string).getTime());
   return new Map(pinned.map((note, index) => [note.id, index + 1]));
 }
-
-/**
- * turns a moment into what a datetime-local input shows, in the viewer's timezone.
- *
- * @param {Date} when - the moment.
- * @returns {string} like "2026-11-02T08:07".
- */
-const toLocalInput = (when: Date): string =>
-  new Date(when.getTime() - when.getTimezoneOffset() * MS_PER_MINUTE).toISOString().slice(0, LOCAL_INPUT_LENGTH);
 
 /**
  * the add or edit form for a note: its text, when it's about, and who can see it.

@@ -45,6 +45,7 @@ function thumbnailPath(temps: Array<number | null>): string {
 export default function FiringCard({ firing }: { firing: KilnFiring }) {
   const [path, setPath] = useState("");
 
+  // reloads when jude moves the times too, since that changes which readings are in it
   useEffect(() => {
     let cancelled = false;
     fetchKilnCurve(firing.id, THUMBNAIL_POINTS)
@@ -56,7 +57,7 @@ export default function FiringCard({ firing }: { firing: KilnFiring }) {
     return () => {
       cancelled = true;
     };
-  }, [firing.id]);
+  }, [firing.id, firing.started_at, firing.ended_at]);
 
   const endTime = firing.ended_at ?? firing.last_reading_at;
   const durationMs = new Date(endTime).getTime() - new Date(firing.started_at).getTime();

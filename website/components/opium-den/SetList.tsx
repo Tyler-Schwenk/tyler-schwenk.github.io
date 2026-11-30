@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useState } from "react";
 import { formatDate, formatDuration, plural } from "@/app/admin/format";
-import { djByline, djSetPagePath, djSetThumbUrl, djSetTitle, djSetTrackId, type DjSet } from "@/app/opium-den/djApi";
+import { djSetPagePath, djSetThumbUrl, djSetTitle, djSetTrackId, type DjSet } from "@/app/opium-den/djApi";
 import type { DjSetTrace } from "@/components/opium-den/useDjSetTraces";
+import DjLink from "./DjLink";
 import EqBars from "./EqBars";
 import SetArt from "./SetArt";
 import SetTrace from "./SetTrace";
@@ -109,6 +110,7 @@ function TimeRuler({ longestS }: { longestS: number }) {
  * @param {DjSet} props.set - the set.
  * @param {DjSetTrace | undefined} props.trace - its waveform and chat, once they've started loading.
  * @param {number} props.longestS - the longest listed set's length, for the scale.
+ * @param {boolean} props.showDj - put a guest dj's name in front, linking to their page.
  * @param {boolean} props.current - it's the loaded track.
  * @param {boolean} props.playing - the player's playing.
  * @param {boolean} props.loading - the player's buffering.
@@ -121,6 +123,7 @@ function SetRow({
   set,
   trace,
   longestS,
+  showDj,
   current,
   playing,
   loading,
@@ -131,6 +134,7 @@ function SetRow({
   set: DjSet;
   trace: DjSetTrace | undefined;
   longestS: number;
+  showDj: boolean;
   current: boolean;
   playing: boolean;
   loading: boolean;
@@ -144,9 +148,7 @@ function SetRow({
   const overlayShown = current && (playing || loading);
   const description = set.description ?? "";
   const clipped = description.length > DESCRIPTION_CLAMP_CHARS || description.includes("\n");
-  const byline = djByline(set.dj);
-  const meta = byline ? [byline] : [];
-  meta.push(set.title ? formatDate(set.started_at) : "untitled set");
+  const meta = [set.title ? formatDate(set.started_at) : "untitled set"];
   if (trace?.messages) meta.push(plural(trace.messages.length, "msg"));
 
   return (
@@ -177,7 +179,14 @@ function SetRow({
           >
             {title}
           </Link>
-          <p className="mt-1 font-den-mono text-[11px] uppercase text-den-muted">{meta.join(" · ")}</p>
+          <p className="mt-1 font-den-mono text-[11px] uppercase text-den-muted">
+            {set.dj && showDj && (
+              <>
+                <DjLink dj={set.dj} /> ·{" "}
+              </>
+            )}
+            {meta.join(" · ")}
+          </p>
           {set.description && (
             <>
               <p className={`mt-1.5 text-[13px] leading-snug text-den-muted ${open ? "whitespace-pre-line" : "line-clamp-2"}`}>
@@ -227,6 +236,8 @@ function SetRow({
  * @param {number} props.positionS - where playback is in the loaded track.
  * @param {(set: DjSet) => void} props.onToggle - play or pause a set.
  * @param {(set: DjSet, seconds: number) => void} props.onSeek - play a set from a point.
+ * @param {string} [props.heading] - the section's heading.
+ * @param {boolean} [props.showDj] - put guest djs' names on their sets. off on a dj's own page, where they're all theirs.
  * @returns {JSX.Element} the list.
  */
 export default function SetList({
@@ -238,6 +249,8 @@ export default function SetList({
   positionS,
   onToggle,
   onSeek,
+  heading = "Past sets",
+  showDj = true,
 }: {
   sets: DjSet[];
   traces: Record<number, DjSetTrace>;
@@ -247,12 +260,14 @@ export default function SetList({
   positionS: number;
   onToggle: (set: DjSet) => void;
   onSeek: (set: DjSet, seconds: number) => void;
+  heading?: string;
+  showDj?: boolean;
 }) {
   const longestS = Math.max(0, ...sets.map((set) => set.duration_s));
 
   return (
     <section className={`mt-20 ${TRACE_SCALE}`}>
-      <h2 className="text-[2.5rem] font-extrabold leading-none tracking-[-0.045em] sm:text-[2.75rem]">Past sets</h2>
+      <h2 className="text-[2.5rem] font-extrabold leading-none tracking-[-0.045em] sm:text-[2.75rem]">{heading}</h2>
       <div className="mt-5">
         <Stats sets={sets} traces={traces} />
       </div>
@@ -275,6 +290,7 @@ export default function SetList({
                 set={set}
                 trace={traces[set.id]}
                 longestS={longestS}
+                showDj={showDj}
                 current={current}
                 playing={current && playing}
                 loading={current && loading}

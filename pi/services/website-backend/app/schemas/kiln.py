@@ -183,17 +183,28 @@ def clean_optional_text(value: str | None) -> str | None:
 
 class KilnFiringUpdate(BaseModel):
     """
-    Jude's name and description for a firing. Only the fields sent change, and null or
-    blank clears one.
+    Jude's changes to a firing: its name and description, and where it starts and finishes.
+    Only the fields sent change. Null or blank clears the name or description, but the times
+    can't be null.
     """
     name: str | None = Field(default=None, max_length=MAX_KILN_FIRING_NAME_LENGTH)
     description: str | None = Field(default=None, max_length=MAX_KILN_NOTE_LENGTH)
+    started_at: datetime | None = None
+    ended_at: datetime | None = None
 
     @field_validator("name", "description")
     @classmethod
     def trim(cls, value: str | None) -> str | None:
         """Trims the text, and makes blank mean cleared."""
         return clean_optional_text(value)
+
+    @field_validator("started_at", "ended_at")
+    @classmethod
+    def check_time(cls, value: datetime | None) -> datetime:
+        """Rejects null, since a firing always has a start, and a finished one a finish."""
+        if value is None:
+            raise ValueError("a firing's start or finish can't be null -- send a time, or leave it out to keep it")
+        return value
 
 
 class KilnNoteCreate(BaseModel):

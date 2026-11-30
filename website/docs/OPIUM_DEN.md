@@ -16,6 +16,9 @@ The opium den is the music section. It has two parts sharing one layout and look
     chat replaying as it plays.
   - `/opium-den/live/alerts`: signing up for an email when we go live (Tyler or a guest
     DJ), and where those emails' unsubscribe links land.
+  - `/opium-den/live/dj?name=<handle>`: a guest DJ's page: their photo, bio, links and sets.
+  - `/opium-den/live/guest`: the guest DJ booth, where guest DJs log in. With `/join` (asking
+    to be one) and `/guide` (the setup guide) under it.
 - `/opium-den/set?id=` is where set pages used to be. It forwards to the same set under
   `/opium-den/live/set`, since links to it were already shared.
 
@@ -73,20 +76,23 @@ tab's visible). Then the Listen links.
 and every session is recorded and shows up here as a past set once it ends. The pipeline
 (rekordbox, butt, icecast, recording) is in `pi/docs/services/dj-stream.md`.
 
-**Guest DJs**: friends (Tommy, aka Tracepoint) can stream here too, one DJ at a time.
+**Guest DJs**: friends can stream here too, one DJ at a time (Guest DJs below).
 Tyler's own stream and sets carry no DJ name, same as ever; a guest's (`dj` on the status
-and the set, `DjGuest` in `djApi.ts`) are named wherever they show (`djByline`):
+and the set, `DjGuest` in `djApi.ts`) are named wherever they show, and where there's room
+the name links to their page (`DjLink`):
 
 - the status line (`LiveStatus`): "Live now · Tracepoint on the decks · on air for ..."
-- the live monitor's readout: "dj Tracepoint"
-- set rows and the set page's header line, first: "Tracepoint · Nov 18, ..."
+- the live monitor's readout: "dj Tracepoint", linked
+- set rows and the set page's header line, first and linked: "Tracepoint · Nov 18, ..."
+  (not on a DJ's own page, where every set is theirs)
 - the player: "Tracepoint live now" under the stream, "Tracepoint · date" under a set
 - their photo stands in for the cover (`djSetThumbUrl`, `djLiveThumbUrl`) on their sets
   and their live stream until one's uploaded; it isn't zoomable like a real cover
 - their bio shows under "about this set" on their sets' pages, after the description,
   with their name in front
 
-They manage their profile and sets from `/guest-dj` (`website/docs/ADMIN.md#guest-dj-page`).
+Under the sets, "Guest DJs" (`GuestDjsSection`) lists every approved guest who's on, each
+linking to their page, with the way in for DJs: ask to join, DJ login, setup guide.
 
 - **Header**: an "Opium Den" back link, "Live from the den." and a line on what it is.
 - **Live monitor** (`LiveHero`): the way into the room.
@@ -243,11 +249,54 @@ alert emails point.
 The backend side (`/dj/chat`, limits, moderation) is in
 `pi/docs/api.md#dj-stream`.
 
+## Guest DJs
+
+How someone becomes a guest DJ, and what's on the server side, is in
+`pi/docs/services/dj-stream.md#guest-djs`. The pages:
+
+- **Asking to join** (`/opium-den/live/guest/join`, `GuestJoinForm`): DJ name, handle,
+  email, password and a note for Tyler. The handle follows the name (lowercased, dashes for
+  anything else) until they type their own, and is checked against the backend's rule as
+  they type. Once sent it says what happens next: Tyler approves, they get an email, then
+  log in with their handle.
+- **The setup guide** (`/opium-den/live/guest/guide`): a static page walking a new guest
+  through Tailscale, getting their master into butt (Windows with rekordbox, Mac with
+  BlackHole, other software), butt's settings, checking it works, what they can do while on,
+  and troubleshooting. It's generic: their own stream password and Tailscale invite are in
+  their booth, which it points to. The server address and port come from `DJ_STREAM_SERVER`
+  in `djApi.ts`.
+- **The booth** (`/opium-den/live/guest`, `GuestBooth`): a den-styled login (handle and
+  password, JWT from `POST /dj/guests/login` kept under `djGuestToken`, with "Ask to join"
+  for anyone who isn't one yet), then, under the den's header with a link to their page and
+  Log out, a dark console of the admin page's cards:
+  - whether they're on air, someone else is (one DJ at a time, so they wait), or nobody is
+  - "Your stream" (`GuestStreamCard`): Tyler's Tailscale invite (or that it's coming), and
+    butt's server settings with copy buttons: address, port, their mount, their stream
+    password (hidden until shown) and user. "New stream password" makes another.
+  - while they're on air, the "On air now" card for the live set's cover
+  - live alerts (`GuestAlertsPanel`): how many it'll go to, and the form, usable only while
+    they're on air, once per set (the backend enforces both)
+  - "Your page" (`GuestProfileCard`): photo, DJ name, a bit about them, up to six links, and
+    their email (only Tyler sees it), saved together
+  - changing their login password (current one, then the new one twice); a forgotten one is
+    reset by Tyler from the admin page
+  - their sets, as the DJ tab's cards (cover, title, description, play, delete)
+
+  The cards run inside an `AdminFetchContext` holding the guest's token, so every request
+  carries their login and the backend decides what they can touch
+  (`pi/docs/api.md#dj-stream`). Kept out of search engines. The player bar stays on, like
+  the rest of the den.
+- **A DJ's page** (`/opium-den/live/dj?name=<handle>`, `DjProfile`): their photo, name,
+  bio and links, then their sets as the live section's to-scale list ("Sets", without the
+  DJ's name on each), playing through the shared player. It reads the handle on the client
+  and polls once a minute, so new DJs and sets need no rebuild.
+- `/guest-dj` is where the booth used to be; it forwards to `/opium-den/live/guest`.
+
 ## Live Alerts
 
 People can sign up for an email when we go live ("Get an email when we go live"). Alerts
 are never automatic: Tyler writes and sends each one from the admin page's DJ tab, or a
-guest DJ from their `/guest-dj` page while they're on (`website/docs/ADMIN.md`). The
+guest DJ from their booth while they're on (Guest DJs below). The
 backend, the emails and the mail setup are in `pi/docs/services/dj-stream.md#live-alerts`.
 
 - **Signup** (`AlertSignup`): an email box and "Sign up", with a line saying it's only
@@ -365,6 +414,11 @@ along the bottom of every other page.
 | `website/app/opium-den/live/room/page.tsx` | The live room's page and metadata |
 | `website/app/opium-den/live/set/page.tsx` | The set page and its metadata |
 | `website/app/opium-den/live/alerts/page.tsx` | The live alerts page and its metadata |
+| `website/app/opium-den/live/dj/page.tsx` | A guest DJ's page and its metadata |
+| `website/app/opium-den/live/guest/page.tsx` | The guest DJ booth's page (kept out of search engines) |
+| `website/app/opium-den/live/guest/join/page.tsx` | Asking to be a guest DJ |
+| `website/app/opium-den/live/guest/guide/page.tsx` | The guest DJ setup guide (all static) |
+| `website/app/guest-dj/page.tsx`, `layout.tsx` | Forwards the booth's old address |
 | `website/app/opium-den/set/page.tsx` | Forwards old `/opium-den/set?id=` links to the set page |
 | `website/components/opium-den/DenPlayerProvider.tsx` | The site's shared player (`useDenPlayer`), the player bar, and `useCoverPlayerBar` and `useMinimizePlayer` for full views |
 | `website/components/opium-den/LiveSectionLink.tsx` | The den's link over to the live section, with the live status |
@@ -405,6 +459,15 @@ along the bottom of every other page.
 | `website/components/opium-den/useDjRoom.ts` | Keeps you in the live room (check-ins to `/dj/room`) and gets who's in it |
 | `website/components/opium-den/AlertSignup.tsx` | The live alerts signup: a link that opens an email box |
 | `website/components/opium-den/AlertsLanding.tsx` | The alerts page: unsubscribes from an email's link, or the signup |
+| `website/components/opium-den/DjLink.tsx` | A guest DJ's name linking to their page, for bylines |
+| `website/components/opium-den/DjProfile.tsx` | A guest DJ's page: header, links and their sets |
+| `website/components/opium-den/GuestDjsSection.tsx` | The live section's guest DJ list and the way in for DJs |
+| `website/components/opium-den/GuestJoinForm.tsx` | The join form, and what happens next once it's sent |
+| `website/components/opium-den/DenForm.tsx` | Den-styled form pieces (`DEN_INPUT_CLASS`, `DenField`, `DenButton`) for the join form and the booth's login |
+| `website/components/opium-den/GuestBooth.tsx` | The booth: login, header, on air card, password card, and the console's layout |
+| `website/components/opium-den/GuestStreamCard.tsx` | The booth's "Your stream": Tailscale invite and butt's settings |
+| `website/components/opium-den/GuestProfileCard.tsx` | The booth's "Your page": photo, name, bio, links, email |
+| `website/app/admin/DjGuestsPanel.tsx` | The DJ tab's guest DJs: approve or turn down requests, invites, on or off, password reset |
 | `website/app/opium-den/djApi.ts` | Types, fetchers, urls and limits for the `/dj` endpoints (chat, covers, live alerts, guest DJs), the live section's paths, and sets and the stream as player tracks (`djSetTrack`, `djLiveTrack`), shared with the admin tab |
 
 Times and lengths are formatted with `parseBackendTime`, `formatDate`, `formatDuration`

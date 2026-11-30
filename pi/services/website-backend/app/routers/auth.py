@@ -34,6 +34,19 @@ def verify_password(plain: str, hashed: str) -> bool:
     return bcrypt.checkpw(plain.encode(), hashed.encode())
 
 
+def hash_password(plain: str) -> str:
+    """
+    Hashes a password for storing, so only the hash is ever kept.
+
+    Args:
+        plain: The password.
+
+    Returns:
+        str: Its bcrypt hash, salted.
+    """
+    return bcrypt.hashpw(plain.encode(), bcrypt.gensalt()).decode()
+
+
 def create_access_token(subject: str, scope: str | None = None) -> str:
     """
     Create a signed JWT for a login.

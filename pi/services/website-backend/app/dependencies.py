@@ -13,7 +13,8 @@ token as no token, so a stale login never breaks the public page.
 
 Admin tokens are checked against the secret only. Kiln editor and guest dj tokens also
 look their login up, so removing a kiln login (scripts/create_kiln_editor.py --remove) or
-turning a guest off (scripts/create_dj_guest.py --disable) works straight away.
+turning a guest off (the admin DJ tab, or scripts/create_dj_guest.py --disable) works
+straight away.
 """
 
 from dataclasses import dataclass

@@ -1,9 +1,11 @@
 <!--
   icecast config for the live dj stream. entrypoint.sh fills in the passwords.
   the only listeners are the website backend (its recorder, its live meter, and its
-  public relay at /dj/live), so the limits are small. tyler streams to /live with the
-  global source password; each guest dj gets their own mount and password, which
-  entrypoint.sh writes in from ICECAST_GUEST_MOUNTS. see pi/docs/services/dj-stream.md
+  public relay at /dj/live), so the limits are small. tyler streams to /live with his
+  own password, set right here. every other mount is a guest dj's (their handle), and
+  icecast asks the website backend whether the password's right for it, so a guest
+  approved on the site can stream without this file changing. see
+  pi/docs/services/dj-stream.md
 -->
 <icecast>
     <location>fart-pi</location>
@@ -31,9 +33,24 @@
         <admin-password>__ADMIN_PASSWORD__</admin-password>
     </authentication>
 
-    <!-- a mount per guest dj: only their password works on it, and the global source
-         password doesn't. filled in by entrypoint.sh, empty with no guests -->
-__GUEST_MOUNTS__
+    <!-- tyler's mount: his password, checked here, so /live works even with the
+         backend down, and no guest's password works on it -->
+    <mount type="normal">
+        <mount-name>/live</mount-name>
+        <username>source</username>
+        <password>__SOURCE_PASSWORD__</password>
+    </mount>
+
+    <!-- every other mount: icecast posts the mount and password to the backend
+         (POST /dj/guests/stream-auth on the docker network), which answers with the
+         icecast-auth-user: 1 header when it's an active guest's own mount and password.
+         the global source password doesn't work on these -->
+    <mount type="default">
+        <authentication type="url">
+            <option name="stream_auth" value="http://website-backend-api:8000/dj/guests/stream-auth"/>
+            <option name="auth_header" value="icecast-auth-user: 1"/>
+        </authentication>
+    </mount>
 
     <hostname>localhost</hostname>
 

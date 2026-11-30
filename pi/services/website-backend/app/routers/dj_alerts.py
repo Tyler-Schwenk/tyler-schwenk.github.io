@@ -4,7 +4,7 @@ DJ alerts router -- emails telling people the dj stream's live.
 Anyone can sign up from the live room with just an email address, and they're on the
 list straight away, no confirmation email. The admin can see everyone on the admin page
 and take off anyone who shouldn't be there. Alerts never go out on their own: the admin writes one on the admin page's DJ tab and sends it, or a guest dj
-does from their /guest-dj page, once per set and only while they're on air. Guests never
+does from their booth (/opium-den/live/guest), once per set and only while they're on air. Guests never
 see who's on the list. Sending one while a set's recording also makes its subject and
 message that set's title and description, since they're usually the same thing (editable
 later like any set). Every email is html styled like the den with a plain text fallback

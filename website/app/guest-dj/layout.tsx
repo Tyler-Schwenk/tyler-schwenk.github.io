@@ -1,27 +1,19 @@
-import type { Metadata, Viewport } from "next";
+import type { Metadata } from "next";
 import type { ReactNode } from "react";
-
-// the admin page's dark background, all the way to the edges like it
-const GUEST_DJ_BACKGROUND_CSS = "html, body { background: #020617; }";
 
 export const metadata: Metadata = {
   title: "Guest DJ",
   robots: { index: false, follow: false },
 };
 
-export const viewport: Viewport = {
-  themeColor: "#020617",
-};
-
 /**
- * Layout for /guest-dj: the admin page's dark background, kept out of search engines.
- * @param props.children - The guest dj page.
+ * layout for /guest-dj, which only sends people on to the booth's new address. kept out
+ * of search engines.
+ *
+ * @param {object} props
+ * @param {ReactNode} props.children - the redirect page.
+ * @returns {JSX.Element} the page.
  */
-export default function GuestDjLayout({ children }: { children: ReactNode }) {
-  return (
-    <>
-      <style>{GUEST_DJ_BACKGROUND_CSS}</style>
-      {children}
-    </>
-  );
+export default function OldGuestDjLayout({ children }: { children: ReactNode }) {
+  return children;
 }

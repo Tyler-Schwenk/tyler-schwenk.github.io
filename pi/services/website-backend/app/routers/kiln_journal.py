@@ -26,7 +26,7 @@ from app.dependencies import (
     require_kiln_editor,
 )
 from app.image_utils import delete_photo_files, store_photo
-from app.kiln_firings import utc_naive
+from app.kiln_firings import FiringTimesError, retime_firing, utc_naive
 from app.models import KilnEditor, KilnFiring, KilnNote, KilnPhoto
 from app.rate_limit import LOGIN_RATE_LIMIT, limiter
 from app.routers.auth import create_access_token, verify_password
@@ -133,25 +133,42 @@ def login(
 @router.patch("/firings/{firing_id}", response_model=KilnFiringRead, dependencies=[Depends(require_kiln_editor)])
 def update_firing(firing_id: int, changes: KilnFiringUpdate, db: Session = Depends(get_db)) -> KilnFiring:
     """
-    Names or describes a firing, during it or after. Kiln editor only. Both are public.
+    Names or describes a firing, or moves its start or finish. Kiln editor only. All public.
+
+    Moving the times only changes the range the curve is drawn from, never the readings, so
+    it can always be moved back.
 
     Args:
         firing_id: The firing's id.
-        changes: Only the fields sent change. Null or blank clears one.
+        changes: Only the fields sent change. Null or blank clears the name or description.
         db: Database session.
 
     Returns:
-        KilnFiringRead: The firing as it is now.
+        KilnFiringRead: The firing as it is now, with its peak redone if the times moved.
 
     Raises:
-        HTTPException: 404 if there's no firing with that id.
+        HTTPException: 404 if there's no firing with that id, 409 for a finish on a firing
+            that's still going, 422 if the times don't work (see retime_firing).
     """
     firing = _get_firing(db, firing_id)
-    for field, value in changes.model_dump(exclude_unset=True).items():
+    fields = changes.model_dump(exclude_unset=True)
+    started_at = fields.pop("started_at", None)
+    ended_at = fields.pop("ended_at", None)
+    if ended_at is not None and firing.ended_at is None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="this firing's still going, so it has no finish to move yet -- try again once it's done",
+        )
+    if started_at is not None or ended_at is not None:
+        try:
+            retime_firing(db, firing, started_at, ended_at)
+        except FiringTimesError as error:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error)) from error
+    for field, value in fields.items():
         setattr(firing, field, value)
     db.commit()
     db.refresh(firing)
-    logger.info(f"kiln journal: updated firing {firing_id}'s name or description")
+    logger.info(f"kiln journal: updated firing {firing_id}: {', '.join(changes.model_fields_set)}")
     return firing
 
 

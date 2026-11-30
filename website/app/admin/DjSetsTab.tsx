@@ -15,6 +15,7 @@ import {
 import { usePoll } from "@/lib/usePoll";
 import { adminRequest, errorMessage, jsonBody, useAdminData, useAdminFetch, type AdminData } from "./adminApi";
 import DjAlertsPanel from "./DjAlertsPanel";
+import DjGuestsPanel from "./DjGuestsPanel";
 import RoomPhotosPanel from "./RoomPhotosPanel";
 import { formatBytes, formatDate, formatDuration, plural } from "./format";
 import { Badge, Button, Card, DropZone, FlashMessage, INPUT_CLASS, Muted, Toolbar, useFlash } from "./ui";
@@ -24,9 +25,10 @@ import { Badge, Button, Card, DropZone, FlashMessage, INPUT_CLASS, Muted, Toolba
  * set on air right now (give it a cover while it's going), the live room's recent chat,
  * to delete anything that shouldn't be there, and every set the live stream recorded,
  * which all show in the live section as soon as they end. Name, describe and cover the
- * keepers, delete the trainwrecks. Guest djs' sets are marked with their name.
+ * keepers, delete the trainwrecks. Guest djs' sets are marked with their name, and guest
+ * djs themselves (requests to approve, logins to turn off) have their own card.
  *
- * The on air card and the set list are shared with the guest dj page (/guest-dj), which
+ * The on air card and the set list are shared with the guest dj booth (/opium-den/live/guest), which
  * shows them for just that guest's sets. Both go through useAdminFetch, so they send
  * whichever login the page provides.
  */
@@ -356,6 +358,7 @@ export default function DjSetsTab() {
     <div>
       <OnAirCard />
       <DjAlertsPanel onLabelledSet={sets.reload} />
+      <DjGuestsPanel />
       <ChatModeration />
       <RoomPhotosPanel />
       <DjSetList sets={sets} />

@@ -212,25 +212,24 @@ export default function KilnConsole() {
   const liveFiringId = status?.firing?.id ?? null;
   const shownFiringId = selectedId ?? liveFiringId;
 
-  usePollTask(
-    () => {
-      if (shownFiringId === null) {
-        setCurve(null);
-        return;
-      }
-      fetchKilnCurve(shownFiringId)
-        .then((next) => {
-          setCurve(next);
-          setCurveMissing(false);
-        })
-        .catch((error) => {
-          console.warn(`couldn't load the curve for firing ${shownFiringId}:`, error);
-          setCurveMissing(true);
-        });
-    },
-    CURVE_POLL_MS,
-    shownFiringId,
-  );
+  /** loads the shown firing's curve, on the poll and right after its times move. */
+  const loadCurve = () => {
+    if (shownFiringId === null) {
+      setCurve(null);
+      return;
+    }
+    fetchKilnCurve(shownFiringId)
+      .then((next) => {
+        setCurve(next);
+        setCurveMissing(false);
+      })
+      .catch((error) => {
+        console.warn(`couldn't load the curve for firing ${shownFiringId}:`, error);
+        setCurveMissing(true);
+      });
+  };
+
+  usePollTask(loadCurve, CURVE_POLL_MS, shownFiringId);
 
   const shownCurve = curve && curve.firing.id === shownFiringId ? curve : null;
   const shownFiring = shownCurve?.firing ?? status?.firing ?? null;
@@ -256,14 +255,18 @@ export default function KilnConsole() {
   const mainLabel = isLiveView || !shownFiring ? "This firing" : firingLabel(shownFiring, true);
 
   /**
-   * puts a just-saved name or description on the page right away, rather than waiting for
-   * the next poll.
+   * puts a just-saved firing on the page right away, rather than waiting for the next poll.
+   * moved times change which readings are in it, so those reload the curve too.
    *
    * @param {KilnFiring} updated - the firing as saved.
    */
   const applyFiringUpdate = (updated: KilnFiring) => {
+    const timesMoved =
+      shownCurve !== null &&
+      (shownCurve.firing.started_at !== updated.started_at || shownCurve.firing.ended_at !== updated.ended_at);
     setCurve((previous) => (previous && previous.firing.id === updated.id ? { ...previous, firing: updated } : previous));
     setFirings((previous) => previous.map((firing) => (firing.id === updated.id ? updated : firing)));
+    if (timesMoved) loadCurve();
   };
 
   const auth = useAdminAuth(KILN_TOKEN_KEY, KILN_LOGIN_PATH);
