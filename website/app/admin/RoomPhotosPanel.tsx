@@ -44,7 +44,7 @@ export default function RoomPhotosPanel() {
             <li key={photo.id} className="flex flex-col items-center gap-1.5">
               {/* eslint-disable-next-line @next/next/no-img-element -- a static export can't optimize images from the pi */}
               <img src={djRoomPhotoUrl(photo.id)} alt="" className="aspect-square w-full rounded object-cover" />
-              <span className="text-xs text-slate-500">{formatDate(photo.created_at)}</span>
+              <span className="text-xs text-den-faint">{formatDate(photo.created_at)}</span>
               <Button size="sm" variant="danger" onClick={() => remove(photo)}>
                 Remove
               </Button>

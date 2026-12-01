@@ -14,7 +14,7 @@ import {
 } from "@/app/admin/adminApi";
 import { GuestAlertsPanel } from "@/app/admin/DjAlertsPanel";
 import { DjSetList, OnAirCard, useDjSets } from "@/app/admin/DjSetsTab";
-import { Button, Card, Field, FlashMessage, INPUT_CLASS, Muted, useFlash } from "@/app/admin/ui";
+import { Button, Card, Field, FlashMessage, Muted, UiLookProvider, useFlash, useInputClass } from "@/app/admin/ui";
 import {
   DJ_GUEST_PASSWORD_MIN_LENGTH,
   DJ_GUEST_LOGIN_PATH,
@@ -85,11 +85,11 @@ function StatusCard({ status, me }: { status: DjStreamStatus | null; me: DjGuest
 
   if (status.live && status.dj?.id === me.id) {
     return (
-      <Card className="mb-4 border-orange-500/50 p-3 text-sm">
-        <p className="font-semibold text-orange-400">You&apos;re on air.</p>
-        <p className="mt-1 text-slate-400">
+      <Card className="mb-4 border-den-accent p-3 text-sm">
+        <p className="font-semibold text-den-accent-soft">You&apos;re on air.</p>
+        <p className="mt-1 text-den-muted">
           It&apos;s recording, and people can listen in the{" "}
-          <Link href={LIVE_ROOM_PATH} className="text-slate-200 underline">
+          <Link href={LIVE_ROOM_PATH} className="text-den-ink underline">
             live room
           </Link>
           . Give it a cover and send an alert below.
@@ -102,8 +102,8 @@ function StatusCard({ status, me }: { status: DjStreamStatus | null; me: DjGuest
     const who = status.dj?.name ?? "Someone";
     return (
       <Card className="mb-4 p-3 text-sm">
-        <p className="font-semibold text-slate-100">{who}&apos;s on air right now.</p>
-        <p className="mt-1 text-slate-400">
+        <p className="font-semibold text-den-ink">{who}&apos;s on air right now.</p>
+        <p className="mt-1 text-den-muted">
           One dj at a time. butt can&apos;t connect until they stop, and it keeps trying, so you go on as soon as they&apos;re done.
         </p>
       </Card>
@@ -112,8 +112,8 @@ function StatusCard({ status, me }: { status: DjStreamStatus | null; me: DjGuest
 
   return (
     <Card className="mb-4 p-3 text-sm">
-      <p className="font-semibold text-slate-100">Off air.</p>
-      <p className="mt-1 text-slate-400">Play something and butt goes live on its own; this page shows it within a few seconds.</p>
+      <p className="font-semibold text-den-ink">Off air.</p>
+      <p className="mt-1 text-den-muted">Play something and butt goes live on its own; this page shows it within a few seconds.</p>
     </Card>
   );
 }
@@ -170,6 +170,7 @@ function BoothOnboarding({ me, played }: { me: DjGuestMe; played: boolean }) {
  * @returns {JSX.Element} the card.
  */
 function PasswordCard() {
+  const inputClass = useInputClass();
   const adminFetch = useAdminFetch();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
@@ -207,14 +208,14 @@ function PasswordCard() {
   return (
     <Card className="mb-4 p-3">
       <details>
-        <summary className="cursor-pointer text-sm font-semibold text-slate-100">Change your login password</summary>
+        <summary className="cursor-pointer text-sm font-semibold text-den-ink">Change your login password</summary>
         <form onSubmit={save} className="mt-3 flex flex-col gap-3">
           <Field label="Current password" htmlFor="guest-current-password">
             <input
               id="guest-current-password"
               type="password"
               autoComplete="current-password"
-              className={INPUT_CLASS}
+              className={inputClass}
               value={current}
               onChange={(event) => setCurrent(event.target.value)}
             />
@@ -224,7 +225,7 @@ function PasswordCard() {
               id="guest-new-password"
               type="password"
               autoComplete="new-password"
-              className={INPUT_CLASS}
+              className={inputClass}
               value={next}
               onChange={(event) => setNext(event.target.value)}
             />
@@ -234,7 +235,7 @@ function PasswordCard() {
               id="guest-new-password-again"
               type="password"
               autoComplete="new-password"
-              className={INPUT_CLASS}
+              className={inputClass}
               value={again}
               onChange={(event) => setAgain(event.target.value)}
             />
@@ -250,7 +251,7 @@ function PasswordCard() {
             {saving ? "Changing..." : "Change password"}
           </Button>
         </form>
-        <p className="mt-2 text-xs text-slate-500">Forgot it? Ask Tyler, he can reset it.</p>
+        <p className="mt-2 text-xs text-den-faint">Forgot it? Ask Tyler, he can reset it.</p>
         <FlashMessage flash={flash} />
       </details>
     </Card>
@@ -259,7 +260,7 @@ function PasswordCard() {
 
 /**
  * everything once they're logged in: the den's header with their name, then the console
- * (the DJ admin page's dark cards): on air or not, their stream setup, the live set's cover
+ * (the DJ admin page's cards, in the den's look): on air or not, their stream setup, the live set's cover
  * and alert, their page, their password, and their sets. for tyler (the admin login) it's
  * the same, plus a link to the dj admin, and without the password card: his is the admin's.
  *
@@ -299,7 +300,7 @@ function Booth({ onLogout, asAdmin }: { onLogout: () => void; asAdmin: boolean }
 
       {me && sets.data && <BoothOnboarding me={me} played={hasSet || onAir} />}
 
-      <div className="mt-8 rounded-2xl bg-slate-950 p-3 text-slate-100 sm:p-5">
+      <div className="mt-8">
         {!me && <Muted>{profile.error ?? "Loading your profile..."}</Muted>}
         {me && (
           <>
@@ -309,7 +310,7 @@ function Booth({ onLogout, asAdmin }: { onLogout: () => void; asAdmin: boolean }
             <GuestAlertsPanel name={me.name} onAir={onAir} onLabelledSet={sets.reload} />
             <GuestProfileCard me={me} onChange={replaceMe} />
             {!asAdmin && <PasswordCard />}
-            <h2 className="mb-2 text-sm font-semibold text-slate-100">Your sets</h2>
+            <h2 className="mb-3 mt-10 text-2xl font-bold tracking-tight">Your sets</h2>
             <DjSetList sets={sets} guestId={me.id} />
           </>
         )}
@@ -338,17 +339,19 @@ export default function GuestBooth() {
   const ready = dj.ready && admin.ready;
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 pb-16 pt-24 sm:px-8 sm:pt-28">
-      {ready && !adminFetch && (
-        <BoothHeader>
-          <GuestEntry onToken={dj.storeToken} />
-        </BoothHeader>
-      )}
-      {ready && adminFetch && (
-        <AdminFetchContext.Provider value={adminFetch}>
-          <Booth onLogout={logout} asAdmin={Boolean(admin.token)} />
-        </AdminFetchContext.Provider>
-      )}
-    </main>
+    <UiLookProvider value="den">
+      <main className="mx-auto w-full max-w-5xl px-4 pb-16 pt-24 sm:px-8 sm:pt-28">
+        {ready && !adminFetch && (
+          <BoothHeader>
+            <GuestEntry onToken={dj.storeToken} />
+          </BoothHeader>
+        )}
+        {ready && adminFetch && (
+          <AdminFetchContext.Provider value={adminFetch}>
+            <Booth onLogout={logout} asAdmin={Boolean(admin.token)} />
+          </AdminFetchContext.Provider>
+        )}
+      </main>
+    </UiLookProvider>
   );
 }

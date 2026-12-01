@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { adminRequest, errorMessage, jsonBody, useAdminFetch } from "@/app/admin/adminApi";
-import { Button, Card, DropZone, Field, FlashMessage, INPUT_CLASS, useFlash } from "@/app/admin/ui";
+import { Button, Card, DropZone, Field, FlashMessage, useFlash, useInputClass } from "@/app/admin/ui";
 import {
   DJ_GUEST_BIO_MAX_LENGTH,
   DJ_GUEST_LINK_LABEL_MAX_LENGTH,
@@ -83,7 +83,7 @@ function ProfilePhoto({ me, onChange }: { me: DjGuestMe; onChange: (me: DjGuestM
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-3">
         {me.photo_id === null ? (
-          <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-slate-800 text-xs text-slate-500">
+          <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-den-bg text-xs text-den-faint">
             No photo
           </div>
         ) : (
@@ -125,17 +125,18 @@ function ProfilePhoto({ me, onChange }: { me: DjGuestMe; onChange: (me: DjGuestM
  * @returns {JSX.Element} the editor.
  */
 function LinksEditor({ links, onChange }: { links: DjGuestLink[]; onChange: (links: DjGuestLink[]) => void }) {
+  const inputClass = useInputClass();
   const edit = (index: number, field: keyof DjGuestLink, value: string) =>
     onChange(links.map((link, i) => (i === index ? { ...link, [field]: value } : link)));
 
   return (
     <div className="flex flex-col gap-2">
-      <span className="text-sm font-medium text-slate-300">Links</span>
+      <span className="text-sm font-medium text-den-muted">Links</span>
       {links.map((link, index) => (
         <div key={index} className="flex flex-col gap-2 sm:flex-row">
           <input
             aria-label={`Link ${index + 1} label`}
-            className={`${INPUT_CLASS} sm:w-40`}
+            className={`${inputClass} sm:w-40`}
             value={link.label}
             onChange={(event) => edit(index, "label", event.target.value)}
             placeholder="SoundCloud"
@@ -143,7 +144,7 @@ function LinksEditor({ links, onChange }: { links: DjGuestLink[]; onChange: (lin
           />
           <input
             aria-label={`Link ${index + 1} address`}
-            className={INPUT_CLASS}
+            className={inputClass}
             value={link.url}
             onChange={(event) => edit(index, "url", event.target.value)}
             placeholder="soundcloud.com/you"
@@ -175,6 +176,7 @@ function LinksEditor({ links, onChange }: { links: DjGuestLink[]; onChange: (lin
  * @returns {JSX.Element} the card.
  */
 export default function GuestProfileCard({ me, onChange }: { me: DjGuestMe; onChange: (me: DjGuestMe) => void }) {
+  const inputClass = useInputClass();
   const adminFetch = useAdminFetch();
   const [draft, setDraft] = useState<ProfileDraft>(() => draftFrom(me));
   const [saving, setSaving] = useState(false);
@@ -202,8 +204,8 @@ export default function GuestProfileCard({ me, onChange }: { me: DjGuestMe; onCh
   return (
     <Card className="mb-4 flex flex-col gap-3 p-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-sm font-semibold text-slate-100">Your page</h2>
-        <Link href={djProfilePath(me.handle)} className="text-xs text-slate-400 underline hover:text-slate-200">
+        <h2 className="text-sm font-semibold text-den-ink">Your page</h2>
+        <Link href={djProfilePath(me.handle)} className="text-xs text-den-muted underline hover:text-den-accent-soft">
           See it
         </Link>
       </div>
@@ -212,7 +214,7 @@ export default function GuestProfileCard({ me, onChange }: { me: DjGuestMe; onCh
         <Field label="DJ name" htmlFor="guest-name">
           <input
             id="guest-name"
-            className={INPUT_CLASS}
+            className={inputClass}
             value={draft.name}
             onChange={(event) => update({ name: event.target.value })}
             maxLength={DJ_GUEST_NAME_MAX_LENGTH}
@@ -221,7 +223,7 @@ export default function GuestProfileCard({ me, onChange }: { me: DjGuestMe; onCh
         <Field label="About you" htmlFor="guest-bio">
           <textarea
             id="guest-bio"
-            className={`${INPUT_CLASS} min-h-24 resize-y`}
+            className={`${inputClass} min-h-24 resize-y`}
             value={draft.bio}
             onChange={(event) => update({ bio: event.target.value })}
             placeholder="On your page, and under your sets' descriptions."
@@ -233,7 +235,7 @@ export default function GuestProfileCard({ me, onChange }: { me: DjGuestMe; onCh
           <input
             id="guest-email"
             type="email"
-            className={INPUT_CLASS}
+            className={inputClass}
             value={draft.email}
             onChange={(event) => update({ email: event.target.value })}
             autoComplete="email"

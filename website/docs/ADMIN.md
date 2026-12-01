@@ -46,7 +46,7 @@ Dark slate with an orange accent, matching the gallery pages.
 | `website/app/admin/page.tsx` | Shell: login gate, `TABS`, hash-routed tab switching, header and bottom bar |
 | `website/app/admin/layout.tsx` | Title, `noindex`, `viewport-fit=cover`, dark page background |
 | `website/app/admin/adminApi.ts` | `createAdminFetch` (adds the JWT, logs out on 401, turns failures into `AdminRequestError`s with readable messages), `adminRequest`, `useAdminData` (load on mount, `reload`, `setData`), `delay`, `AdminFetchContext` / `useAdminFetch` |
-| `website/app/admin/ui.tsx` | Shared building blocks: `Button`, `Field`, `INPUT_CLASS`, `Card`, `Toolbar`, `Badge`, `useFlash` / `FlashMessage`, `ProgressBar`, `Segmented`, `DropZone` |
+| `website/app/admin/ui.tsx` | Shared building blocks: `Button`, `Field`, `INPUT_CLASS` / `useInputClass`, `Card`, `Toolbar`, `Badge`, `useFlash` / `FlashMessage`, `ProgressBar`, `Segmented`, `DropZone`. Two looks (`LOOKS`): the admin page's dark one by default, and the opium den's paper and ink under `<UiLookProvider value="den">`, which the DJ booth and DJ admin use so the same cards match the rest of the den |
 | `website/app/admin/icons.tsx` | Line icons for the tabs and chevrons |
 | `website/app/admin/format.ts` | `slugify`, `formatBytes`, `parseBackendTime` and `formatDate` (backend timestamps are UTC without a zone), `formatDuration` (`m:ss`, `h:mm:ss` past an hour), `formatElapsed`, `plural` |
 | `website/app/admin/types.ts` | Shapes of the backend responses the page reads |
@@ -72,7 +72,7 @@ Dark slate with an orange accent, matching the gallery pages.
 
 `/opium-den/live/admin` (`website/app/opium-den/live/admin/page.tsx`,
 `website/components/opium-den/DjAdmin.tsx`) is the DJ side of the admin, in the den's frame
-with these pages' dark console inside: while the stream's live, an "On air now" card to give
+with these pages' cards drawn in the den's look (`UiLookProvider`): while the stream's live, an "On air now" card to give
 the set being recorded its cover image. Live alerts: write an email and send it to everyone
 who signed up, and the list of who has (remove anyone). DJs (below). The live room's
 recent chat, with delete on each message, and its uploaded pictures. Then every set the live

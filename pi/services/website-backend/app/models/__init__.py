@@ -21,6 +21,7 @@ from app.models.dj import (
     DjSetImage,
 )
 from app.models.dj_alerts import (
+    DjAlertFollow,
     DjAlertSubscriber,
 )
 from app.models.events import (
@@ -62,6 +63,7 @@ from app.models.videos import (
 __all__ = [
     "Comment",
     "CommentVote",
+    "DjAlertFollow",
     "DjAlertSubscriber",
     "DjChatMessage",
     "DjChatName",

@@ -258,3 +258,24 @@ def test_live_is_credited_to_the_admins_dj_profile(client, admin_headers):
     # his handle isn't a mount anyone streams to
     assert "/tyler" not in mounts
     assert "/tracepoint" in mounts
+
+
+def test_alerts_can_be_for_all_djs_or_one(client, admin_headers, monkeypatch):
+    monkeypatch.setattr("app.routers.dj_alerts.mail_configured", lambda: True)
+    guest = approve(client, admin_headers)
+    headers = guest_headers(client)
+
+    assert client.post("/dj/alerts/signup", json={"email": "everyone@example.com"}).status_code == 202
+    assert client.post("/dj/alerts/signup", json={"email": "fan@example.com", "dj_id": guest["id"]}).status_code == 202
+    assert client.post("/dj/alerts/signup", json={"email": "x@example.com", "dj_id": 999}).status_code == 404
+
+    # off air, an alert's about the sender: tracepoint reaches both, the admin (no dj profile) only "all"
+    assert client.get("/dj/alerts/audience", headers=headers).json()["subscribers"] == 2
+    assert client.get("/dj/alerts/audience", headers=admin_headers).json()["subscribers"] == 1
+    listed = {row["email"]: row for row in client.get("/dj/alerts/subscribers", headers=admin_headers).json()}
+    assert listed["fan@example.com"]["all_djs"] is False
+    assert listed["fan@example.com"]["followed_dj_ids"] == [guest["id"]]
+
+    # signing up again for everyone widens it
+    assert client.post("/dj/alerts/signup", json={"email": "fan@example.com"}).status_code == 202
+    assert client.get("/dj/alerts/audience", headers=admin_headers).json()["subscribers"] == 2

@@ -63,7 +63,7 @@ function TimeAxis({ startMs, nowMs }: { startMs: number; nowMs: number }) {
  * @param {string | null} props.error - why the last status check failed, if it did.
  * @param {boolean} props.playing - the live stream is what's playing right now.
  * @param {boolean} props.loading - and it's still connecting.
- * @param {() => void} props.onToggle - play or pause the live stream.
+ * @param {() => void} props.onToggle - play or pause the live stream (or go into the room first, if you're not in).
  * @returns {JSX.Element} the monitor.
  */
 export default function LiveHero({

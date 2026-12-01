@@ -63,13 +63,30 @@ def hash_owner_key(owner_key: str) -> str:
 def claim_nickname(db: Session, nickname: str, owner_key: str) -> None:
     """
     Makes sure this browser may chat as this name in the current live session, claiming
-    it if nobody has yet this session. Claims from earlier sessions are cleared out along
-    the way. Changes are added to the db session and saved with the message's commit.
+    it if nobody has yet this session (see claim_nickname_hashed).
 
     Args:
         db: Database session.
         nickname: The name, already trimmed.
         owner_key: The sending browser's secret key.
+
+    Raises:
+        HTTPException: 403 if another browser holds the name this session (ignoring case).
+    """
+    claim_nickname_hashed(db, nickname, hash_owner_key(owner_key))
+
+
+def claim_nickname_hashed(db: Session, nickname: str, key_hash: str) -> None:
+    """
+    claim_nickname for a caller that only has the hashed owner key, like the live stream
+    checking its listener in from their listener id. Claims from earlier sessions are
+    cleared out along the way. Changes are added to the db session and saved with the
+    caller's commit.
+
+    Args:
+        db: Database session.
+        nickname: The name, already trimmed.
+        key_hash: The browser's hashed owner key (hash_owner_key).
 
     Raises:
         HTTPException: 403 if another browser holds the name this session (ignoring case).
@@ -81,7 +98,6 @@ def claim_nickname(db: Session, nickname: str, owner_key: str) -> None:
         return
     db.query(DjChatName).filter(DjChatName.session_started_at != session_started_at).delete()
     name_key = nickname.lower()
-    key_hash = hash_owner_key(owner_key)
     claim = (
         db.query(DjChatName)
         .filter(DjChatName.session_started_at == session_started_at, DjChatName.name_key == name_key)

@@ -17,8 +17,12 @@ MAX_DJ_ALERT_BODY_LENGTH = 2000
 
 
 class DjAlertSignup(BaseModel):
-    """Signing up for live alerts from the live room."""
+    """
+    Signing up for live alerts. Without dj_id it's for every dj; with one, only that dj
+    (added to whoever they already follow, unless they're already on for all).
+    """
     email: EmailStr = Field(..., max_length=MAX_EMAIL_LENGTH)
+    dj_id: int | None = Field(None, description="only this dj's live sets; null for every dj")
 
 
 class DjAlertSignupResult(BaseModel):
@@ -30,9 +34,14 @@ class DjAlertSignupResult(BaseModel):
 
 
 class DjAlertSubscriberRead(BaseModel):
-    """A subscriber as the DJ admin page lists them. Times are naive UTC."""
+    """
+    A subscriber as the DJ admin page lists them: on for every dj, or only the ones in
+    followed_dj_ids. Times are naive UTC.
+    """
     id: int
     email: str
+    all_djs: bool
+    followed_dj_ids: list[int] = Field(default_factory=list)
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
@@ -81,5 +90,5 @@ class DjAlertSendResult(BaseModel):
 
 
 class DjAlertAudience(BaseModel):
-    """How many subscribers an alert would go to, for the send button."""
+    """How many subscribers an alert would go to right now (everyone on for all, plus the on-air dj's followers), for the send button."""
     subscribers: int
