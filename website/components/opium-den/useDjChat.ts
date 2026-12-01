@@ -2,7 +2,7 @@
 
 import { useCallback, useSyncExternalStore } from "react";
 import { fetchDjChat, sendDjChat, type DjChatMessage } from "@/app/opium-den/djApi";
-import { usePoll } from "@/lib/usePoll";
+import { useRoomPoll } from "@/components/opium-den/useRoomPoll";
 
 // quick enough to feel like a chat, light enough for a handful of people on the pi
 const CHAT_POLL_INTERVAL_MS = 3000;
@@ -48,24 +48,26 @@ export function chatOwnerKey(): string {
 }
 
 /**
- * the live room's chat: the recent messages, re-fetched every few seconds while the tab's
+ * a live room's chat: the recent messages, re-fetched every few seconds while the tab's
  * visible (whole room each time, so moderated messages vanish too), and a way to send.
  *
+ * @param {string | null} room - the room's name, null while it's not known yet.
  * @returns {DjChat} the messages, the last error, and send.
  */
-export function useDjChat(): DjChat {
-  const { data, error, setData } = usePoll(fetchDjChat, CHAT_POLL_INTERVAL_MS);
+export function useDjChat(room: string | null): DjChat {
+  const { data, error, setData } = useRoomPoll(fetchDjChat, room, CHAT_POLL_INTERVAL_MS);
 
   const send = useCallback(
     async (nickname: string, content: string) => {
-      const sent = await sendDjChat(nickname, content, chatOwnerKey());
+      if (room === null) throw new Error("pick a room first.");
+      const sent = await sendDjChat(room, nickname, content, chatOwnerKey());
       // the next poll brings it back anyway, this just skips the wait
       setData((current) => {
         if (!current) return [sent];
         return current.some((message) => message.id === sent.id) ? current : [...current, sent];
       });
     },
-    [setData]
+    [room, setData]
   );
 
   return { messages: data, error, send };

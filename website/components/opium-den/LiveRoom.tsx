@@ -1,15 +1,18 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import {
   djLiveStartedMs,
   djLiveThumbUrl,
+  djLiveTrackId,
   fetchDjStatus,
+  findLiveStream,
+  LIVE_ROOM_PARAM,
   LIVE_SECTION_PATH,
-  LIVE_TRACK_ID,
+  type DjLiveStream,
   type DjRoomLook,
-  type DjStreamStatus,
 } from "@/app/opium-den/djApi";
 import type { AudioPlayer } from "@/components/opium-den/useAudioPlayer";
 import { useChatNickname, useDjChat } from "@/components/opium-den/useDjChat";
@@ -19,8 +22,9 @@ import { usePoll } from "@/lib/usePoll";
 import { useCoverPlayerBar, useDenPlayer, useDenRoom, useOpenRoom, type DenRoom } from "./DenPlayerProvider";
 import EqBars from "./EqBars";
 import LiveChat from "./LiveChat";
+import LiveRoomList from "./LiveRoomList";
 import LiveStatus from "./LiveStatus";
-import { LiveRoomStage } from "./LiveTrace";
+import LiveTrace, { LiveRoomStage } from "./LiveTrace";
 import MinimizeButton from "./MinimizeButton";
 import RoomEntry from "./RoomEntry";
 import RoomPeople, { useLiveBubbles } from "./RoomPeople";
@@ -34,22 +38,22 @@ const ROOM_STATUS_POLL_INTERVAL_MS = 5000;
 const STAGE_TICK_MS = 1000;
 
 /**
- * the round signal-red play button for the stream.
+ * the round signal-red play button for a room's stream.
  *
  * @param {object} props
  * @param {AudioPlayer} props.player - the site's shared player.
  * @param {DenRoom} props.room - the live room, whose listenLive starts the stream.
- * @param {DjStreamStatus | null} props.status - latest status, for the set's cover.
+ * @param {DjLiveStream} props.stream - the room's live stream.
  * @returns {JSX.Element} the button.
  */
-function StreamButton({ player, room, status }: { player: AudioPlayer; room: DenRoom; status: DjStreamStatus | null }) {
-  const current = player.track?.id === LIVE_TRACK_ID;
+function StreamButton({ player, room, stream }: { player: AudioPlayer; room: DenRoom; stream: DjLiveStream }) {
+  const current = player.track?.id === djLiveTrackId(stream.room);
   const playing = current && player.playing;
   const loading = current && player.loading;
   return (
     <button
       type="button"
-      onClick={() => (playing ? player.pause() : room.listenLive(status))}
+      onClick={() => (playing ? player.pause() : room.listenLive(stream))}
       aria-label={playing ? "Pause the live stream" : "Play the live stream"}
       className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-den-accent text-white transition hover:scale-105 hover:brightness-110 active:scale-95 sm:h-14 sm:w-14"
     >
@@ -59,43 +63,64 @@ function StreamButton({ player, room, status }: { player: AudioPlayer; room: Den
 }
 
 /**
- * the opium den's live room, the live stream's full view, built around the people in it
- * and the chat: a compact header (the set's cover, "live room", how long it's been on and
- * who's listening, the play button, volume on desktop, a red edge while on air), then the
- * stage (the set's loudness trace, with a little dancing character for everyone in the
- * room standing along the bottom, name over their head and a bubble when they talk), and
- * the chat filling the rest of the screen with its box at the bottom. while live you pick
- * a name and a look to come in (RoomEntry: a free character or your own picture), and
- * "change" in the chat brings it back. you can't listen until you're in: coming in starts
- * the stream, and the play button only shows once you are. you're in while this page is
- * open, and while you're listening from anywhere (DenPlayerProvider keeps you in, and the
- * stream itself does with the phone locked), and your stay's saved so the set's page can
- * show you there later. the room is exactly one screen tall (less the player bar when a past set's
- * playing, via --den-bar-clearance), so on a phone the message box sits where your thumb
- * is. while the stream's what's playing, the player bar steps aside since this page has
+ * which room the page is: the one in ?room=, or with none asked for, the only one on air.
+ *
+ * @param {string | null} asked - ?room=, if any.
+ * @param {DjLiveStream[]} streams - every live stream.
+ * @returns {string | null} the room's name, or null when none's asked for and it's not just one on air.
+ */
+function pickRoom(asked: string | null, streams: DjLiveStream[]): string | null {
+  if (asked) return asked;
+  return streams.length === 1 ? streams[0].room : null;
+}
+
+/**
+ * the opium den's live room, a live stream's full view, built around the people in it
+ * and the chat. several djs can be on at once, each in their own room; ?room= says which
+ * (/opium-den/live/room?room=tracepoint). without it, the page is the only room on air, a
+ * list to pick from when several are, or off air with the alerts signup when none are.
+ * a room is a compact header (the set's cover, "live room", who's on, how long and who's
+ * listening, the play button, volume on desktop, a red edge while on air), the other
+ * rooms that are live too, then the stage (the set's loudness trace, with a little
+ * dancing character for everyone in the room standing along the bottom, name over their
+ * head and a bubble when they talk), and the chat filling the rest of the screen with its
+ * box at the bottom. while live you pick a name and a look to come in (RoomEntry: a free
+ * character or your own picture), and "change" in the chat brings it back. you can't
+ * listen until you're in: coming in starts the stream, and the play button only shows
+ * once you are. you're in while this page is open, and while you're listening from
+ * anywhere (DenPlayerProvider keeps you in, and the stream itself does with the phone
+ * locked), and your stay's saved so the set's page can show you there later. the room
+ * is exactly one screen tall (less the player bar when a past set's playing, via
+ * --den-bar-clearance), so on a phone the message box sits where your thumb is. while
+ * this room's stream is what's playing, the player bar steps aside since this page has
  * the controls, and a minimize button shrinks it back to the bar. off air there's no
- * stage and no name to pick, just the last few hours of chat, still readable.
+ * stage and no name to pick, just the room's last few hours of chat, still readable.
  * see website/docs/OPIUM_DEN.md.
  *
  * @returns {JSX.Element} the room.
  */
 export default function LiveRoom() {
   const { data: status, error } = usePoll(fetchDjStatus, ROOM_STATUS_POLL_INTERVAL_MS);
+  const streams = status?.streams ?? [];
+  const roomName = pickRoom(useSearchParams().get(LIVE_ROOM_PARAM), streams);
+  const stream = findLiveStream(status, roomName);
+  const others = streams.filter((other) => other.room !== roomName);
+  const trackId = roomName === null ? null : djLiveTrackId(roomName);
   const player = useDenPlayer();
-  useCoverPlayerBar(LIVE_TRACK_ID);
-  const live = Boolean(status?.live);
-  const liveLoaded = player.track?.id === LIVE_TRACK_ID;
+  useCoverPlayerBar(trackId);
+  const live = stream !== null;
+  const liveLoaded = trackId !== null && player.track?.id === trackId;
   const streaming = live && liveLoaded && player.playing;
   const [nickname, setNickname] = useChatNickname();
-  const chat = useDjChat();
+  const chat = useDjChat(roomName);
   const [look, setLook] = useRoomLook();
   const [changing, setChanging] = useState(false);
-  // the room's only open while the set's on, so off air nobody's in
-  useOpenRoom(live);
+  // a room's only open while its set's on, so off air nobody's in
+  useOpenRoom(live ? roomName : null);
   const room = useDenRoom();
   const nowMs = useNow(STAGE_TICK_MS, live);
   const bubbles = useLiveBubbles(chat.messages, nowMs);
-  const startMs = djLiveStartedMs(status);
+  const startMs = djLiveStartedMs(stream);
   // in you come once you've a name and a look the pi takes; "change" in the chat brings the way in back
   const showEntry = live && (!nickname || look === null || room.turnedAway !== null || changing);
   const enter = (name: string, nextLook: NonNullable<DjRoomLook>) => {
@@ -104,7 +129,7 @@ export default function LiveRoom() {
     setChanging(false);
     // coming in is asking to listen; changing your name or look while you are isn't.
     // straight from the tap, with what was just picked, so phones let it play
-    if (!changing && !streaming) room.listenLive(status, { nickname: name, look: nextLook });
+    if (stream && !changing && !streaming) room.listenLive(stream, { nickname: name, look: nextLook });
   };
 
   return (
@@ -123,23 +148,26 @@ export default function LiveRoom() {
         }`}
       >
         <div className="relative shrink-0">
-          <SetArt src={djLiveThumbUrl(status)} dim={!live} className="h-12 w-12 sm:h-14 sm:w-14" />
+          <SetArt src={djLiveThumbUrl(stream)} dim={!live} className="h-12 w-12 sm:h-14 sm:w-14" />
           {streaming && <EqBars active={!player.loading} className="absolute bottom-1 right-1 h-2.5 w-2.5 text-den-accent" />}
         </div>
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-xl font-extrabold tracking-[-0.04em] sm:text-3xl">Live room</h1>
-          <LiveStatus status={status} className="mt-1 text-[11px]" />
+          <h1 className="truncate text-xl font-extrabold tracking-[-0.04em] sm:text-3xl">{roomName === null && others.length > 1 ? "Live rooms" : "Live room"}</h1>
+          <LiveStatus streams={roomName === null ? others : stream ? [stream] : []} className="mt-1 text-[11px]" />
           {error && !status && <p className="mt-0.5 font-den-mono text-[11px] text-den-muted">{error}</p>}
         </div>
         {live && liveLoaded && <VolumeControl player={player} className="hidden md:flex" />}
-        {live && (!showEntry || streaming) && <StreamButton player={player} room={room} status={status} />}
+        {stream && (!showEntry || streaming) && <StreamButton player={player} room={room} stream={stream} />}
       </header>
       {live && liveLoaded && player.error && <p className="mt-1 font-den-mono text-[11px] text-den-accent-soft">{player.error}</p>}
 
-      {showEntry ? (
+      {roomName === null ? (
+        <NoRoomPicked streams={others} />
+      ) : showEntry ? (
         // keyed so being turned away starts it over from what you had, with the reason
         <RoomEntry
           key={room.turnedAway ?? "entry"}
+          room={roomName}
           initialName={nickname}
           initialLook={look}
           problem={room.turnedAway}
@@ -148,19 +176,37 @@ export default function LiveRoom() {
         />
       ) : (
         <>
+          {others.length > 0 && <LiveRoomList title="Also live" streams={others} className="mt-3 shrink-0 sm:mt-4" />}
           {live && startMs !== null && (
             <div className="mt-3 shrink-0 border border-den-ink sm:mt-4">
-              <LiveRoomStage startMs={startMs} nowMs={nowMs}>
+              <LiveRoomStage room={roomName} startMs={startMs} nowMs={nowMs}>
                 {room.people && <RoomPeople people={room.people} bubbles={bubbles} nickname={nickname} />}
               </LiveRoomStage>
             </div>
           )}
           {live && room.error && <p className="mt-1 font-den-mono text-[11px] text-den-muted">{room.error}</p>}
           <div className="mt-3 min-h-0 flex-1 sm:mt-4">
-            <LiveChat live={live} djId={status?.dj?.id ?? null} chat={chat} nickname={nickname} onChangeIdentity={() => setChanging(true)} />
+            <LiveChat live={live} djId={stream?.dj?.id ?? null} chat={chat} nickname={nickname} onChangeIdentity={() => setChanging(true)} />
           </div>
         </>
       )}
     </main>
+  );
+}
+
+/**
+ * the room page with no room picked: a list to pick from when several djs are on, or off
+ * air with the alerts signup when nobody is.
+ *
+ * @param {object} props
+ * @param {DjLiveStream[]} props.streams - every live stream.
+ * @returns {JSX.Element} the list, or the off-air paper.
+ */
+function NoRoomPicked({ streams }: { streams: DjLiveStream[] }) {
+  if (streams.length > 0) return <LiveRoomList title="Pick a room" streams={streams} className="mt-3 sm:mt-4" />;
+  return (
+    <div className="mt-3 border border-den-ink sm:mt-4">
+      <LiveTrace room={null} startMs={null} nowMs={0} />
+    </div>
   );
 }

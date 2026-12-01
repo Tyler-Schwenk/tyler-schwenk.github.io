@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { formatDuration } from "@/app/admin/format";
-import { djLiveStartedMs, djLiveThumbUrl, LIVE_ROOM_PATH, type DjStreamStatus } from "@/app/opium-den/djApi";
+import { djLiveStartedMs, djLiveThumbUrl, LIVE_ROOM_PATH, liveRoomPath, type DjLiveStream } from "@/app/opium-den/djApi";
 import { useNow } from "@/lib/useNow";
 import DjLink from "./DjLink";
 import LiveTrace, { LIVE_PEN_AT } from "./LiveTrace";
@@ -49,40 +49,40 @@ function TimeAxis({ startMs, nowMs }: { startMs: number; nowMs: number }) {
 }
 
 /**
- * the top of the live section, the way into the live room, drawn like a seismograph's
- * monitor. a header reads out the stream (on air, the guest dj if it's one of them, when
- * it started, how long it's been going, who's listening) with the set's cover once one's
- * uploaded (or the guest's photo), a red listen button to play it right here and a way
- * into the room. under it, chart paper with the set so far traced out, its sound with the
- * room's chat on it (LiveTrace), and a time axis. off air the readout
- * says so, the paper asks people to sign up for live alerts, and there's a link to the
- * room, whose chat from the last set stays readable for a while.
+ * a live monitor at the top of the live section, the way into one dj's live room, drawn
+ * like a seismograph's monitor. there's one for each dj on air. a header reads out the
+ * stream (on air, the dj, when it started, how long it's been going, who's listening)
+ * with the set's cover once one's uploaded (or the dj's photo), a red listen button to
+ * play it right here and a way into the room. under it, chart paper with the set so far
+ * traced out, its sound with the room's chat on it (LiveTrace), and a time axis. off air
+ * (one monitor, with no stream) the readout says so, the paper asks people to sign up
+ * for live alerts, and there's a link to the live room page.
  *
  * @param {object} props
- * @param {DjStreamStatus | null} props.status - latest status, null before the first answer.
- * @param {string | null} props.error - why the last status check failed, if it did.
+ * @param {DjLiveStream | null} props.stream - the live stream, null off air (or before the first answer).
+ * @param {string | null} props.error - why the status check failed, to show before the first answer.
  * @param {boolean} props.playing - the live stream is what's playing right now.
  * @param {boolean} props.loading - and it's still connecting.
  * @param {() => void} props.onToggle - play or pause the live stream (or go into the room first, if you're not in).
  * @returns {JSX.Element} the monitor.
  */
 export default function LiveHero({
-  status,
+  stream,
   error,
   playing,
   loading,
   onToggle,
 }: {
-  status: DjStreamStatus | null;
+  stream: DjLiveStream | null;
   error: string | null;
   playing: boolean;
   loading: boolean;
   onToggle: () => void;
 }) {
-  const live = Boolean(status?.live);
-  const startMs = djLiveStartedMs(status);
+  const live = stream !== null;
+  const startMs = djLiveStartedMs(stream);
   const nowMs = useNow(CLOCK_TICK_MS, live);
-  const cover = djLiveThumbUrl(status);
+  const cover = djLiveThumbUrl(stream);
 
   return (
     <section className="border border-den-ink bg-den-raised">
@@ -90,15 +90,15 @@ export default function LiveHero({
         <div className="flex min-w-0 items-center gap-3">
           {live && cover && <SetArt src={cover} className="h-9 w-9" />}
           <p className="flex flex-wrap items-center gap-x-4 gap-y-1 font-den-mono text-[11px] uppercase">
-            {live ? (
+            {stream ? (
               <>
                 <span className="inline-flex items-center gap-2 font-medium text-den-accent-soft">
                   <span className="den-rec-blink h-2 w-2 rounded-full bg-den-accent" aria-hidden="true" />
                   On air
                 </span>
-                {status?.dj && (
+                {stream.dj && (
                   <span>
-                    dj <DjLink dj={status.dj} className="font-medium" />
+                    dj <DjLink dj={stream.dj} className="font-medium" />
                   </span>
                 )}
                 {startMs !== null && <span>started {clockTime(startMs)}</span>}
@@ -107,7 +107,7 @@ export default function LiveHero({
                     elapsed <b className="font-medium">{formatDuration((nowMs - startMs) / MS_PER_S)}</b>
                   </span>
                 )}
-                {status && status.listeners > 0 && <span>{status.listeners} listening</span>}
+                {stream.listeners > 0 && <span>{stream.listeners} listening</span>}
               </>
             ) : (
               <>
@@ -122,7 +122,7 @@ export default function LiveHero({
         </div>
 
         <div className="flex w-full gap-2 sm:w-auto">
-          {live ? (
+          {stream ? (
             <>
               <button
                 type="button"
@@ -134,7 +134,7 @@ export default function LiveHero({
                 {playing ? "Pause" : "Listen"}
               </button>
               <Link
-                href={LIVE_ROOM_PATH}
+                href={liveRoomPath(stream.room)}
                 className={`${PILL_CLASS} flex-1 border-den-ink bg-den-ink text-den-bg hover:bg-den-ink/85 sm:flex-none`}
               >
                 Enter the room &rarr;
@@ -146,10 +146,10 @@ export default function LiveHero({
             </Link>
           )}
         </div>
-        {error && !status && <p className="w-full font-den-mono text-[11px] text-den-muted">{error}</p>}
+        {error && <p className="w-full font-den-mono text-[11px] text-den-muted">{error}</p>}
       </div>
 
-      <LiveTrace live={live} startMs={startMs} nowMs={nowMs} />
+      <LiveTrace room={stream?.room ?? null} startMs={startMs} nowMs={nowMs} />
       {live && startMs !== null && <TimeAxis startMs={startMs} nowMs={nowMs} />}
     </section>
   );

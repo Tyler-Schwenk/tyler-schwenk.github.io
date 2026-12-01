@@ -25,8 +25,9 @@ PUBLIC_READS = [
     ("monitor", "/monitor"),
     ("dj status", "/dj/status"),
     ("dj sets", "/dj/sets"),
-    ("dj chat", "/dj/chat"),
-    ("dj room", "/dj/room"),
+    ("dj chat", "/dj/chat?room=live"),
+    ("dj room", "/dj/room?room=live"),
+    ("dj live trace", "/dj/live/trace?room=live"),
 ]
 
 # endpoints that need the admin's token: (name, method, path)

@@ -25,6 +25,8 @@ from sqlalchemy import (
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
+# a live room's name is a mount without the slash, as long as DjGuest.mount allows
+ROOM_COLUMN_LENGTH = 50
 # room for the 32 hex characters the backend makes, or a longer one set by hand
 STREAM_PASSWORD_COLUMN_LENGTH = 128
 # what a private set's access key is an hmac of, with its id after. a prefix so the key
@@ -65,6 +67,8 @@ class DjSet(Base):
         duration_s: Length in seconds, null while recording
         size_bytes: File size, null while recording
         file_path: The mp3, as a container path under DJ_SETS_DIR
+        room: The live room it was played in (its mount without the slash). Its chat and
+            visits are the ones from that room. Null for sets from when there was one room
         is_private: Hidden from everyone but the guest dj who played it and the admin.
             A guest sets it on their own sets from their booth. While it's still
             recording it's live for everyone anyway; private starts once it ends
@@ -81,6 +85,7 @@ class DjSet(Base):
     duration_s = Column(Integer, nullable=True)
     size_bytes = Column(Integer, nullable=True)
     file_path = Column(String(500), nullable=False)
+    room = Column(String(ROOM_COLUMN_LENGTH), nullable=True)
     is_private = Column(Boolean, default=False, nullable=False)
 
     image = relationship("DjSetImage", uselist=False, cascade="all, delete-orphan")
@@ -283,16 +288,17 @@ class DjChatMessage(Base):
     DjChatMessage model: one message in the opium den's live room chat.
 
     Anonymous like the public square: a nickname the chatter picks, no account. Messages
-    can only be sent while the stream's live (routers/dj_chat.py). The live room reads
-    back a recent window, so each session's chat reads as its own room. They're kept for
-    good: a recorded set's chat is the messages sent while it was on, matched by time
-    (GET /dj/sets/{id}/chat), with no column linking them. Times are naive UTC like the
-    dj sets they sit next to.
+    can only be sent in a live room while its stream's on (routers/dj_chat.py). Each room
+    reads back its own recent window, so each session's chat reads as its own room. They're
+    kept for good: a recorded set's chat is the messages sent in its room while it was on,
+    matched by room and time (GET /dj/sets/{id}/chat). Times are naive UTC like the dj sets
+    they sit next to.
 
     Attributes:
         id: Unique identifier, increasing, so clients poll for anything after the last one
         nickname: The display name the chatter picked
         content: The message, one line
+        room: The live room it was sent in, null for messages from when there was one room
         created_at: When it was sent
     """
     __tablename__ = "dj_chat_messages"
@@ -300,6 +306,7 @@ class DjChatMessage(Base):
     id = Column(Integer, primary_key=True, index=True)
     nickname = Column(String(MAX_DJ_CHAT_NICKNAME_LENGTH), nullable=False)
     content = Column(String(MAX_DJ_CHAT_MESSAGE_LENGTH), nullable=False)
+    room = Column(String(ROOM_COLUMN_LENGTH), nullable=True)
     created_at = Column(DateTime, nullable=False, index=True)
 
 
@@ -309,8 +316,8 @@ class DjChatName(Base):
 
     The first message sent with a name during a session claims it for that browser's
     secret key; for the rest of that session only that key can send as it
-    (routers/dj_chat.py). The next session starts with every name free, and the old
-    session's claims are deleted then. Names match ignoring case, so "KYLE" can't pass
+    (routers/dj_chat.py). Each live room's session is its own, so a name's free again in
+    the next session, and a session's claims are deleted once it's no longer on air. Names match ignoring case, so "KYLE" can't pass
     for "kyle". Only a hash of the key is stored.
 
     Attributes:
@@ -338,13 +345,14 @@ class DjRoomVisit(Base):
 
     One row from when a browser comes into the room (or changes its name) until it leaves
     or stops checking in; last_seen_at moves along with each check-in
-    (routers/dj_room.py). Like the chat, visits aren't linked to a set: a set's visitors
-    are the visits overlapping its time (GET /dj/sets/{id}/people). Times are naive UTC.
+    (routers/dj_room.py). Like the chat, a set's visitors are the visits in its room
+    overlapping its time (GET /dj/sets/{id}/people). Times are naive UTC.
 
     Attributes:
         id: Unique identifier
         nickname: Their chat name
         avatar: Their character number in the room, 0 up
+        room: The live room they were in, null for visits from when there was one room
         joined_at: When they came in
         last_seen_at: Their latest check-in, or when they left
     """
@@ -353,6 +361,7 @@ class DjRoomVisit(Base):
     id = Column(Integer, primary_key=True, index=True)
     nickname = Column(String(MAX_DJ_CHAT_NICKNAME_LENGTH), nullable=False)
     avatar = Column(Integer, nullable=False)
+    room = Column(String(ROOM_COLUMN_LENGTH), nullable=True)
     joined_at = Column(DateTime, nullable=False, index=True)
     last_seen_at = Column(DateTime, nullable=False, index=True)
 

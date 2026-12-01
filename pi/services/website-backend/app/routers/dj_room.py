@@ -1,12 +1,13 @@
 """
-DJ room router -- who's in the opium den's live room during a live set.
+DJ room router -- who's in each of the opium den's live rooms during a live set.
 
-The live room shows a little character for everyone in it, standing under the set's
-loudness trace with their chat name over their head. It's only open while the stream's
-live, and only people in it can listen. A browser picks a name and a look (one of the
+Every dj on air has their own live room, named for their mount (app/dj_stream.py), and
+every request here says which room it's about. A room shows a little character for
+everyone in it, standing under the set's loudness trace with their chat name over their
+head. It's only open while its stream's live, and only people in it can listen. A browser picks a name and a look (one of the
 free characters, or a photo it uploads) to come in, then checks in with them every few
 seconds while its page is up (POST /dj/room) and gets the room back. Its stream comes in
-too: /dj/live carries its listener id (the hashed owner key) and its name and look, and
+too: /dj/live carries its room, its listener id (the hashed owner key) and its name and look, and
 keep_listener_in_room checks it in from those as the stream starts and keeps it in while
 it plays, so pressing play anywhere (the lock screen included) comes straight in, and
 someone listening with their phone locked is still on the stage. Without a name and a
@@ -16,8 +17,8 @@ that are taken.
 Coming in also claims the name for the set the same way sending a chat message does, so
 nobody can take it out from under you before you've said anything.
 
-Every stay is saved as a visit (dj_room_visits, plus dj_room_visit_photos for a photo), so
-a recorded set's page can show who was in the room at each point as it replays
+Every stay is saved as a visit (dj_room_visits with its room, plus dj_room_visit_photos for
+a photo), so a recorded set's page can show who was in its room at each point as it replays
 (GET /dj/sets/{id}/people, routers/dj.py). The admin can list and remove uploaded photos.
 """
 
@@ -35,15 +36,15 @@ from app.dj_room import (
     RoomNameTakenError,
     UnknownListenerError,
     hash_key,
-    live_room,
 )
-from app.dj_stream import watcher
+from app.dj_stream import LiveStream, watcher
 from app.image_utils import delete_photo_files, store_photo
 from app.models import DjRoomPhoto, DjRoomVisit, DjRoomVisitPhoto
 from app.rate_limit import limiter
-from app.routers.dj_chat import claim_nickname, claim_nickname_hashed, utc_now
+from app.routers.dj_chat import claim_nickname, claim_nickname_hashed, require_live_stream, utc_now
 from app.schemas import (
     MAX_DJ_CHAT_OWNER_KEY_LENGTH,
+    MAX_DJ_ROOM_NAME_LENGTH,
     MIN_DJ_CHAT_OWNER_KEY_LENGTH,
     DjRoom,
     DjRoomCheckIn,
@@ -51,7 +52,17 @@ from app.schemas import (
     DjRoomPerson,
     DjRoomPhotoRead,
 )
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Query,
+    Request,
+    UploadFile,
+    status,
+)
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
@@ -72,7 +83,7 @@ ROOM_PHOTOS_SUBDIR = "room-photos"
 ROOM_PHOTO_CACHE_CONTROL = "public, max-age=31536000, immutable"
 # the admin list shows this many of the latest uploads
 MAX_LISTED_ROOM_PHOTOS = 200
-OFF_AIR_DETAIL = "the room's closed while the stream's off air -- it opens when the next set starts"
+ALL_OFF_AIR_DETAIL = "every room's closed while nobody's on air -- they open when the next set starts"
 NOT_IN_ROOM_DETAIL = "come into the live room first (pick a name and who you'll be) -- then hit play"
 
 
@@ -103,28 +114,33 @@ def room_photos_dir() -> Path:
     return Path(settings.DJ_SETS_DIR) / ROOM_PHOTOS_SUBDIR
 
 
-def require_live() -> None:
+def require_any_live() -> None:
     """
-    Turns requests away while the stream's off air, since the room's closed then.
+    Turns requests away while nobody's on air, since every room's closed then.
 
     Raises:
-        HTTPException: 409 off air.
+        HTTPException: 409 with nobody on air.
     """
     if not watcher.live:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=OFF_AIR_DETAIL)
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=ALL_OFF_AIR_DETAIL)
 
 
-def current_room() -> DjRoom:
+def current_room(stream: LiveStream | None) -> DjRoom:
     """
-    The room as the page shows it.
+    A room as the page shows it.
+
+    Args:
+        stream: The room's live stream, None when it's off air (then nobody's in).
 
     Returns:
         DjRoom: Everyone in it, in arrival order.
     """
+    if stream is None:
+        return DjRoom(people=[])
     return DjRoom(
         people=[
             DjRoomPerson(nickname=person.nickname, avatar=person.avatar, photo_id=person.photo_id)
-            for person in live_room.people()
+            for person in stream.people.people()
         ]
     )
 
@@ -164,9 +180,11 @@ def check_own_photo(db: Session, photo_id: int, key_hash: str) -> None:
         )
 
 
-def check_listener_in(db: Session, listener_id: str, nickname: str, avatar: int | None, photo_id: int | None) -> CheckIn:
+def check_listener_in(
+    db: Session, stream: LiveStream, listener_id: str, nickname: str, avatar: int | None, photo_id: int | None
+) -> CheckIn:
     """
-    Keeps a listener in the room because their stream is playing, bringing them back as
+    Keeps a listener in a room because its stream is playing for them, bringing them back as
     they were if they'd stepped out, or else checking them in from the name and look on
     their stream's url, like a check-in from the room's page. It's more forgiving about
     the look than a page check-in, since there's no form in front of them: a character
@@ -175,6 +193,7 @@ def check_listener_in(db: Session, listener_id: str, nickname: str, avatar: int 
 
     Args:
         db: Database session, for the name claim and the picture check.
+        stream: The room's live stream.
         listener_id: Their listener id, the hashed owner key.
         nickname: Their chat name, already squashed onto one line, or "".
         avatar: The character they picked, or None.
@@ -187,8 +206,9 @@ def check_listener_in(db: Session, listener_id: str, nickname: str, avatar: int 
         ListenerRefusedError: No name or no look, or someone else has the name this set.
         RoomFullError: The room's full, so they can listen but aren't on the stage.
     """
+    room = stream.people
     try:
-        return live_room.touch(listener_id)
+        return room.touch(listener_id)
     except UnknownListenerError:
         pass
     if not nickname or (avatar is None and photo_id is None):
@@ -196,25 +216,28 @@ def check_listener_in(db: Session, listener_id: str, nickname: str, avatar: int 
     if photo_id is not None and not owns_photo(db, photo_id, listener_id):
         photo_id = None
     try:
-        claim_nickname_hashed(db, nickname, listener_id)
+        claim_nickname_hashed(db, stream, nickname, listener_id)
     except HTTPException as err:
         raise ListenerRefusedError(str(err.detail)) from err
     db.commit()
     try:
-        return live_room.check_in(nickname, listener_id, avatar, photo_id)
+        return room.check_in(nickname, listener_id, avatar, photo_id)
     except RoomNameTakenError as err:
         raise ListenerRefusedError(name_taken_detail(nickname)) from err
     except RoomLookTakenError:
-        return live_room.check_in(nickname, listener_id, None, photo_id)
+        return room.check_in(nickname, listener_id, None, photo_id)
 
 
-def keep_listener_in_room(listener_id: str, nickname: str, avatar: int | None, photo_id: int | None) -> str | None:
+def keep_listener_in_room(
+    stream: LiveStream, listener_id: str, nickname: str, avatar: int | None, photo_id: int | None
+) -> str | None:
     """
     check_listener_in, saved to their visit like a check-in, for the /dj/live relay: it
     calls this as the stream starts and every few seconds while it sends audio. Opens its
     own db session, since the relay's async and runs this in the threadpool.
 
     Args:
+        stream: The room's live stream.
         listener_id: Their listener id, the hashed owner key.
         nickname: Their chat name from the stream's url, already on one line, or "".
         avatar: The character from the url, or None.
@@ -229,7 +252,7 @@ def keep_listener_in_room(listener_id: str, nickname: str, avatar: int | None, p
     """
     db = SessionLocal()
     try:
-        record_visit(db, check_listener_in(db, listener_id, nickname, avatar, photo_id))
+        record_visit(db, stream.room, check_listener_in(db, stream, listener_id, nickname, avatar, photo_id))
     except ListenerRefusedError as err:
         return str(err)
     except RoomFullError:
@@ -243,7 +266,7 @@ def keep_listener_in_room(listener_id: str, nickname: str, avatar: int | None, p
     return None
 
 
-def record_visit(db: Session, check_in: CheckIn) -> None:
+def record_visit(db: Session, room: str, check_in: CheckIn) -> None:
     """
     Saves a check-in to the person's visit: a new row (and its photo, if they're one)
     when they've just come in or changed their name or look, otherwise their visit's
@@ -251,6 +274,7 @@ def record_visit(db: Session, check_in: CheckIn) -> None:
 
     Args:
         db: Database session.
+        room: The live room's name.
         check_in: What the check-in did.
 
     Side effects:
@@ -264,7 +288,7 @@ def record_visit(db: Session, check_in: CheckIn) -> None:
         visit.last_seen_at = now
         db.commit()
         return
-    visit = DjRoomVisit(nickname=person.nickname, avatar=person.avatar, joined_at=now, last_seen_at=now)
+    visit = DjRoomVisit(nickname=person.nickname, avatar=person.avatar, room=room, joined_at=now, last_seen_at=now)
     db.add(visit)
     db.flush()
     if person.photo_id is not None:
@@ -274,45 +298,48 @@ def record_visit(db: Session, check_in: CheckIn) -> None:
 
 
 @router.get("", response_model=DjRoom)
-async def get_room() -> DjRoom:
+async def get_room(room: str = Query(..., max_length=MAX_DJ_ROOM_NAME_LENGTH)) -> DjRoom:
     """
-    Who's in the room right now, without coming in: for the way in, to show which
+    Who's in a room right now, without coming in: for the way in, to show which
     characters are taken. Empty off air.
+
+    Args:
+        room: The room's name.
 
     Returns:
         DjRoom: Everyone in it, in arrival order.
     """
-    return current_room()
+    return current_room(watcher.stream(room))
 
 
 @router.post("", response_model=DjRoom)
 @limiter.limit(ROOM_CHECK_IN_RATE_LIMIT)
 def check_in(request: Request, check_in: DjRoomCheckIn, db: Session = Depends(get_db)) -> DjRoom:
     """
-    Puts this browser in the room under its name and look (or keeps it there), saves it
+    Puts this browser in a room under its name and look (or keeps it there), saves it
     to their visit, and returns the room.
 
     Args:
         request: Incoming request (the rate limiter keys on its IP).
-        check_in: The chat name, the look asked for, and the browser's owner key.
+        check_in: The room, the chat name, the look asked for, and the browser's owner key.
         db: Database session, for claiming the name, checking the photo and saving the visit.
 
     Returns:
         DjRoom: Everyone in the room, this browser included.
 
     Raises:
-        HTTPException: 409 off air; 403 when someone else has the name (in the room, or
-            this set's chat) or the character, or the photo's gone or not theirs; 503
-            when the room's full; 429 past the rate limit.
+        HTTPException: 409 when the room's off air; 403 when someone else has the name (in
+            the room, or this set's chat) or the character, or the photo's gone or not
+            theirs; 503 when the room's full; 429 past the rate limit.
     """
-    require_live()
+    stream = require_live_stream(check_in.room)
     key = hash_key(check_in.owner_key)
     if check_in.photo_id is not None:
         check_own_photo(db, check_in.photo_id, key)
-    claim_nickname(db, check_in.nickname, check_in.owner_key)
+    claim_nickname(db, stream, check_in.nickname, check_in.owner_key)
     db.commit()
     try:
-        result = live_room.check_in(check_in.nickname, key, check_in.avatar, check_in.photo_id)
+        result = stream.people.check_in(check_in.nickname, key, check_in.avatar, check_in.photo_id)
     except RoomNameTakenError as err:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=name_taken_detail(check_in.nickname)) from err
     except RoomLookTakenError as err:
@@ -326,21 +353,25 @@ def check_in(request: Request, check_in: DjRoomCheckIn, db: Session = Depends(ge
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="the room's full right now -- you can still listen from the live section",
         ) from err
-    record_visit(db, result)
-    return current_room()
+    record_visit(db, stream.room, result)
+    return current_room(stream)
 
 
 @router.post("/leave", status_code=status.HTTP_204_NO_CONTENT)
 def leave(leave: DjRoomLeave, db: Session = Depends(get_db)) -> None:
     """
-    Takes this browser out of the room right away, for when the page closes, instead of
-    waiting for its check-ins to time out. Their visit ends now.
+    Takes this browser out of a room right away, for when the page closes, instead of
+    waiting for its check-ins to time out. Their visit ends now. Does nothing once the
+    room's off air (it emptied with its set).
 
     Args:
-        leave: The browser's owner key.
+        leave: The browser's owner key and the room.
         db: Database session, for ending the visit.
     """
-    person = live_room.leave(hash_key(leave.owner_key))
+    stream = watcher.stream(leave.room)
+    if stream is None:
+        return
+    person = stream.people.leave(hash_key(leave.owner_key))
     if person is None or person.visit_id is None:
         return
     visit = db.get(DjRoomVisit, person.visit_id)
@@ -358,7 +389,7 @@ def upload_photo(
     db: Session = Depends(get_db),
 ) -> DjRoomPhoto:
     """
-    Uploads a picture to stand in the room as, instead of a character. Only while live.
+    Uploads a picture to stand in a room as, instead of a character. Only while someone's live.
     HEIC and sideways phone photos get converted like gallery uploads. Coming in as it is
     a separate check-in with its id.
 
@@ -372,13 +403,13 @@ def upload_photo(
         DjRoomPhoto: The stored photo, with its id.
 
     Raises:
-        HTTPException: 409 off air, 413 if it's too big, 400 if it isn't an image, 429
+        HTTPException: 409 with nobody on air, 413 if it's too big, 400 if it isn't an image, 429
             past the rate limit.
 
     Side effects:
         Saves the image and a thumbnail under DJ_SETS_DIR/room-photos.
     """
-    require_live()
+    require_any_live()
     content = file.file.read(MAX_ROOM_PHOTO_BYTES + 1)
     if len(content) > MAX_ROOM_PHOTO_BYTES:
         raise HTTPException(
@@ -457,5 +488,6 @@ def delete_photo(photo_id: int, db: Session = Depends(get_db)) -> None:
     delete_photo_files(room_photos_dir(), photo.file_path, photo.thumbnail_path)
     db.delete(photo)
     db.commit()
-    live_room.drop_photo(photo_id)
+    for stream in watcher.streams.values():
+        stream.people.drop_photo(photo_id)
     logger.info(f"dj room: removed photo {photo_id}")

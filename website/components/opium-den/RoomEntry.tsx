@@ -9,7 +9,7 @@ import {
   type DjRoomPerson,
 } from "@/app/opium-den/djApi";
 import { chatOwnerKey } from "@/components/opium-den/useDjChat";
-import { usePoll } from "@/lib/usePoll";
+import { useRoomPoll } from "@/components/opium-den/useRoomPoll";
 import RoomAvatar from "./RoomAvatar";
 import { characterFor, ROOM_CHARACTER_COUNT } from "./roomCharacters";
 
@@ -102,7 +102,7 @@ function UploadTile({ uploading, onFile }: { uploading: boolean; onFile: (event:
 }
 
 /**
- * the way into the live room while a set's on: everyone in the room has a name and a look,
+ * the way into a live room while its set's on: everyone in the room has a name and a look,
  * so you pick them before you're in. the name's the chat's; the look is one of the dancing
  * characters nobody else is (taken ones grey out, kept up to date while you choose), or
  * a picture of your own, uploaded on the spot. you need both to come in (and so to
@@ -111,6 +111,7 @@ function UploadTile({ uploading, onFile }: { uploading: boolean; onFile: (event:
  * name or character got taken, or your picture was removed), with the reason.
  *
  * @param {object} props
+ * @param {string} props.room - the live room's name.
  * @param {string} props.initialName - the name to start from, or "".
  * @param {DjRoomLook} props.initialLook - the look to start from, or null.
  * @param {string | null} props.problem - why the pi turned you away, if it did.
@@ -119,12 +120,14 @@ function UploadTile({ uploading, onFile }: { uploading: boolean; onFile: (event:
  * @returns {JSX.Element} the form.
  */
 export default function RoomEntry({
+  room,
   initialName,
   initialLook,
   problem,
   onEnter,
   onCancel,
 }: {
+  room: string;
   initialName: string;
   initialLook: DjRoomLook;
   problem: string | null;
@@ -136,7 +139,7 @@ export default function RoomEntry({
   const [photoId, setPhotoId] = useState<number | null>(initialLook && "photoId" in initialLook ? initialLook.photoId : null);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
-  const { data: people } = usePoll(fetchDjRoom, ROOM_POLL_INTERVAL_MS);
+  const { data: people } = useRoomPoll(fetchDjRoom, room, ROOM_POLL_INTERVAL_MS);
   const taken = takenCharacters(people ?? [], initialName);
   // a character someone else took while you were choosing doesn't count as picked
   const pickedAvatar = look && "avatar" in look && !taken.has(look.avatar) ? look.avatar : null;

@@ -13,12 +13,13 @@ import {
   DJ_ADMIN_PATH,
   DJ_GUEST_LOGIN_PATH,
   DJ_GUESTS_PATH,
-  LIVE_ROOM_PATH,
   LIVE_SECTION_PATH,
   djGuestPhotoUrl,
   djProfilePath,
   fetchDjStatus,
+  liveRoomPath,
   type DjGuestMe,
+  type DjLiveStream,
   type DjStreamStatus,
 } from "@/app/opium-den/djApi";
 import { useAdminAuth } from "@/lib/useAdminAuth";
@@ -140,7 +141,19 @@ function BoothIdentity({ me, onAir, asAdmin, onLogout }: { me: DjGuestMe; onAir:
 }
 
 /**
- * where things stand: you're on, someone else is on, or nobody is.
+ * this dj's own live stream, if they're on air.
+ *
+ * @param {DjStreamStatus} status - latest status.
+ * @param {DjGuestMe} me - the dj.
+ * @returns {DjLiveStream | null} their stream, or null when they're off air.
+ */
+function ownStream(status: DjStreamStatus, me: DjGuestMe): DjLiveStream | null {
+  return status.streams.find((stream) => stream.dj?.id === me.id) ?? null;
+}
+
+/**
+ * where things stand: you're on, others are on (several djs can be at once, so that's no
+ * reason to wait), or nobody is.
  *
  * @param {object} props
  * @param {DjStreamStatus | null} props.status - latest status, null before the first answer.
@@ -150,14 +163,15 @@ function BoothIdentity({ me, onAir, asAdmin, onLogout }: { me: DjGuestMe; onAir:
 function StatusCard({ status, me }: { status: DjStreamStatus | null; me: DjGuestMe }) {
   if (!status) return <Muted>Checking whether anyone&apos;s on air...</Muted>;
 
-  if (status.live && status.dj?.id === me.id) {
+  const mine = ownStream(status, me);
+  if (mine) {
     return (
       <Card className="mb-4 border-l-4 border-den-accent p-4 text-sm">
         <p className="font-semibold text-den-accent-soft">You&apos;re on air.</p>
         <p className="mt-1 text-den-muted">
-          It&apos;s recording, and people can listen in the{" "}
-          <Link href={LIVE_ROOM_PATH} className="text-den-ink underline">
-            live room
+          It&apos;s recording, and people can listen in{" "}
+          <Link href={liveRoomPath(mine.room)} className="text-den-ink underline">
+            your live room
           </Link>
           . Give it a cover and send an alert below.
         </p>
@@ -166,12 +180,12 @@ function StatusCard({ status, me }: { status: DjStreamStatus | null; me: DjGuest
   }
 
   if (status.live) {
-    const who = status.dj?.name ?? "Someone";
+    const who = status.streams.map((stream) => stream.dj?.name ?? "Someone").join(" and ");
     return (
       <Card className="mb-4 p-4 text-sm">
-        <p className="font-semibold text-den-ink">{who}&apos;s on air right now.</p>
+        <p className="font-semibold text-den-ink">{who} {status.streams.length > 1 ? "are" : "is"} on air right now.</p>
         <p className="mt-1 text-den-muted">
-          One DJ at a time. butt can&apos;t connect until they stop, and it keeps trying, so you go on as soon as they&apos;re done.
+          You can go on too: you get your own live room next to theirs. Play something and butt goes live on its own.
         </p>
       </Card>
     );
@@ -251,7 +265,7 @@ function Booth({ onLogout, asAdmin }: { onLogout: () => void; asAdmin: boolean }
   const sets = useDjSets();
   const { data: status } = usePoll(fetchDjStatus, STATUS_POLL_INTERVAL_MS);
   const me = profile.data;
-  const onAir = Boolean(me && status?.live && status.dj?.id === me.id);
+  const onAir = Boolean(me && status && ownStream(status, me));
   const replaceMe = (updated: DjGuestMe) => profile.setData(() => updated);
   const setCount = me ? (sets.data?.filter((set) => set.dj?.id === me.id).length ?? null) : null;
   const played = onAir || (setCount ?? 0) > 0;

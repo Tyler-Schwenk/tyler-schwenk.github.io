@@ -15,9 +15,8 @@ from app.dj_room import (
     LiveRoom,
     UnknownListenerError,
     hash_key,
-    live_room,
 )
-from app.dj_stream import watcher
+from app.dj_stream import LiveStream, watcher
 from app.routers.dj_room import NOT_IN_ROOM_DETAIL
 
 ALICE_KEY = "alice-owner-key-0123456789"
@@ -27,6 +26,8 @@ BOB = hash_key(BOB_KEY)
 # a few seconds past the point someone counts as stepped out
 JUST_PAST_TIMEOUT_S = PRESENCE_TIMEOUT_S + 5
 SET_STARTED_AT = datetime(2026, 12, 1, 20, 0)
+ROOM = "tracepoint"
+OTHER_ROOM = "live"
 # the tests have no icecast, so a stream the room lets through fails after that with this
 NO_ICECAST_STATUS = 503
 
@@ -53,12 +54,15 @@ def clock(monkeypatch):
 
 @pytest.fixture
 def on_air(monkeypatch):
-    """The stream's live, with an empty room before and after."""
-    monkeypatch.setattr(watcher, "live", True)
-    monkeypatch.setattr(watcher, "started_at", SET_STARTED_AT)
-    live_room.clear()
-    yield
-    live_room.clear()
+    """ROOM's stream is live, with an empty room. Nothing's recording, so no ffmpeg."""
+    stream = LiveStream(f"/{ROOM}", None, SET_STARTED_AT)
+    monkeypatch.setattr(watcher, "streams", {ROOM: stream})
+    return stream
+
+
+def room_people(client, room: str = ROOM) -> list[dict]:
+    """who a room's page sees in it."""
+    return client.get("/dj/room", params={"room": room}).json()["people"]
 
 
 def names(room: LiveRoom) -> list[str]:
@@ -66,9 +70,9 @@ def names(room: LiveRoom) -> list[str]:
     return [person.nickname for person in room.people()]
 
 
-def listen(client, listener: str, **params):
-    """asks for the live stream as this listener, with whatever name and look params."""
-    return client.get("/dj/live", params={"listener": listener, **params})
+def listen(client, listener: str, room: str = ROOM, **params):
+    """asks for a room's live stream as this listener, with whatever name and look params."""
+    return client.get("/dj/live", params={"room": room, "listener": listener, **params})
 
 
 def test_a_playing_stream_keeps_someone_in_past_the_timeout(clock):
@@ -157,21 +161,21 @@ def test_the_stream_brings_you_in_from_your_name_and_look(client, on_air):
     response = listen(client, ALICE, name="  alice  ", avatar=2)
 
     assert response.status_code == NO_ICECAST_STATUS
-    assert client.get("/dj/room").json()["people"] == [{"nickname": "alice", "avatar": 2, "photo_id": None}]
+    assert room_people(client) == [{"nickname": "alice", "avatar": 2, "photo_id": None}]
 
 
 def test_the_stream_needs_a_name_and_a_look(client, on_air):
-    assert client.get("/dj/live").status_code == 403
+    assert client.get("/dj/live", params={"room": ROOM}).status_code == 403
     assert listen(client, ALICE, avatar=2).status_code == 403
     response = listen(client, ALICE, name="alice")
 
     assert response.status_code == 403
     assert response.json()["detail"] == NOT_IN_ROOM_DETAIL
-    assert client.get("/dj/room").json()["people"] == []
+    assert room_people(client) == []
 
 
 def test_the_stream_wont_take_a_name_someone_else_has_this_set(client, on_air):
-    check_in = client.post("/dj/room", json={"nickname": "alice", "owner_key": ALICE_KEY, "avatar": 2})
+    check_in = client.post("/dj/room", json={"nickname": "alice", "owner_key": ALICE_KEY, "avatar": 2, "room": ROOM})
     assert check_in.status_code == 200, check_in.text
 
     response = listen(client, BOB, name="ALICE", avatar=4)
@@ -181,10 +185,47 @@ def test_the_stream_wont_take_a_name_someone_else_has_this_set(client, on_air):
 
 
 def test_the_stream_takes_a_free_character_if_yours_is_gone(client, on_air):
-    client.post("/dj/room", json={"nickname": "alice", "owner_key": ALICE_KEY, "avatar": 2})
+    client.post("/dj/room", json={"nickname": "alice", "owner_key": ALICE_KEY, "avatar": 2, "room": ROOM})
 
     assert listen(client, BOB, name="bob", avatar=2).status_code == NO_ICECAST_STATUS
 
-    people = {person["nickname"]: person["avatar"] for person in client.get("/dj/room").json()["people"]}
+    people = {person["nickname"]: person["avatar"] for person in room_people(client)}
     assert people["alice"] == 2
     assert people["bob"] not in (2, None)
+
+
+def test_two_rooms_live_at_once_keep_their_own_people(client, on_air, monkeypatch):
+    other = LiveStream(f"/{OTHER_ROOM}", None, datetime(2026, 12, 1, 21, 0))
+    monkeypatch.setitem(watcher.streams, OTHER_ROOM, other)
+
+    assert listen(client, ALICE, name="alice", avatar=2).status_code == NO_ICECAST_STATUS
+    assert listen(client, BOB, room=OTHER_ROOM, name="bob", avatar=2).status_code == NO_ICECAST_STATUS
+
+    assert [person["nickname"] for person in room_people(client)] == ["alice"]
+    assert [person["nickname"] for person in room_people(client, OTHER_ROOM)] == ["bob"]
+
+
+def test_a_name_held_in_one_room_is_free_in_another(client, on_air, monkeypatch):
+    other = LiveStream(f"/{OTHER_ROOM}", None, datetime(2026, 12, 1, 21, 0))
+    monkeypatch.setitem(watcher.streams, OTHER_ROOM, other)
+    assert listen(client, ALICE, name="kyle", avatar=2).status_code == NO_ICECAST_STATUS
+
+    assert listen(client, BOB, room=OTHER_ROOM, name="kyle", avatar=2).status_code == NO_ICECAST_STATUS
+    # and the first room's claim survived the second room's
+    assert listen(client, BOB, name="kyle", avatar=4).status_code == 403
+
+
+def test_an_off_air_room_is_closed(client, on_air):
+    assert listen(client, ALICE, room=OTHER_ROOM, name="alice", avatar=2).status_code == 503
+    check_in = client.post("/dj/room", json={"nickname": "alice", "owner_key": ALICE_KEY, "avatar": 2, "room": OTHER_ROOM})
+    assert check_in.status_code == 409
+    sent = client.post("/dj/chat", json={"nickname": "alice", "content": "hi", "owner_key": ALICE_KEY, "room": OTHER_ROOM})
+    assert sent.status_code == 409
+
+
+def test_chat_stays_in_its_room(client, on_air):
+    sent = client.post("/dj/chat", json={"nickname": "alice", "content": "hi", "owner_key": ALICE_KEY, "room": ROOM})
+    assert sent.status_code == 201, sent.text
+
+    assert [m["content"] for m in client.get("/dj/chat", params={"room": ROOM}).json()] == ["hi"]
+    assert client.get("/dj/chat", params={"room": OTHER_ROOM}).json() == []

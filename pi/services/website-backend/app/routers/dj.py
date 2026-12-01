@@ -1,15 +1,16 @@
 """
 DJ router -- the live dj stream and its recorded sets, for the Opium Den's live section.
 
-The stream itself comes from icecast on the pi's LAN (pi/services/dj-stream). /dj/live
-relays it so listeners reach it through the existing tunnel without icecast ever being
-public. Only people in the live room can listen: the stream's url carries the listener's
-id, name and look, which check them in as it starts and keep them in while it plays
-(routers/dj_room.py). Recording and live state live in app/dj_stream.py, waveforms in
+The streams themselves come from icecast on the pi's LAN (pi/services/dj-stream). Several
+djs can be on air at once, each in their own live room, named for their mount. /dj/live
+relays a room's stream so listeners reach it through the existing tunnel without icecast
+ever being public. Only people in that room can listen: the stream's url carries the
+room and the listener's id, name and look, which check them in as it starts and keep them
+in while it plays (routers/dj_room.py). Recording and live state live in app/dj_stream.py, waveforms in
 app/dj_waveform.py, and the live set's loudness (/dj/live/trace) in app/dj_live_meter.py.
-Each set also has its chat: the live room's messages from while it was
+Each set also has its chat: its live room's messages from while it was
 recording, placed on its timeline so the set page can replay them, and the people who were
-in the room (the room's saved visits, or for sets from before visits were saved, whoever
+in its room (the room's saved visits, or for sets from before visits were saved, whoever
 chatted), and can have a cover
 image, uploaded while it's still recording or any time after. A dj's sets (and the
 live status while they're on) say who played them. Reads are public; renaming, deleting,
@@ -34,17 +35,34 @@ import anyio
 import httpx
 from app.database import get_db
 from app.dependencies import DjActor, optional_dj_actor, require_dj_or_admin
-from app.dj_stream import STATUS_TIMEOUT_S, delete_set_image_files, set_images_dir, watcher
+from app.dj_stream import (
+    STATUS_TIMEOUT_S,
+    LiveStream,
+    delete_set_image_files,
+    set_images_dir,
+    watcher,
+)
 from app.dj_waveform import WaveformError, get_waveform, waveform_path
 from app.file_streaming import ranged_file_response
 from app.image_utils import store_photo
-from app.models import DjChatMessage, DjRoomVisit, DjRoomVisitPhoto, DjSet, DjSetGuest, DjSetImage
+from app.models import (
+    DjChatMessage,
+    DjGuest,
+    DjRoomVisit,
+    DjRoomVisitPhoto,
+    DjSet,
+    DjSetGuest,
+    DjSetImage,
+)
 from app.models.dj import dj_set_access_key
+from app.routers.dj_chat import off_air_detail
 from app.routers.dj_room import NOT_IN_ROOM_DETAIL, keep_listener_in_room
 from app.schemas import (
     DJ_ROOM_CHARACTER_COUNT,
     MAX_DJ_CHAT_NICKNAME_LENGTH,
+    MAX_DJ_ROOM_NAME_LENGTH,
     DjGuestPublic,
+    DjLiveStream,
     DjLiveTrace,
     DjSetChatMessage,
     DjSetImageRead,
@@ -69,14 +87,16 @@ from fastapi import (
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, StreamingResponse
 from sqlalchemy import or_
+from sqlalchemy.orm import Query as SqlQuery
 from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/dj", tags=["DJ"])
 
-# each listener is one ~320 kbps stream through the pi's upload and the tunnel. well past
-# any realistic crowd, but it stops a script from opening hundreds
+# each listener is one ~320 kbps stream through the pi's upload and the tunnel, whichever
+# room they're in, so this counts every room together. well past any realistic crowd,
+# but it stops a script from opening hundreds
 MAX_LIVE_LISTENERS = 25
 SET_MEDIA_TYPE = "audio/mpeg"
 # the free text fields a PATCH /sets/{id} can change, which a blank clears
@@ -138,9 +158,27 @@ def offset_in_set(moment: datetime, dj_set: DjSet) -> float:
     return min(max(after_start_s - LISTENER_LAG_S, 0), dj_set.duration_s)
 
 
+def in_set_room(query: SqlQuery, room_column, dj_set: DjSet) -> SqlQuery:
+    """
+    Narrows a query of chat messages or visits to a set's own live room. Rows from when
+    there was one room (no room) count for any set, and a set from then takes every room.
+
+    Args:
+        query: The query.
+        room_column: The rows' room column, like DjChatMessage.room.
+        dj_set: The set.
+
+    Returns:
+        The narrowed query.
+    """
+    if dj_set.room is None:
+        return query
+    return query.filter(or_(room_column == dj_set.room, room_column.is_(None)))
+
+
 def set_chat_messages(db: Session, dj_set: DjSet) -> list[DjChatMessage]:
     """
-    The live room's chat from while a set was on.
+    A set's live room's chat from while it was on.
 
     Args:
         db: Database session.
@@ -152,12 +190,10 @@ def set_chat_messages(db: Session, dj_set: DjSet) -> list[DjChatMessage]:
     # the last few seconds of the set reach listeners after it ends, and they can still
     # react to it while the room's poll catches up on the stream being over
     window_end = dj_set.ended_at + timedelta(seconds=LISTENER_LAG_S)
-    return (
-        db.query(DjChatMessage)
-        .filter(DjChatMessage.created_at >= dj_set.started_at, DjChatMessage.created_at <= window_end)
-        .order_by(DjChatMessage.id)
-        .all()
+    query = db.query(DjChatMessage).filter(
+        DjChatMessage.created_at >= dj_set.started_at, DjChatMessage.created_at <= window_end
     )
+    return in_set_room(query, DjChatMessage.room, dj_set).order_by(DjChatMessage.id).all()
 
 
 def visits_from_chat(messages: list[DjChatMessage], dj_set: DjSet) -> list[DjSetVisit]:
@@ -325,59 +361,84 @@ def get_visible_set(db: Session, set_id: int, actor: DjActor | None, key: str | 
     return dj_set
 
 
-@router.get("/status", response_model=DjStreamStatus)
-def get_stream_status(db: Session = Depends(get_db)) -> DjStreamStatus:
+def live_stream_status(db: Session, stream: LiveStream) -> DjLiveStream:
     """
-    Whether the stream's on air right now. Updated every few seconds, so it's cheap to poll.
+    A live stream's status with what the watcher doesn't keep filled in: its recording
+    set's cover image and the dj on air.
 
     Args:
-        db: Database session, for the recording set's cover image.
+        db: Database session.
+        stream: The live stream.
 
     Returns:
-        DjStreamStatus: live, since when, how many are listening through /dj/live, the
-            set being recorded with its cover image's id, and the dj on (null if it has none).
+        DjLiveStream: Its status.
     """
-    stream_status = watcher.status()
-    if stream_status.set_id is None:
-        return stream_status
-    recording = db.get(DjSet, stream_status.set_id)
-    if recording is not None:
-        stream_status.image_id = recording.image_id
-        stream_status.dj = DjGuestPublic.model_validate(recording.dj) if recording.dj else None
+    stream_status = stream.status()
+    recording = db.get(DjSet, stream_status.set_id) if stream_status.set_id is not None else None
+    stream_status.image_id = recording.image_id if recording is not None else None
+    guest = db.get(DjGuest, stream.guest_id) if stream.guest_id is not None else None
+    stream_status.dj = DjGuestPublic.model_validate(guest) if guest is not None else None
     return stream_status
 
 
-@router.get("/live/trace", response_model=DjLiveTrace)
-async def get_live_trace() -> DjLiveTrace:
+@router.get("/status", response_model=DjStreamStatus)
+def get_stream_status(db: Session = Depends(get_db)) -> DjStreamStatus:
     """
-    The live set's loudness so far, a bar per stretch of it, for the live monitor's trace.
-    Measured as it streams (app/dj_live_meter.py), so it's cheap to poll. Off air, or in
-    the first second or two of a set, there are no bars yet.
+    Who's on air right now, each in their own live room. Updated every few seconds, so
+    it's cheap to poll.
+
+    Args:
+        db: Database session, for each recording set's cover image and dj.
+
+    Returns:
+        DjStreamStatus: whether anyone's live, how many are listening through /dj/live in
+            all, and each live stream: its room, since when, its listeners, the set being
+            recorded with its cover image's id, and the dj on (null if it has none).
+    """
+    return DjStreamStatus(
+        live=watcher.live,
+        listeners=watcher.listeners,
+        streams=[live_stream_status(db, stream) for stream in watcher.streams.values()],
+    )
+
+
+@router.get("/live/trace", response_model=DjLiveTrace)
+async def get_live_trace(room: str = Query(..., max_length=MAX_DJ_ROOM_NAME_LENGTH)) -> DjLiveTrace:
+    """
+    A live room's set's loudness so far, a bar per stretch of it, for the live monitor's
+    trace. Measured as it streams (app/dj_live_meter.py), so it's cheap to poll. Off air,
+    or in the first second or two of a set, there are no bars yet.
+
+    Args:
+        room: The room's name.
 
     Returns:
         DjLiveTrace: whether it's live, how long each bar covers, and the bars.
     """
-    if not watcher.live:
+    stream = watcher.stream(room)
+    if stream is None:
         return DjLiveTrace(live=False, interval_s=0, peaks=[])
-    interval_s, peaks = watcher.meter.trace()
+    interval_s, peaks = stream.meter.trace()
     return DjLiveTrace(live=True, interval_s=interval_s, peaks=peaks)
 
 
 @router.get("/live")
 async def listen_live(
+    room: str = Query(..., max_length=MAX_DJ_ROOM_NAME_LENGTH),
     listener: str = Query("", max_length=MAX_LISTENER_ID_LENGTH),
     name: str = Query("", max_length=MAX_DJ_CHAT_NICKNAME_LENGTH),
     avatar: int | None = Query(None, ge=0, lt=DJ_ROOM_CHARACTER_COUNT),
     photo: int | None = Query(None, ge=1),
 ) -> StreamingResponse:
     """
-    The live stream, relayed from icecast, for an <audio> element. Only for someone in
-    the live room, and the url's what brings them in: their listener id with the name and
+    A live room's stream, relayed from icecast, for an <audio> element. Only for someone
+    in that room, and the url's what brings them in: their listener id with the name and
     look they picked checks them in as it starts (or brings them back if they'd stepped
     out), and while it plays it keeps them in (every LISTENER_TOUCH_INTERVAL_S), so they
     stay on the stage with their phone locked or the room closed.
 
     Args:
+        room: The live room's name.
         listener: The browser's listener id, the sha256 of its chat owner key.
         name: Their chat name.
         avatar: The character they picked, or None for a picture.
@@ -388,15 +449,16 @@ async def listen_live(
 
     Raises:
         HTTPException: 403 without a listener id, a name and a look, or when someone else
-            has the name this set; 503 when nothing's live, the listener cap is hit, or
+            has the name this set; 503 when the room's off air, the listener cap is hit, or
             icecast won't serve it.
     """
-    if not watcher.live:
-        raise HTTPException(status_code=503, detail="the dj stream isn't live right now -- check /dj/status")
+    stream = watcher.stream(room)
+    if stream is None:
+        raise HTTPException(status_code=503, detail=f"{off_air_detail(room)} -- check /dj/status")
     if not listener:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=NOT_IN_ROOM_DETAIL)
     nickname = _one_line(name)
-    refused = await run_in_threadpool(keep_listener_in_room, listener, nickname, avatar, photo)
+    refused = await run_in_threadpool(keep_listener_in_room, stream, listener, nickname, avatar, photo)
     if refused is not None:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=refused)
     if watcher.listeners >= MAX_LIVE_LISTENERS:
@@ -407,8 +469,7 @@ async def listen_live(
 
     # no read timeout: a live stream can go quiet between tracks without being over
     client = httpx.AsyncClient(timeout=httpx.Timeout(STATUS_TIMEOUT_S, read=None))
-    # whichever dj's mount is live right now
-    upstream_url = watcher.stream_url()
+    upstream_url = stream.stream_url()
     try:
         upstream = await client.send(client.build_request("GET", upstream_url), stream=True)
     except httpx.HTTPError as err:
@@ -422,28 +483,52 @@ async def listen_live(
         logger.warning(f"dj live: icecast answered {upstream.status_code} for {upstream_url}")
         raise HTTPException(status_code=503, detail="the stream just ended or hasn't started yet -- try again in a bit")
 
-    async def relay() -> AsyncIterator[bytes]:
-        """passes icecast's bytes along, keeping the listener in the room and the count right, however it ends."""
-        watcher.listeners += 1
-        touched_at = time.monotonic()
-        try:
-            async for chunk in upstream.aiter_raw():
-                yield chunk
-                if time.monotonic() - touched_at >= LISTENER_TOUCH_INTERVAL_S:
-                    touched_at = time.monotonic()
-                    await run_in_threadpool(keep_listener_in_room, listener, nickname, avatar, photo)
-        finally:
-            watcher.listeners -= 1
-            # the listener leaving cancels this, and the cleanup awaits need to run anyway
-            with anyio.CancelScope(shield=True):
-                await upstream.aclose()
-                await client.aclose()
-
     return StreamingResponse(
-        relay(),
+        relay_stream(stream, upstream, client, listener, nickname, avatar, photo),
         media_type=SET_MEDIA_TYPE,
         headers={"Cache-Control": "no-store"},
     )
+
+
+async def relay_stream(
+    stream: LiveStream,
+    upstream: httpx.Response,
+    client: httpx.AsyncClient,
+    listener: str,
+    nickname: str,
+    avatar: int | None,
+    photo: int | None,
+) -> AsyncIterator[bytes]:
+    """
+    Passes icecast's bytes along to one listener, keeping them in the room and the
+    stream's listener count right, however it ends.
+
+    Args:
+        stream: The room's live stream.
+        upstream: Icecast's open response for its mount.
+        client: The client that opened it, closed here with it.
+        listener: Their listener id.
+        nickname: Their chat name, on one line.
+        avatar: Their character, or None.
+        photo: Their picture, or None.
+
+    Yields:
+        bytes: The stream, as icecast sends it.
+    """
+    stream.listeners += 1
+    touched_at = time.monotonic()
+    try:
+        async for chunk in upstream.aiter_raw():
+            yield chunk
+            if time.monotonic() - touched_at >= LISTENER_TOUCH_INTERVAL_S:
+                touched_at = time.monotonic()
+                await run_in_threadpool(keep_listener_in_room, stream, listener, nickname, avatar, photo)
+    finally:
+        stream.listeners -= 1
+        # the listener leaving cancels this, and the cleanup awaits need to run anyway
+        with anyio.CancelScope(shield=True):
+            await upstream.aclose()
+            await client.aclose()
 
 
 @router.get("/sets", response_model=list[DjSetRead])
@@ -532,7 +617,7 @@ def get_set_chat(
     db: Session = Depends(get_db),
 ) -> list[DjSetChatMessage]:
     """
-    The live room's chat from while a set was on, each message placed on the set's
+    A set's live room's chat from while it was on, each message placed on the set's
     timeline, so it can replay as the recording plays. Messages deleted by the admin are
     gone from here too.
 
@@ -560,7 +645,7 @@ def get_set_people(
     db: Session = Depends(get_db),
 ) -> list[DjSetVisit]:
     """
-    Who was in the live room during a set, each stay placed on the set's timeline, so the
+    Who was in a set's live room during it, each stay placed on the set's timeline, so the
     set's page can show them as it replays, as the character or photo they were. From the
     room's saved visits; for sets from before those were saved, whoever chatted stands in
     (visits_from_chat).
@@ -578,12 +663,10 @@ def get_set_people(
         HTTPException: 404 if there's no such finished set (or it's private to someone else).
     """
     dj_set = get_visible_set(db, set_id, actor, key)
-    visits = (
-        db.query(DjRoomVisit)
-        .filter(DjRoomVisit.joined_at <= dj_set.ended_at, DjRoomVisit.last_seen_at >= dj_set.started_at)
-        .order_by(DjRoomVisit.joined_at, DjRoomVisit.id)
-        .all()
+    query = db.query(DjRoomVisit).filter(
+        DjRoomVisit.joined_at <= dj_set.ended_at, DjRoomVisit.last_seen_at >= dj_set.started_at
     )
+    visits = in_set_room(query, DjRoomVisit.room, dj_set).order_by(DjRoomVisit.joined_at, DjRoomVisit.id).all()
     if not visits:
         return visits_from_chat(set_chat_messages(db, dj_set), dj_set)
     visit_photos = (

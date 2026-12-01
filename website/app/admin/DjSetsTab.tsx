@@ -10,6 +10,7 @@ import {
   DJ_SETS_PATH,
   fetchDjStatus,
   type DjChatMessage,
+  type DjLiveStream,
   type DjSet,
 } from "@/app/opium-den/djApi";
 import { usePoll } from "@/lib/usePoll";
@@ -126,27 +127,44 @@ function DjSetCover({
 }
 
 /**
- * The set being recorded right now, if the stream's live: when it started, who's on (for
- * a guest's), and its cover, so it can have one while it's still going (the live room
- * shows it). Title and description wait until it's finished and in the list below.
- * @param props.guestId - Only show it when it's this guest dj's set (the guest page); leave out for any set.
+ * The sets being recorded right now, one card each (several djs can be on at once): when
+ * each started, who's on, and its cover, so it can have one while it's still going (its
+ * live room shows it). Title and description wait until it's finished and in the list below.
+ * @param props.guestId - Only show this dj's set (their booth); leave out for every live set.
  */
 export function OnAirCard({ guestId }: { guestId?: number }) {
   const { data: status } = usePoll(fetchDjStatus, STATUS_POLL_INTERVAL_MS);
+  const recording = (status?.streams ?? []).filter(
+    (stream) => stream.set_id !== null && (guestId === undefined || stream.dj?.id === guestId)
+  );
+  return (
+    <>
+      {recording.map((stream) => (
+        <OnAirSetCard key={stream.room} stream={stream} showDj={guestId === undefined} />
+      ))}
+    </>
+  );
+}
+
+/**
+ * One live set's card for OnAirCard.
+ * @param props.stream - The live stream, recording a set.
+ * @param props.showDj - Name its dj (the admin's view, which has everyone's).
+ */
+function OnAirSetCard({ stream, showDj }: { stream: DjLiveStream; showDj: boolean }) {
   // what was just uploaded here, so it shows before the next status poll catches up
   const [changed, setChanged] = useState<{ setId: number; imageId: number | null } | null>(null);
-  if (!status?.live || status.set_id == null) return null;
-  if (guestId !== undefined && status.dj?.id !== guestId) return null;
+  if (stream.set_id === null) return null;
 
-  const setId = status.set_id;
-  const imageId = changed?.setId === setId ? changed.imageId : (status.image_id ?? null);
-  const byline = djByline(status.dj);
+  const setId = stream.set_id;
+  const imageId = changed?.setId === setId ? changed.imageId : stream.image_id;
+  const byline = djByline(stream.dj);
   return (
     <Card className="mb-4 flex flex-col gap-3 border-den-accent p-3">
       <div className="flex flex-wrap items-center gap-1.5 text-sm">
         <Badge tone="orange">On air now</Badge>
-        {byline && guestId === undefined && <Badge tone="grey">{byline}</Badge>}
-        {status.started_at && <span className="text-den-muted">since {formatDate(status.started_at)}</span>}
+        {byline && showDj && <Badge tone="grey">{byline}</Badge>}
+        {stream.started_at && <span className="text-den-muted">since {formatDate(stream.started_at)}</span>}
       </div>
       <DjSetCover setId={setId} imageId={imageId} onChange={(id) => setChanged({ setId, imageId: id })} />
     </Card>

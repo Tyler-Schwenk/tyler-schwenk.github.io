@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { parseBackendTime } from "@/app/admin/format";
 import { fetchDjChat, fetchDjLiveTrace, type DjChatMessage, type DjLiveTrace } from "@/app/opium-den/djApi";
-import { usePoll } from "@/lib/usePoll";
+import { useRoomPoll } from "@/components/opium-den/useRoomPoll";
 import AlertSignup from "./AlertSignup";
 import { BAR_PITCH_PX, resamplePeaks, useElementWidth, WaveBars } from "./Waveform";
 
@@ -112,14 +112,15 @@ function Flag({ placed, lane, phone }: { placed: PlacedMessage; lane: string; ph
  * people, with their own chat bubbles) stands along the bottom instead.
  *
  * @param {object} props
+ * @param {string} props.room - the live room it's the set of.
  * @param {number} props.startMs - when the set started.
  * @param {number} props.nowMs - now, ticking.
  * @param {ReactNode} [props.stage] - the room's people, drawn over the paper.
  * @returns {JSX.Element} the paper.
  */
-function TracingPaper({ startMs, nowMs, stage }: { startMs: number; nowMs: number; stage?: ReactNode }) {
-  const { data: trace } = usePoll(fetchDjLiveTrace, TRACE_POLL_INTERVAL_MS);
-  const { data: messages } = usePoll(fetchDjChat, CHAT_POLL_INTERVAL_MS);
+function TracingPaper({ room, startMs, nowMs, stage }: { room: string; startMs: number; nowMs: number; stage?: ReactNode }) {
+  const { data: trace } = useRoomPoll(fetchDjLiveTrace, room, TRACE_POLL_INTERVAL_MS);
+  const { data: messages } = useRoomPoll(fetchDjChat, room, CHAT_POLL_INTERVAL_MS);
   const placed = placeMessages(messages ?? [], startMs, nowMs);
   // newest first, one per lane. the room's people say theirs in bubbles instead
   const flags = stage ? [] : placed.slice(-FLAG_LANES.length).reverse();
@@ -153,20 +154,21 @@ function TracingPaper({ startMs, nowMs, stage }: { startMs: number; nowMs: numbe
 }
 
 /**
- * the live monitor's chart paper. while the stream's on, the set so far runs from the
+ * a live monitor's chart paper. while a room's stream is on, its set so far runs from the
  * left edge to the pen: its sound, measured by the pi as it streams (GET /dj/live/trace),
- * with a tick along the top for every chat message and the latest few pinned on where
- * they were said. the pen is "now", and the paper past it is still to come. off air it
- * says so and asks people to sign up for live alerts, the main thing to do then.
+ * with a tick along the top for every one of the room's chat messages and the latest few
+ * pinned on where they were said. the pen is "now", and the paper past it is still to
+ * come. off air it says so and asks people to sign up for live alerts, the main thing to
+ * do then.
  *
  * @param {object} props
- * @param {boolean} props.live - the stream's on.
+ * @param {string | null} props.room - the live room it's the set of, null off air.
  * @param {number | null} props.startMs - when the set started, null when unknown.
  * @param {number} props.nowMs - now, ticking.
  * @returns {JSX.Element} the paper.
  */
-export default function LiveTrace({ live, startMs, nowMs }: { live: boolean; startMs: number | null; nowMs: number }) {
-  if (live && startMs !== null) return <TracingPaper startMs={startMs} nowMs={nowMs} />;
+export default function LiveTrace({ room, startMs, nowMs }: { room: string | null; startMs: number | null; nowMs: number }) {
+  if (room !== null && startMs !== null) return <TracingPaper room={room} startMs={startMs} nowMs={nowMs} />;
   return (
     // grows rather than clips when the signup opens into its form
     <div className="den-grid flex min-h-52 flex-col items-center justify-center px-4 py-8 text-center sm:min-h-60">
@@ -182,17 +184,18 @@ export default function LiveTrace({ live, startMs, nowMs }: { live: boolean; sta
 }
 
 /**
- * the live room's stage while the set's on: the set's trace so far, raised up a bit to
+ * a live room's stage while its set's on: the set's trace so far, raised up a bit to
  * leave the room's people the floor (they can stand over its bottom edge).
  *
  * @param {object} props
+ * @param {string} props.room - the live room.
  * @param {number} props.startMs - when the set started.
  * @param {number} props.nowMs - now, ticking.
  * @param {ReactNode} props.children - the people.
  * @returns {JSX.Element} the stage.
  */
-export function LiveRoomStage({ startMs, nowMs, children }: { startMs: number; nowMs: number; children: ReactNode }) {
-  return <TracingPaper startMs={startMs} nowMs={nowMs} stage={children} />;
+export function LiveRoomStage({ room, startMs, nowMs, children }: { room: string; startMs: number; nowMs: number; children: ReactNode }) {
+  return <TracingPaper room={room} startMs={startMs} nowMs={nowMs} stage={children} />;
 }
 
 /** how far across the pen sits, for the axis under the paper. */

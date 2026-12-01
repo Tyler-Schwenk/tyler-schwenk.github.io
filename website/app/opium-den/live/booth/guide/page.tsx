@@ -146,7 +146,10 @@ export default function GuidePage() {
             live. Every session over two minutes gets recorded and shows on your page. You can delete any of them from
             your booth, or start butt by hand if you&apos;d rather choose.
           </li>
-          <li>One DJ at a time. If someone&apos;s on, butt keeps trying and you go on as soon as they stop.</li>
+          <li>
+            Someone else being on doesn&apos;t stop you: you get your own live room next to theirs, and listeners can join
+            either.
+          </li>
           <li>Listeners hear you about 5 to 15 seconds behind the decks.</li>
         </ul>
       </section>

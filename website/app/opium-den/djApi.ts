@@ -103,21 +103,33 @@ export const DJ_STREAM_SERVER = {
   user: "source",
 } as const;
 
-/** whether the stream's on air, as /dj/status sends it. */
-export type DjStreamStatus = {
-  live: boolean;
-  /** when butt connected, naive UTC. null when off air. */
+/**
+ * one dj on air, in their own live room, as /dj/status lists them. several can be on at
+ * once (see pi/docs/services/dj-stream.md).
+ */
+export type DjLiveStream = {
+  /** the room's name: their mount without the slash, like "tracepoint" ("live" for tyler's). */
+  room: string;
+  /** when butt connected, naive UTC. null if icecast didn't say. */
   started_at: string | null;
-  /** how many people the relay is serving right now. */
+  /** how many people the relay is serving this room right now. */
   listeners: number;
-  // optional: the site deploys on push but the pi's pulled by hand, so a backend from
-  // before covers existed leaves these out. check them with == null
-  /** the set being recorded, null off air. */
-  set_id?: number | null;
+  /** the set being recorded, null for the moment before it starts. */
+  set_id: number | null;
   /** that set's cover image, null until one's uploaded. */
-  image_id?: number | null;
-  /** the guest dj on air, null when it's tyler. optional like the two above. */
-  dj?: DjGuest | null;
+  image_id: number | null;
+  /** the dj on air, null for tyler's /live before he has a dj profile. */
+  dj: DjGuest | null;
+};
+
+/** who's on air, as /dj/status sends it. */
+export type DjStreamStatus = {
+  /** anyone's on air. */
+  live: boolean;
+  /** how many people the relay is serving, every room together. */
+  listeners: number;
+  /** each live room, the earliest to go live first. empty off air. */
+  streams: DjLiveStream[];
 };
 
 /** a finished recorded set. times are naive UTC. */
@@ -185,17 +197,49 @@ export type DjLiveTrace = {
   peaks: number[];
 };
 
-/** the live stream, for an <audio> element. it only plays for someone in the live room (see djLiveTrack). */
+/** a live room's stream, for an <audio> element. it only plays for someone in that room (see djLiveTrack). */
 export const DJ_LIVE_URL = `${API_BASE}/dj/live`;
 
-/** the live stream's player id. one id, so every page agrees it's the same track. */
-export const LIVE_TRACK_ID = "live";
+/**
+ * a live room's stream's player id, so every page agrees which room's stream is playing.
+ *
+ * @param {string} room - the room's name.
+ * @returns {string} like "live-tracepoint".
+ */
+export function djLiveTrackId(room: string): string {
+  return `live-${room}`;
+}
 
 /** the live section: the live row, alerts signup and every past set. */
 export const LIVE_SECTION_PATH = "/opium-den/live";
 
-/** the live room: the stream's own page, with its chat. */
+/** the live room page: a stream's own page, with its chat. ?room= picks which. */
 export const LIVE_ROOM_PATH = `${LIVE_SECTION_PATH}/room`;
+
+/** the live room page's query param naming the room. */
+export const LIVE_ROOM_PARAM = "room";
+
+/**
+ * the site link to a live room.
+ *
+ * @param {string} room - the room's name.
+ * @returns {string} like "/opium-den/live/room?room=tracepoint".
+ */
+export function liveRoomPath(room: string): string {
+  return `${LIVE_ROOM_PATH}?${LIVE_ROOM_PARAM}=${encodeURIComponent(room)}`;
+}
+
+/**
+ * one room's live stream out of the status.
+ *
+ * @param {DjStreamStatus | null} status - latest status.
+ * @param {string | null} room - the room's name.
+ * @returns {DjLiveStream | null} the stream, or null when that room's off air (or it's unknown yet).
+ */
+export function findLiveStream(status: DjStreamStatus | null, room: string | null): DjLiveStream | null {
+  if (room === null) return null;
+  return status?.streams.find((stream) => stream.room === room) ?? null;
+}
 
 /** tyler's dj admin: sets, alerts, guest djs, chat and room pictures. only works signed in as the admin. */
 export const DJ_ADMIN_PATH = `${LIVE_SECTION_PATH}/admin`;
@@ -392,34 +436,35 @@ export function djSetTrack(set: DjSet): PlayerTrack {
     subtitle: byline ? `${byline} · ${when}` : when,
     src: djSetAudioUrl(set.id, set.access_key),
     live: false,
+    liveRoom: null,
     href: djSetPagePath(set.id),
     artSrc: djSetThumbUrl(set),
   };
 }
 
 /**
- * when the live set started, if the status knows.
+ * when a live set started, if the status knows.
  *
- * @param {DjStreamStatus | null} status - latest status.
+ * @param {DjLiveStream | null} stream - the live stream, null off air.
  * @returns {number | null} ms since the epoch, or null off air or when it's unknown.
  */
-export function djLiveStartedMs(status: DjStreamStatus | null): number | null {
-  if (!status?.live || !status.started_at) return null;
-  const ms = parseBackendTime(status.started_at).getTime();
+export function djLiveStartedMs(stream: DjLiveStream | null): number | null {
+  if (!stream?.started_at) return null;
+  const ms = parseBackendTime(stream.started_at).getTime();
   return Number.isNaN(ms) ? null : ms;
 }
 
 /**
- * the live stream's cover: the recording set's image if one's been uploaded, or else the
- * guest dj's photo when it's a guest on.
+ * a live stream's cover: the recording set's image if one's been uploaded, or else the
+ * dj's photo.
  *
- * @param {DjStreamStatus | null} status - latest status.
+ * @param {DjLiveStream | null} stream - the live stream, null off air.
  * @returns {string | null} the thumbnail url, or null.
  */
-export function djLiveThumbUrl(status: DjStreamStatus | null): string | null {
-  if (status?.set_id == null) return null;
-  if (status.image_id == null) return djGuestThumbUrl(status.dj);
-  return djSetImageUrl(status.set_id, status.image_id, true);
+export function djLiveThumbUrl(stream: DjLiveStream | null): string | null {
+  if (!stream) return null;
+  if (stream.set_id === null || stream.image_id === null) return djGuestThumbUrl(stream.dj);
+  return djSetImageUrl(stream.set_id, stream.image_id, true);
 }
 
 /** who's listening live: what the stream's url carries so the pi can put them in the room. */
@@ -433,28 +478,30 @@ export type DjLiveListener = {
 };
 
 /**
- * the live stream as something the player can play, opening out to the live room. the
- * pi only plays it for someone in the room, so the url carries who's listening: their
- * listener id, name and look. that checks them in as it starts (or brings them back), so
- * pressing play anywhere comes straight in, and the pi keeps them in while it plays.
+ * a live room's stream as something the player can play, opening out to that room. the
+ * pi only plays it for someone in the room, so the url carries which room and who's
+ * listening: their listener id, name and look. that checks them in as it starts (or
+ * brings them back), so pressing play anywhere comes straight in, and the pi keeps them in
+ * while it plays.
  *
- * @param {DjStreamStatus | null} status - latest status, for the set's cover image.
+ * @param {DjLiveStream} stream - the live stream, for its room and cover image.
  * @param {DjLiveListener} listener - who's listening.
- * @returns {PlayerTrack} the track. always LIVE_TRACK_ID, whatever set's on.
+ * @returns {PlayerTrack} the track, djLiveTrackId of its room whatever set's on.
  */
-export function djLiveTrack(status: DjStreamStatus | null, listener: DjLiveListener): PlayerTrack {
-  const byline = djByline(status?.dj);
-  const params = new URLSearchParams({ listener: listener.id, name: listener.nickname });
+export function djLiveTrack(stream: DjLiveStream, listener: DjLiveListener): PlayerTrack {
+  const byline = djByline(stream.dj);
+  const params = new URLSearchParams({ room: stream.room, listener: listener.id, name: listener.nickname });
   if ("photoId" in listener.look) params.set("photo", String(listener.look.photoId));
   else params.set("avatar", String(listener.look.avatar));
   return {
-    id: LIVE_TRACK_ID,
+    id: djLiveTrackId(stream.room),
     title: "Live from the den",
     subtitle: byline ? `${byline} live now` : "live now",
     src: `${DJ_LIVE_URL}?${params}`,
     live: true,
-    href: LIVE_ROOM_PATH,
-    artSrc: djLiveThumbUrl(status),
+    liveRoom: stream.room,
+    href: liveRoomPath(stream.room),
+    artSrc: djLiveThumbUrl(stream),
   };
 }
 
@@ -468,6 +515,8 @@ export type PlayerTrack = {
   src: string;
   /** the live stream: no seeking, and resuming jumps back to the live edge. */
   live: boolean;
+  /** the live room it's the stream of, null for a recorded set. */
+  liveRoom: string | null;
   /** the site page that's this track's full view (a set's replay, the live room). */
   href: string;
   /** cover art, square-ish, null for none (the player shows a placeholder). */
@@ -486,7 +535,7 @@ function fetchDjJson<T>(path: string, action: string): Promise<T> {
 }
 
 /**
- * whether the stream's live right now.
+ * who's on air right now, each in their own live room.
  *
  * @returns {Promise<DjStreamStatus>} the status.
  */
@@ -584,22 +633,34 @@ export function fetchDjSetWaveform(setId: number): Promise<DjSetWaveform> {
 }
 
 /**
- * the live set's loudness so far, for the live monitor's trace. the bars start when the
- * recording did and run back to back.
+ * a room query string, like "?room=tracepoint".
  *
- * @returns {Promise<DjLiveTrace>} the trace.
+ * @param {string} room - the room's name.
+ * @returns {string} the query string.
  */
-export function fetchDjLiveTrace(): Promise<DjLiveTrace> {
-  return fetchDjJson<DjLiveTrace>("/dj/live/trace", "load the live trace");
+function roomQuery(room: string): string {
+  return `?${new URLSearchParams({ room })}`;
 }
 
 /**
- * the live room's recent chat, oldest first.
+ * a live room's set's loudness so far, for the live monitor's trace. the bars start when
+ * the recording did and run back to back.
  *
+ * @param {string} room - the room's name.
+ * @returns {Promise<DjLiveTrace>} the trace.
+ */
+export function fetchDjLiveTrace(room: string): Promise<DjLiveTrace> {
+  return fetchDjJson<DjLiveTrace>(`/dj/live/trace${roomQuery(room)}`, "load the live trace");
+}
+
+/**
+ * a live room's recent chat, oldest first, on air or not.
+ *
+ * @param {string} room - the room's name.
  * @returns {Promise<DjChatMessage[]>} up to the last 100 messages from the last few hours.
  */
-export function fetchDjChat(): Promise<DjChatMessage[]> {
-  return fetchDjJson<DjChatMessage[]>(DJ_CHAT_PATH, "load the chat");
+export function fetchDjChat(room: string): Promise<DjChatMessage[]> {
+  return fetchDjJson<DjChatMessage[]>(`${DJ_CHAT_PATH}${roomQuery(room)}`, "load the chat");
 }
 
 /**
@@ -618,10 +679,11 @@ async function chatSendFailure(response: Response): Promise<string> {
 
 
 /**
- * sends a message to the live room's chat. only works while the stream's live. the first
+ * sends a message to a live room's chat. only works while its stream's live. the first
  * send with a name in a set claims it for this browser's owner key, and for the rest of
- * that set only that key can use it.
+ * that set only that key can use it in that room.
  *
+ * @param {string} room - the room's name.
  * @param {string} nickname - the chatter's name.
  * @param {string} content - the message.
  * @param {string} ownerKey - this browser's secret key, which holds its name for the set.
@@ -629,11 +691,11 @@ async function chatSendFailure(response: Response): Promise<string> {
  * @throws {ChatNameTakenError} when someone else has the name this set.
  * @throws {Error} with a readable reason when it's off air, rate limited or invalid.
  */
-export async function sendDjChat(nickname: string, content: string, ownerKey: string): Promise<DjChatMessage> {
+export async function sendDjChat(room: string, nickname: string, content: string, ownerKey: string): Promise<DjChatMessage> {
   const response = await fetch(`${API_BASE}${DJ_CHAT_PATH}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ nickname, content, owner_key: ownerKey }),
+    body: JSON.stringify({ room, nickname, content, owner_key: ownerKey }),
   });
   if (response.status === HTTP_FORBIDDEN) throw new ChatNameTakenError(await chatSendFailure(response));
   if (!response.ok) throw new Error(await chatSendFailure(response));
@@ -675,12 +737,13 @@ export function djRoomPhotoUrl(photoId: number): string {
 }
 
 /**
- * who's in the live room right now, without coming in (for the way in's picker).
+ * who's in a live room right now, without coming in (for the way in's picker).
  *
+ * @param {string} room - the room's name.
  * @returns {Promise<DjRoomPerson[]>} everyone in it, in the order they came in. empty off air.
  */
-export async function fetchDjRoom(): Promise<DjRoomPerson[]> {
-  return (await fetchDjJson<{ people: DjRoomPerson[] }>(DJ_ROOM_PATH, "see who's in the room")).people;
+export async function fetchDjRoom(room: string): Promise<DjRoomPerson[]> {
+  return (await fetchDjJson<{ people: DjRoomPerson[] }>(`${DJ_ROOM_PATH}${roomQuery(room)}`, "see who's in the room")).people;
 }
 
 /**
@@ -696,11 +759,12 @@ async function roomFailure(response: Response): Promise<string> {
 }
 
 /**
- * puts this browser in the live room under its chat name and look (or keeps it there),
+ * puts this browser in a live room under its chat name and look (or keeps it there),
  * and gets back everyone in it. called every few seconds while you're in (useDjRoom);
  * stopping is how you leave, or leaveDjRoom to leave right away. it also claims the name
- * for the set, like a first chat message does. the room's only open while live.
+ * for the set, like a first chat message does. a room's only open while its stream's live.
  *
+ * @param {string} room - the room's name.
  * @param {string} nickname - the chat name.
  * @param {string} ownerKey - this browser's secret key (the chat's).
  * @param {DjRoomLook} look - the character or photo asked for, or null to keep whatever they had.
@@ -708,11 +772,12 @@ async function roomFailure(response: Response): Promise<string> {
  * @throws {ChatNameTakenError} when someone else has the name or the character, or the photo's gone.
  * @throws {Error} with a readable reason when the room's full or closed, or the pi's unreachable.
  */
-export async function checkInDjRoom(nickname: string, ownerKey: string, look: DjRoomLook): Promise<DjRoomPerson[]> {
+export async function checkInDjRoom(room: string, nickname: string, ownerKey: string, look: DjRoomLook): Promise<DjRoomPerson[]> {
   const response = await fetch(`${API_BASE}${DJ_ROOM_PATH}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
+      room,
       nickname,
       owner_key: ownerKey,
       avatar: look && "avatar" in look ? look.avatar : null,
@@ -725,7 +790,7 @@ export async function checkInDjRoom(nickname: string, ownerKey: string, look: Dj
 }
 
 /**
- * uploads a picture to stand in the live room as. only works while live.
+ * uploads a picture to stand in a live room as. only works while someone's live.
  *
  * @param {File} file - the picture.
  * @param {string} ownerKey - this browser's secret key, which owns it.
@@ -743,16 +808,17 @@ export async function uploadDjRoomPhoto(file: File, ownerKey: string): Promise<D
 }
 
 /**
- * takes this browser out of the live room right away. keepalive so it still goes out
+ * takes this browser out of a live room right away. keepalive so it still goes out
  * while the page is closing. best effort: if it's lost, the check-ins just time out.
  *
+ * @param {string} room - the room's name.
  * @param {string} ownerKey - this browser's secret key.
  */
-export function leaveDjRoom(ownerKey: string): void {
+export function leaveDjRoom(room: string, ownerKey: string): void {
   fetch(`${API_BASE}${DJ_ROOM_PATH}/leave`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ owner_key: ownerKey }),
+    body: JSON.stringify({ room, owner_key: ownerKey }),
     keepalive: true,
   }).catch(() => {
     // it times out on the pi anyway
@@ -769,8 +835,8 @@ export const ALERTS_PAGE_PATH = `${LIVE_SECTION_PATH}/alerts`;
 export const DJ_ALERT_EMAIL_MAX_LENGTH = 254;
 export const DJ_ALERT_SUBJECT_MAX_LENGTH = 120;
 export const DJ_ALERT_BODY_MAX_LENGTH = 2000;
-/** the admin's blank subject: the backend fills in whoever's on air (default_alert_subject in routers/dj_alerts.py). */
-export const DJ_ALERT_DEFAULT_SUBJECT = "<whoever's on air>'s live in the den";
+/** the admin's blank subject: the backend fills in the dj it's about (default_alert_subject in routers/dj_alerts.py). */
+export const DJ_ALERT_DEFAULT_SUBJECT = "<your set's dj, or the first on air>'s live in the den";
 
 /**
  * a dj's default alert subject (DJ_ALERT_SUBJECT in routers/dj_alerts.py).
