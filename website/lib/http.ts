@@ -10,8 +10,14 @@ import { API_BASE } from "@/lib/api";
 /** the status the backend answers an expired or bad login with. */
 export const HTTP_UNAUTHORIZED = 401;
 
+/** the status the backend answers a login that's right but not allowed in (yet) with. */
+export const HTTP_FORBIDDEN = 403;
+
 /** the status the backend answers a missing thing with. */
 export const HTTP_NOT_FOUND = 404;
+
+/** the status the backend answers a taken name or handle with. */
+export const HTTP_CONFLICT = 409;
 
 /** the status the backend answers a rate-limited request with. */
 export const HTTP_TOO_MANY_REQUESTS = 429;

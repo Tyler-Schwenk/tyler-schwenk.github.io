@@ -281,9 +281,10 @@ The backend side (`/dj/chat`, limits, moderation) is in
 How someone becomes a DJ, and what's on the server side, is in
 `pi/docs/services/dj-stream.md#djs`.
 
-The DJ page and the guide show the **onboarding track** (`GuestOnboardingTrack`): the five
+The booth and the guide show the **onboarding track** (`GuestOnboardingTrack`): the five
 stages from asking to a first set (ask to join, Tyler lets you in, join the network, set up
-butt, play), as numbered stops on a line, across on wider screens and down on phones. Each
+butt, play), as numbered stops on a line, across on wider screens and down on phones (or
+always down, `vertical`, as the way in's sidebar). Each
 says whose turn it is ("you" or "Tyler") and links to its step in the guide (`#step-n`).
 Given a `current` stage, earlier ones show done and that one's marked "you're here" or
 "waiting on Tyler"; without one it's a plain overview. The stages are `ONBOARDING_STAGES`.
@@ -300,46 +301,71 @@ The pages:
 - **The booth** (`/opium-den/live/booth`, `GuestBooth`), the one link to send a DJ.
   Signed in as the admin (the `/admin` login, `adminToken`), it's Tyler's own booth: his
   DJ profile is the admin account's, so there's no second login. It's the same booth as
-  everyone's, with a "DJ admin" link, no password card (his is the admin's), no onboarding,
+  everyone's, with a "DJ admin" link, no password form (his is the admin's), no onboarding,
   and "Your stream" saying he streams to `/live` (`is_admin_dj`). The admin login wins if
-  both are stored. Logged out, it's the way in (`GuestEntry`), with two tabs:
+  both are stored. Every page of it is headed "DJ booth." under links back to the live
+  section and to the guide.
+
+  Logged out, it's the way in (`GuestEntry`): a line on what it is, then two tabs, "Log in"
+  and "Ask to join", with the form under them and "How it works" (the track, always one
+  column) beside it on desktop, under it on phones. The tab is in the url (`?join` is ask to
+  join, `BOOTH_JOIN_PATH`), so a refresh, the back button or a shared link keeps it. If a
+  login ran out while the booth was open (a `401` from any request), it lands back here
+  saying so.
   - **Log in**: handle and password (JWT from `POST /dj/guests/login`, through
-    `requestLoginToken` in `lib/useAdminAuth.ts`, kept under `djGuestToken`), with the track
-    under it as an overview. A wrong handle or password offers "Ask to join as <handle>". A
-    request that's still waiting (a `403` whose `detail.state` is `waiting`) shows where it
-    stands: the track on Tyler and what happens next.
-  - **Ask to join** (`GuestJoinForm`; `?join` opens on it, which is `BOOTH_JOIN_PATH`): DJ
-    name, handle, email, password and a note for Tyler. The handle follows the name
-    (lowercased, dashes for anything else) until they type their own, and is checked against
-    the backend's rule as they type. Once sent it says what happens next: Tyler approves,
-    they get an email, then log in with their handle. The track sits on top, on "ask to
-    join", then on Tyler once it's sent.
+    `requestLoginToken` in `lib/useAdminAuth.ts`, kept under `djGuestToken`). The handle's
+    taken as typed less any `@` in front, any case. The password has a show/hide toggle
+    (`PasswordInput`) and a "Forgot your password?" that opens the answer in place: there's
+    no reset email, Tyler sets a new one. A wrong handle or password shows the backend's
+    message and "Ask to join as <handle>". A request that's still waiting (a `403` whose
+    `detail.state` is `waiting`) shows where it stands instead, with the track on Tyler.
+  - **Ask to join** (`GuestJoinForm`): DJ name, handle, email, password and an optional
+    note for Tyler. The handle follows the name (lowercased, dashes for anything else) until
+    they type their own, with the page address it makes shown under it. Its shape is
+    checked as they type; the other fields once they've left them, and everything when they
+    send, which jumps to the first wrong field. The button's never greyed out for a wrong
+    field: it says what's wrong instead. A taken handle (`409`) comes back as the handle's
+    error. Once sent it says what happens next (Tyler approves, they get an email, then log
+    in with their handle), with the guide and the way back to logging in. The track moves
+    from "ask to join" to Tyler.
 
-  Logged in, it's their booth: under the den's header with a link to their page and Log
-  out, the track until they've played (`BoothOnboarding`): on Tyler while the shared
-  Tailscale invite isn't set, then on joining the network with a note on what's left (the booth
-  can't see whether Tailscale and butt are set up). It goes once they've a set or are on
-  air. Then the DJ admin page's cards, in the den's look (`UiLookProvider value="den"`, see
-  `website/docs/ADMIN.md`):
-  - whether they're on air, someone else is (one DJ at a time, so they wait), or nobody is
-  - "Your stream" (`GuestStreamCard`): the shared Tailscale invite (or that it's coming), and
-    butt's server settings with copy buttons: address, port, their mount, their stream
-    password (hidden until shown) and user. "New stream password" makes another.
-  - while they're on air, the "On air now" card for the live set's cover
-  - live alerts (`GuestAlertsPanel`): how many it'll go to, and the form, usable only while
-    they're on air, once per set (the backend enforces both)
-  - "Your page" (`GuestProfileCard`): photo, DJ name, a bit about them, up to six links, and
-    their email (only Tyler sees it), saved together
-  - changing their login password (current one, then the new one twice); a forgotten one is
-    reset by Tyler from the DJ admin page
-  - their sets, as the DJ admin page's cards (cover, title, description, play, make private or
-    public, delete). The list comes from `GET /dj/sets` with their login, so it has their
-    private sets too; a private set's player and cover add its `access_key` as `?key=`
-    (`djSetAudioUrl`, `djSetImageUrl`), since an `<audio>` or `<img>` can't send a login.
-    Private sets never reach the public pages: the live section and their page don't get them
+  Logged in, it's their booth. Under the heading, who they are: photo (or their initial),
+  name, `@handle`, a blinking "On air" while their set's live, and links to their page, the
+  DJ admin (Tyler) and Log out. Then the onboarding track until they've played
+  (`BoothOnboarding`): on Tyler while the shared Tailscale invite isn't set, then on joining
+  the network with a note on what's left (the booth can't see whether Tailscale and butt are
+  set up). It goes once they've a set or are on air. Then four tabs (`?tab=` in the url, the
+  first tab without one). All four stay mounted while hidden, so an unsaved edit on one
+  survives flipping to another. The cards are the DJ admin page's, in the den's look
+  (`UiLookProvider value="den"`, see `website/docs/ADMIN.md`):
+  - **Go live**: whether they're on air, someone else is (one DJ at a time, so they wait),
+    or nobody is; while they're on air the "On air now" card for the live set's cover; live
+    alerts (`GuestAlertsPanel`: how many it'll go to, and the form, usable only while
+    they're on air, once per set, which the backend enforces), shown once they've played;
+    and "Your stream setup" (`GuestStreamCard`): the shared Tailscale invite (or that it's
+    coming), and butt's server settings, each with its own copy button that says "Copied"
+    for a moment: address, port, their mount, their stream password (dotted out with its
+    own Show) and user. "New stream password" asks in place first, since butt stops
+    connecting until the new one's pasted in.
+  - **Your sets** (with how many): the DJ admin page's set cards (cover, title,
+    description, play, make private or public, delete). The list comes from `GET /dj/sets`
+    with their login, so it has their private sets too; a private set's player and cover
+    add its `access_key` as `?key=` (`djSetAudioUrl`, `djSetImageUrl`), since an `<audio>`
+    or `<img>` can't send a login. Private sets never reach the public pages: the live
+    section and their page don't get them.
+  - **Your page** (`GuestProfileCard`), everything on it public: the photo, which saves as
+    soon as it's picked, then DJ name, a bit about them (with a counter near the limit) and
+    up to six links, saved together. A link with no name is named after its site
+    (`soundcloud.com`); one with a name but no address is caught before saving. While
+    there's something unsaved it says so, with Discard, and the browser asks before a
+    reload or close loses it.
+  - **Account** (`GuestAccountCard`): the handle they log in with, their email (only Tyler
+    sees it, saved on its own), changing their login password (the current one, then the
+    new one twice, each with show/hide, and what's wrong said when they try), and Log out.
+    A forgotten password is reset by Tyler from the DJ admin page.
 
-  The cards run inside an `AdminFetchContext` holding the DJ's token (or the admin's), so every request
-  carries their login and the backend decides what they can touch
+  Every request runs inside an `AdminFetchContext` holding the DJ's token (or the admin's),
+  so it carries their login and the backend decides what they can touch
   (`pi/docs/api.md#dj-stream`). Kept out of search engines. The player bar stays on, like
   the rest of the den.
 - **A DJ's page** (`/opium-den/live/dj?name=<handle>`, `DjProfile`): their photo, name,
@@ -526,13 +552,14 @@ along the bottom of every other page.
 | `website/components/opium-den/DjLink.tsx` | A DJ's name linking to their page, for bylines |
 | `website/components/opium-den/DjProfile.tsx` | A DJ's page: header, links and their sets |
 | `website/components/opium-den/GuestDjsSection.tsx` | The live section's DJ list and the way in for DJs |
-| `website/components/opium-den/GuestEntry.tsx` | The DJ page logged out: log in or ask to join tabs, and a waiting request |
+| `website/components/opium-den/GuestEntry.tsx` | The booth logged out: log in or ask to join tabs (in the url), the track beside them, and a waiting request |
 | `website/components/opium-den/GuestJoinForm.tsx` | The join form, and what happens next once it's sent |
-| `website/components/opium-den/GuestOnboardingTrack.tsx` | The onboarding track on the join page, guide and booth (`ONBOARDING_STAGES`) |
-| `website/components/opium-den/DenForm.tsx` | Den-styled form pieces (`DEN_INPUT_CLASS`, `DenField`, `DenButton`) for the join form and the booth's login |
-| `website/components/opium-den/GuestBooth.tsx` | The booth: login, header, on air card, password card, and the console's layout |
-| `website/components/opium-den/GuestStreamCard.tsx` | The booth's "Your stream": Tailscale invite and butt's settings |
-| `website/components/opium-den/GuestProfileCard.tsx` | The booth's "Your page": photo, name, bio, links, email |
+| `website/components/opium-den/GuestOnboardingTrack.tsx` | The onboarding track on the booth's way in, the booth and the guide (`ONBOARDING_STAGES`); across, or always one column |
+| `website/components/opium-den/DenForm.tsx` | Den-styled form pieces for the booth: `DEN_INPUT_CLASS`, `DenField` (with its error, `fieldErrorProps`), `PasswordInput`, `CharCount`, `DenButton`, and the tab bar (`DenTabs`, `tabPanelProps`) |
+| `website/components/opium-den/GuestBooth.tsx` | The booth: the way in or their booth, the header and who's logged in, the onboarding, and the four tabs |
+| `website/components/opium-den/GuestStreamCard.tsx` | The booth's "Your stream setup": Tailscale invite and butt's settings |
+| `website/components/opium-den/GuestProfileCard.tsx` | The booth's "Your page": photo, name, bio, links |
+| `website/components/opium-den/GuestAccountCard.tsx` | The booth's "Account": handle, email, login password, log out |
 | `website/app/admin/DjGuestsPanel.tsx` | The DJ admin page's DJs: approve or turn down requests, on or off, password reset, a note while the shared invite isn't set |
 | `website/app/opium-den/djApi.ts` | Types, fetchers, urls and limits for the `/dj` endpoints (chat, covers, live alerts, DJs), the live section's paths, and sets and the stream as player tracks (`djSetTrack`, `djLiveTrack`), shared with the admin tab |
 

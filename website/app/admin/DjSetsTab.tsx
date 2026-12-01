@@ -29,7 +29,7 @@ import { Badge, Button, Card, DropZone, FlashMessage, Muted, Toolbar, useFlash, 
  * djs themselves (requests to approve, logins to turn off) have their own card. A guest
  * dj's set can be made private: then only that guest and the admin see it.
  *
- * The on air card and the set list are shared with the guest dj booth (/opium-den/live/guest), which
+ * The on air card and the set list are shared with the dj booth (/opium-den/live/booth), which
  * shows them for just that guest's sets. Both go through useAdminFetch, so they send
  * whichever login the page provides.
  */

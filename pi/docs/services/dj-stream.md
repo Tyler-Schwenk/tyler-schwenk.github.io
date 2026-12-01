@@ -185,10 +185,11 @@ Nothing about a DJ touches `dj-stream/.env` or needs a container rebuilt.
   other DJ's butt gets "too many sources connected" and keeps retrying, so they go on the
   moment the first one stops. Their booth says who's on meanwhile. A hand-over between two
   polls still makes two sets.
-- **Their booth** (`/opium-den/live/booth`): on air or not (or who is), their stream setup
-  (Tailscale invite, butt settings, show or renew the stream password), the live set's cover
-  and alert, their page (name, bio, photo, links, email), their login password, and their own
-  sets to title, describe, cover, make private or delete. The middle part is the DJ admin
+- **Their booth** (`/opium-den/live/booth`), in four tabs: Go live (on air or not, or who
+  is; the live set's cover and alert; their stream setup: Tailscale invite, butt settings,
+  show or renew the stream password), their sets to title, describe, cover, make private or
+  delete, their page (name, bio, photo, links), and their account (email, login password).
+  Website side: `website/docs/OPIUM_DEN.md#djs`. The middle part is the DJ admin
   page's pieces, limited to theirs.
 - **Private sets**: "Make private" on one of their sets takes it out of the past sets and
   their page, and its page, audio and cover stop working for anyone but them and Tyler

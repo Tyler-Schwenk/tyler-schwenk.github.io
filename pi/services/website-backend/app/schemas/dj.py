@@ -33,18 +33,34 @@ class DjGuestPublic(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
-class DjStreamStatus(BaseModel):
+# a live room's name is its icecast mount without the slash (DjGuest.mount's column is 50 long)
+MAX_DJ_ROOM_NAME_LENGTH = 50
+
+
+class DjLiveStream(BaseModel):
     """
-    Whether the dj stream is on air. started_at is when butt connected (naive UTC),
-    listeners is how many people the public relay is serving right now. set_id is the set
-    being recorded, and image_id its cover image if one's been uploaded yet.
+    One dj on air, in their own live room. room is the room's name (their mount without
+    the slash, "live" for Tyler's), which the room, chat, trace and stream endpoints take.
+    started_at is when butt connected (naive UTC), listeners is how many people the public
+    relay is serving it to. set_id is the set being recorded, and image_id its cover image
+    if one's been uploaded yet.
     """
-    live: bool
+    room: str
     started_at: datetime | None = None
     listeners: int
     set_id: int | None = None
     image_id: int | None = None
-    dj: DjGuestPublic | None = Field(None, description="the guest dj on air, null when it's tyler (or off air)")
+    dj: DjGuestPublic | None = Field(None, description="the dj on air, null for /live before tyler has a dj profile")
+
+
+class DjStreamStatus(BaseModel):
+    """
+    Who's on air. live is whether anyone is, listeners how many the relay is serving in
+    every room together, and streams each live room, the earliest to go live first.
+    """
+    live: bool
+    listeners: int
+    streams: list[DjLiveStream]
 
 
 class DjSetRead(BaseModel):
@@ -122,11 +138,12 @@ class DjChatMessageCreate(BaseModel):
     A chat message from the live room. The nickname and message are squashed onto one line
     and trimmed before the length checks, so a message of only spaces is rejected as
     empty. owner_key is the random secret the browser keeps, which owns the nickname once
-    it's used (see routers/dj_chat.py).
+    it's used (see routers/dj_chat.py). room is the live room it's sent in.
     """
     nickname: str = Field(..., max_length=MAX_DJ_CHAT_NICKNAME_LENGTH)
     content: str = Field(..., max_length=MAX_DJ_CHAT_MESSAGE_LENGTH)
     owner_key: str = Field(..., min_length=MIN_DJ_CHAT_OWNER_KEY_LENGTH, max_length=MAX_DJ_CHAT_OWNER_KEY_LENGTH)
+    room: str = Field(..., max_length=MAX_DJ_ROOM_NAME_LENGTH, description="the live room it's sent in")
 
     @field_validator("nickname", "content", mode="before")
     @classmethod
@@ -149,7 +166,7 @@ DJ_ROOM_CHARACTER_COUNT = 12
 
 class DjRoomCheckIn(BaseModel):
     """
-    A browser saying it's in the live room, under this chat name and look. Sent every few
+    A browser saying it's in a live room, under this chat name and look. Sent every few
     seconds while the room's open (see routers/dj_room.py). The name's squashed and
     trimmed like a chat message's. avatar asks for a character, photo_id for one of this
     browser's uploaded photos (it wins over avatar); with neither they keep whatever
@@ -157,6 +174,7 @@ class DjRoomCheckIn(BaseModel):
     """
     nickname: str = Field(..., max_length=MAX_DJ_CHAT_NICKNAME_LENGTH)
     owner_key: str = Field(..., min_length=MIN_DJ_CHAT_OWNER_KEY_LENGTH, max_length=MAX_DJ_CHAT_OWNER_KEY_LENGTH)
+    room: str = Field(..., max_length=MAX_DJ_ROOM_NAME_LENGTH, description="the live room it's in")
     avatar: int | None = Field(None, ge=0, lt=DJ_ROOM_CHARACTER_COUNT)
     photo_id: int | None = Field(None, ge=1)
 
@@ -176,8 +194,9 @@ class DjRoomCheckIn(BaseModel):
 
 
 class DjRoomLeave(BaseModel):
-    """A browser leaving the live room."""
+    """A browser leaving a live room."""
     owner_key: str = Field(..., min_length=MIN_DJ_CHAT_OWNER_KEY_LENGTH, max_length=MAX_DJ_CHAT_OWNER_KEY_LENGTH)
+    room: str = Field(..., max_length=MAX_DJ_ROOM_NAME_LENGTH)
 
 
 class DjRoomPerson(BaseModel):
@@ -190,7 +209,7 @@ class DjRoomPerson(BaseModel):
 
 
 class DjRoom(BaseModel):
-    """Who's in the live room right now, in the order they came in."""
+    """Who's in a live room right now, in the order they came in."""
     people: list[DjRoomPerson]
 
 
@@ -240,8 +259,8 @@ class DjSetWaveform(BaseModel):
 
 class DjLiveTrace(BaseModel):
     """
-    The live set's loudness so far, measured as it streams, for drawing it while it's on.
-    The first bar starts when the recording did (a few seconds after started_at in
+    A live room's set's loudness so far, measured as it streams, for drawing it while it's
+    on. The first bar starts when the recording did (a few seconds after its started_at in
     /dj/status), and they run back to back from there.
     """
     live: bool
