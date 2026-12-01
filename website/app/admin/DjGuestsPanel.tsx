@@ -5,15 +5,16 @@ import { useState } from "react";
 import { DJ_GUESTS_PATH, djProfilePath, type DjGuestAdmin } from "@/app/opium-den/djApi";
 import { adminRequest, errorMessage, jsonBody, useAdminData, useAdminFetch, type AdminFetch } from "./adminApi";
 import { formatDate, plural } from "./format";
-import { Badge, Button, Card, FlashMessage, INPUT_CLASS, Muted, Toolbar, useFlash } from "./ui";
+import { Badge, Button, Card, FlashMessage, Muted, Toolbar, useFlash } from "./ui";
 
 /**
- * Guest DJs on the DJ tab. Requests from the site's join page wait at the top: approve
- * one (pasting a fart-pi Tailscale share invite for them, if there's one ready) and their
- * login goes on, their stream password's made, and they get an email; or turn it down,
- * which deletes it. Below are the approved guests: their Tailscale invite, their login on
- * or off (off stops their stream connecting too), and a new login password for one
- * who forgot theirs. See pi/docs/services/dj-stream.md#guest-djs.
+ * Guest DJs on the DJ tab. Requests from the site's guest dj page wait at the top:
+ * approve one and their login goes on, their stream password's made, and they get an
+ * email with the shared Tailscale invite; or turn it down, which deletes it. Below are the
+ * approved guests: their login on or off (off stops their stream connecting too), and a
+ * new login password for one who forgot theirs. The invite is one reusable link for
+ * everyone, set in the backend's .env (DJ_GUEST_TAILSCALE_INVITE_URL). See
+ * pi/docs/services/dj-stream.md#guest-djs.
  */
 
 /**
@@ -26,27 +27,6 @@ import { Badge, Button, Card, FlashMessage, INPUT_CLASS, Muted, Toolbar, useFlas
  */
 function guestRequest(adminFetch: AdminFetch, path: string, failure: string, init: RequestInit): Promise<DjGuestAdmin | null> {
   return adminRequest<DjGuestAdmin>(adminFetch, `${DJ_GUESTS_PATH}${path}`, failure, init);
-}
-
-/**
- * The Tailscale invite box: paste a fart-pi share invite link.
- * @param props.id - The input's id.
- * @param props.value - The link as typed.
- * @param props.onChange - Called as it's typed.
- */
-function InviteInput({ id, value, onChange }: { id: string; value: string; onChange: (value: string) => void }) {
-  return (
-    <input
-      id={id}
-      aria-label="Tailscale invite link"
-      className={INPUT_CLASS}
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-      placeholder="Tailscale invite link for fart-pi (Share, in the admin console)"
-      inputMode="url"
-      autoCapitalize="none"
-    />
-  );
 }
 
 /**
@@ -68,13 +48,12 @@ function RequestRow({
   showFlash: (kind: "success" | "error", text: string) => void;
 }) {
   const adminFetch = useAdminFetch();
-  const [invite, setInvite] = useState("");
   const [busy, setBusy] = useState(false);
 
   const approve = async () => {
     setBusy(true);
     try {
-      const updated = await guestRequest(adminFetch, `/${guest.id}/approve`, "couldn't approve them", jsonBody("POST", { tailscale_invite_url: invite }));
+      const updated = await guestRequest(adminFetch, `/${guest.id}/approve`, "couldn't approve them", { method: "POST" });
       if (updated) onApproved(updated);
       showFlash("success", `${guest.name} is in. They get an email if mail's set up and they gave an address.`);
     } catch (err) {
@@ -104,7 +83,6 @@ function RequestRow({
         <span className="text-xs text-slate-500">asked {formatDate(guest.created_at)}</span>
       </div>
       {guest.signup_note && <p className="whitespace-pre-line text-sm text-slate-300">{guest.signup_note}</p>}
-      <InviteInput id={`invite-${guest.id}`} value={invite} onChange={setInvite} />
       <div className="flex gap-2">
         <Button size="sm" variant="primary" onClick={approve} disabled={busy}>
           Approve
@@ -118,7 +96,7 @@ function RequestRow({
 }
 
 /**
- * One approved guest: their page, their invite, on or off, and a password reset.
+ * One approved guest: their page, on or off, and a password reset.
  * @param props.guest - The guest.
  * @param props.onChange - Called with the guest after a change.
  * @param props.showFlash - Shows what happened.
@@ -133,29 +111,25 @@ function GuestRow({
   showFlash: (kind: "success" | "error", text: string) => void;
 }) {
   const adminFetch = useAdminFetch();
-  const [invite, setInvite] = useState(guest.tailscale_invite_url ?? "");
   const [busy, setBusy] = useState(false);
-  const inviteChanged = invite.trim() !== (guest.tailscale_invite_url ?? "");
 
-  const update = async (body: Partial<Pick<DjGuestAdmin, "is_active" | "tailscale_invite_url">>, failure: string) => {
+  const toggle = async () => {
+    const verb = guest.is_active ? "Turn off" : "Turn on";
+    const effect = guest.is_active ? " Their login and stream stop working; their sets stay up." : "";
+    if (!window.confirm(`${verb} ${guest.name}?${effect}`)) return;
     setBusy(true);
     try {
-      const updated = await guestRequest(adminFetch, `/${guest.id}`, failure, jsonBody("PATCH", body));
-      if (updated) {
-        onChange(updated);
-        setInvite(updated.tailscale_invite_url ?? "");
-      }
+      const updated = await guestRequest(
+        adminFetch,
+        `/${guest.id}`,
+        `couldn't ${verb.toLowerCase()} ${guest.name}`,
+        jsonBody("PATCH", { is_active: !guest.is_active })
+      );
+      if (updated) onChange(updated);
     } catch (err) {
       showFlash("error", errorMessage(err));
     }
     setBusy(false);
-  };
-
-  const toggle = () => {
-    const verb = guest.is_active ? "Turn off" : "Turn on";
-    const effect = guest.is_active ? " Their login and stream stop working; their sets stay up." : "";
-    if (!window.confirm(`${verb} ${guest.name}?${effect}`)) return;
-    update({ is_active: !guest.is_active }, `couldn't ${verb.toLowerCase()} ${guest.name}`);
   };
 
   const resetPassword = async () => {
@@ -184,18 +158,7 @@ function GuestRow({
         <span className="font-mono text-xs text-slate-400">{guest.handle}</span>
         <Badge tone={guest.is_active ? "green" : "grey"}>{guest.is_active ? "on" : "off"}</Badge>
         {!guest.has_stream_password && <Badge tone="orange">no stream password</Badge>}
-        {!guest.tailscale_invite_url && <Badge tone="orange">no invite</Badge>}
         <span className="text-xs text-slate-500">{guest.email ?? "no email"}</span>
-      </div>
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <InviteInput id={`invite-${guest.id}`} value={invite} onChange={setInvite} />
-        <Button
-          size="sm"
-          onClick={() => update({ tailscale_invite_url: invite }, "couldn't save the invite")}
-          disabled={busy || !inviteChanged}
-        >
-          Save invite
-        </Button>
       </div>
       <div className="flex gap-2">
         <Button size="sm" variant={guest.is_active ? "danger" : "ghost"} onClick={toggle} disabled={busy}>
@@ -233,6 +196,12 @@ export default function DjGuestsPanel() {
       </Toolbar>
       <FlashMessage flash={flash} />
       {!guests.data && <Muted>{guests.error ?? "Loading..."}</Muted>}
+      {guests.data && guests.data.length > 0 && guests.data[0].tailscale_invite_url === null && (
+        <p className="mb-2 rounded border border-orange-500/40 p-2 text-xs text-orange-300">
+          No Tailscale invite set, so approved guests can&apos;t reach the stream yet. In the Tailscale console, share
+          fart-pi with a reusable invite link and put it in the backend&apos;s .env as DJ_GUEST_TAILSCALE_INVITE_URL.
+        </p>
+      )}
       {waiting.length > 0 && (
         <>
           <h3 className="text-xs font-bold uppercase tracking-wider text-orange-300">Waiting</h3>

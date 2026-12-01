@@ -7,7 +7,7 @@ from app.migrations import discover_migrations, run_migrations, schema_version
 from app.migrations.helpers import column_exists
 from sqlalchemy import create_engine, select, text
 
-EXPECTED_VERSIONS = [1, 2, 3, 4]
+EXPECTED_VERSIONS = [1, 2, 3, 4, 5]
 
 
 def versions_applied(engine) -> list[int]:

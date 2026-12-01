@@ -9,7 +9,6 @@ import {
   DJ_GUEST_NAME_MAX_LENGTH,
   DJ_GUEST_NOTE_MAX_LENGTH,
   DJ_GUEST_PASSWORD_MIN_LENGTH,
-  GUEST_AREA_PATH,
   GUEST_GUIDE_PATH,
   signUpAsGuestDj,
   type DjGuestSignup,
@@ -42,8 +41,10 @@ function handleFromName(name: string): string {
  */
 function handleProblem(handle: string): string | null {
   if (!handle) return null;
-  if (handle.length < DJ_GUEST_HANDLE_MIN_LENGTH) return `at least ${DJ_GUEST_HANDLE_MIN_LENGTH} characters.`;
-  if (!DJ_GUEST_HANDLE_PATTERN.test(handle)) return "lowercase letters, digits and dashes, no dash at either end.";
+  if (handle.length < DJ_GUEST_HANDLE_MIN_LENGTH)
+    return `at least ${DJ_GUEST_HANDLE_MIN_LENGTH} characters.`;
+  if (!DJ_GUEST_HANDLE_PATTERN.test(handle))
+    return "lowercase letters, digits and dashes, no dash at either end.";
   return null;
 }
 
@@ -51,23 +52,39 @@ function handleProblem(handle: string): string | null {
  * asking to be a guest dj: dj name, handle (their login, their page's address and their
  * stream's mount), email, password and a note for tyler. it waits for tyler to approve
  * it; then they get an email and can log in to their booth. see
- * pi/docs/services/dj-stream.md#guest-djs.
+ * pi/docs/services/dj-stream.md#guest-djs. it lives on the guest dj page (GuestEntry),
+ * which puts the onboarding track above it.
  *
+ * @param {object} props
+ * @param {string} [props.initialHandle] - a handle to start with (from a login that didn't work).
+ * @param {() => void} props.onSent - called once the request's sent.
+ * @param {() => void} props.onShowLogin - switches to logging in, for anyone who's already in.
  * @returns {JSX.Element} the form, or what happens next once it's sent.
  */
-export default function GuestJoinForm() {
-  const [form, setForm] = useState<DjGuestSignup>(EMPTY_SIGNUP);
-  // the handle follows the name until they type their own
-  const [handleTouched, setHandleTouched] = useState(false);
+export default function GuestJoinForm({
+  initialHandle = "",
+  onSent,
+  onShowLogin,
+}: {
+  initialHandle?: string;
+  onSent: () => void;
+  onShowLogin: () => void;
+}) {
+  const [form, setForm] = useState<DjGuestSignup>({ ...EMPTY_SIGNUP, handle: initialHandle });
+  // the handle follows the name until they type their own (or came with one)
+  const [handleTouched, setHandleTouched] = useState(initialHandle !== "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
   const handle = handleTouched ? form.handle : handleFromName(form.name);
   const problem = handleProblem(handle);
-  const passwordShort = form.password.length > 0 && form.password.length < DJ_GUEST_PASSWORD_MIN_LENGTH;
-  const ready = form.name.trim() && handle && !problem && form.email.trim() && form.password && !passwordShort;
+  const passwordShort =
+    form.password.length > 0 && form.password.length < DJ_GUEST_PASSWORD_MIN_LENGTH;
+  const ready =
+    form.name.trim() && handle && !problem && form.email.trim() && form.password && !passwordShort;
 
-  const update = (field: keyof DjGuestSignup) => (value: string) => setForm((current) => ({ ...current, [field]: value }));
+  const update = (field: keyof DjGuestSignup) => (value: string) =>
+    setForm((current) => ({ ...current, [field]: value }));
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -75,8 +92,15 @@ export default function GuestJoinForm() {
     setBusy(true);
     setError(null);
     try {
-      await signUpAsGuestDj({ ...form, name: form.name.trim(), handle, email: form.email.trim(), note: form.note.trim() });
+      await signUpAsGuestDj({
+        ...form,
+        name: form.name.trim(),
+        handle,
+        email: form.email.trim(),
+        note: form.note.trim(),
+      });
       setSent(true);
+      onSent();
     } catch (err) {
       setError(errorMessage(err));
     }
@@ -89,11 +113,14 @@ export default function GuestJoinForm() {
         <p className="text-lg font-semibold">Request sent.</p>
         <p className="mt-2 text-den-muted">
           Tyler gets a heads up and will approve it soon. You&apos;ll get an email at{" "}
-          <span className="text-den-ink">{form.email.trim()}</span> when you&apos;re in, then log in with{" "}
-          <span className="font-den-mono text-den-ink">{handle}</span> and your password.
+          <span className="text-den-ink">{form.email.trim()}</span> when you&apos;re in, then log in
+          with <span className="font-den-mono text-den-ink">{handle}</span> and your password.
         </p>
         <p className="mt-4 font-den-mono text-[11px] uppercase">
-          <Link href={GUEST_GUIDE_PATH} className="border-b border-den-accent transition-colors hover:text-den-accent-soft">
+          <Link
+            href={GUEST_GUIDE_PATH}
+            className="border-b border-den-accent transition-colors hover:text-den-accent-soft"
+          >
             Read the setup guide meanwhile &rarr;
           </Link>
         </p>
@@ -103,7 +130,11 @@ export default function GuestJoinForm() {
 
   return (
     <form onSubmit={submit} className="mt-8 flex flex-col gap-5">
-      <DenField label="DJ name" htmlFor="join-name" hint="what the site calls you. you can change it later.">
+      <DenField
+        label="DJ name"
+        htmlFor="join-name"
+        hint="what the site calls you. you can change it later."
+      >
         <input
           id="join-name"
           className={DEN_INPUT_CLASS}
@@ -133,7 +164,11 @@ export default function GuestJoinForm() {
         />
         {problem && <p className="mt-1 text-xs text-den-accent-soft">{problem}</p>}
       </DenField>
-      <DenField label="Email" htmlFor="join-email" hint="where the 'you're in' email goes. only tyler sees it.">
+      <DenField
+        label="Email"
+        htmlFor="join-email"
+        hint="where the 'you're in' email goes. only tyler sees it."
+      >
         <input
           id="join-email"
           type="email"
@@ -144,7 +179,11 @@ export default function GuestJoinForm() {
           required
         />
       </DenField>
-      <DenField label="Password" htmlFor="join-password" hint={`for logging in to your booth. at least ${DJ_GUEST_PASSWORD_MIN_LENGTH} characters.`}>
+      <DenField
+        label="Password"
+        htmlFor="join-password"
+        hint={`for logging in to your booth. at least ${DJ_GUEST_PASSWORD_MIN_LENGTH} characters.`}
+      >
         <input
           id="join-password"
           type="password"
@@ -154,9 +193,17 @@ export default function GuestJoinForm() {
           autoComplete="new-password"
           required
         />
-        {passwordShort && <p className="mt-1 text-xs text-den-accent-soft">at least {DJ_GUEST_PASSWORD_MIN_LENGTH} characters.</p>}
+        {passwordShort && (
+          <p className="mt-1 text-xs text-den-accent-soft">
+            at least {DJ_GUEST_PASSWORD_MIN_LENGTH} characters.
+          </p>
+        )}
       </DenField>
-      <DenField label="A note for Tyler" htmlFor="join-note" hint="who you are, how you know him, what you play. optional.">
+      <DenField
+        label="A note for Tyler"
+        htmlFor="join-note"
+        hint="who you are, how you know him, what you play. optional."
+      >
         <textarea
           id="join-note"
           className={`${DEN_INPUT_CLASS} min-h-24 resize-y`}
@@ -167,9 +214,13 @@ export default function GuestJoinForm() {
       </DenField>
       <div className="flex flex-wrap items-center gap-4">
         <DenButton disabled={!ready || busy}>{busy ? "Sending..." : "Ask to join"}</DenButton>
-        <Link href={GUEST_AREA_PATH} className="font-den-mono text-[11px] uppercase text-den-muted transition-colors hover:text-den-accent-soft">
+        <button
+          type="button"
+          onClick={onShowLogin}
+          className="font-den-mono text-[11px] uppercase text-den-muted transition-colors hover:text-den-accent-soft"
+        >
           Already in? Log in
-        </Link>
+        </button>
       </div>
       {error && <p className="text-sm text-den-accent-soft">{error}</p>}
     </form>

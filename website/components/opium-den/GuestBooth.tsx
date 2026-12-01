@@ -16,11 +16,11 @@ import { DjSetList, OnAirCard, useDjSets } from "@/app/admin/DjSetsTab";
 import { Button, Card, Field, FlashMessage, INPUT_CLASS, Muted, useFlash } from "@/app/admin/ui";
 import {
   DJ_GUEST_PASSWORD_MIN_LENGTH,
+  DJ_GUEST_LOGIN_PATH,
   DJ_GUESTS_PATH,
   djProfilePath,
   fetchDjStatus,
   GUEST_GUIDE_PATH,
-  GUEST_JOIN_PATH,
   LIVE_ROOM_PATH,
   LIVE_SECTION_PATH,
   type DjGuestMe,
@@ -28,17 +28,20 @@ import {
 } from "@/app/opium-den/djApi";
 import { useAdminAuth } from "@/lib/useAdminAuth";
 import { usePoll } from "@/lib/usePoll";
-import { DEN_INPUT_CLASS, DenButton, DenField } from "./DenForm";
+import GuestEntry from "./GuestEntry";
+import GuestOnboardingTrack from "./GuestOnboardingTrack";
 import GuestProfileCard from "./GuestProfileCard";
 import GuestStreamCard from "./GuestStreamCard";
 
 // its own key, so a guest login and the admin login on one browser don't trip over each other
 const GUEST_TOKEN_STORAGE_KEY = "djGuestToken";
-const GUEST_LOGIN_PATH = `${DJ_GUESTS_PATH}/login`;
 const ME_PATH = `${DJ_GUESTS_PATH}/me`;
 const PASSWORD_PATH = `${ME_PATH}/password`;
 // often enough to spot going on air without sitting on refresh
 const STATUS_POLL_INTERVAL_MS = 10000;
+// onboarding track stages the booth can tell apart (see GuestOnboardingTrack)
+const INVITE_STAGE = 1;
+const CONNECT_STAGE = 2;
 
 /**
  * the top of every booth page: back to the live section, the guide, the heading, and
@@ -64,71 +67,6 @@ function BoothHeader({ children }: { children?: ReactNode }) {
       </h1>
       {children}
     </>
-  );
-}
-
-/**
- * logging in with their handle and password, in the den's look, with the way in for
- * anyone who isn't a guest dj yet.
- *
- * @param {object} props
- * @param {(username: string, password: string) => Promise<string | null>} props.login - logs in; resolves to an error, or null.
- * @returns {JSX.Element} the login.
- */
-function GuestLogin({ login }: { login: (username: string, password: string) => Promise<string | null> }) {
-  const [handle, setHandle] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    setBusy(true);
-    setError(await login(handle.trim(), password));
-    setBusy(false);
-  };
-
-  return (
-    <div className="max-w-md">
-      <p className="mt-6 text-den-muted">
-        Where guest djs get their stream set up, see when they&apos;re on air, and look after their page and sets.
-      </p>
-      <form onSubmit={submit} className="mt-8 flex flex-col gap-5">
-        <DenField label="Handle" htmlFor="booth-handle">
-          <input
-            id="booth-handle"
-            className={`${DEN_INPUT_CLASS} font-den-mono`}
-            value={handle}
-            onChange={(event) => setHandle(event.target.value)}
-            autoCapitalize="none"
-            autoComplete="username"
-            required
-          />
-        </DenField>
-        <DenField label="Password" htmlFor="booth-password">
-          <input
-            id="booth-password"
-            type="password"
-            className={DEN_INPUT_CLASS}
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            autoComplete="current-password"
-            required
-          />
-        </DenField>
-        <DenButton disabled={busy} className="self-start">
-          {busy ? "Logging in..." : "Log in"}
-        </DenButton>
-        {error && <p className="text-sm text-den-accent-soft">{error}</p>}
-      </form>
-      <p className="mt-10 border-t border-den-line pt-4 text-sm text-den-muted">
-        Not a guest dj yet?{" "}
-        <Link href={GUEST_JOIN_PATH} className="border-b border-den-accent text-den-ink transition-colors hover:text-den-accent-soft">
-          Ask to join
-        </Link>
-        .
-      </p>
-    </div>
   );
 }
 
@@ -175,6 +113,50 @@ function StatusCard({ status, me }: { status: DjStreamStatus | null; me: DjGuest
       <p className="font-semibold text-slate-100">Off air.</p>
       <p className="mt-1 text-slate-400">Play something and butt goes live on its own; this page shows it within a few seconds.</p>
     </Card>
+  );
+}
+
+/**
+ * the onboarding track for a guest who hasn't played yet: waiting on the shared tailscale
+ * invite being set, or on their own setup. once they've a set or are on air they're done, and it
+ * goes. the booth can't see whether tailscale and butt are set up, so with an invite in
+ * hand it sits on joining the network and says what's left.
+ *
+ * @param {object} props
+ * @param {DjGuestMe} props.me - the guest.
+ * @param {boolean} props.played - whether they've a set or are on air.
+ * @returns {JSX.Element | null} the track, or nothing once they've played.
+ */
+function BoothOnboarding({ me, played }: { me: DjGuestMe; played: boolean }) {
+  if (played) return null;
+  if (!me.tailscale_invite_url) {
+    return (
+      <GuestOnboardingTrack
+        current={INVITE_STAGE}
+        note={
+          <>
+            You&apos;re in. The Tailscale invite to the den&apos;s server isn&apos;t set up yet; Tyler&apos;s on it, and
+            it shows under &quot;Your stream&quot; once it is. Meanwhile, the guide&apos;s step 2 (getting your sound
+            into butt) doesn&apos;t need it.
+          </>
+        }
+      />
+    );
+  }
+  return (
+    <GuestOnboardingTrack
+      current={CONNECT_STAGE}
+      note={
+        <>
+          Your invite&apos;s ready. Accept it, set up butt with the settings under &quot;Your stream&quot;, and play
+          something: this goes away once your first set&apos;s in. The{" "}
+          <Link href={GUEST_GUIDE_PATH} className="border-b border-den-accent text-den-ink transition-colors hover:text-den-accent-soft">
+            setup guide
+          </Link>{" "}
+          walks through it.
+        </>
+      }
+    />
   );
 }
 
@@ -288,6 +270,7 @@ function Booth({ onLogout }: { onLogout: () => void }) {
   const me = profile.data;
   const onAir = Boolean(me && status?.live && status.dj?.id === me.id);
   const replaceMe = (updated: DjGuestMe) => profile.setData(() => updated);
+  const hasSet = Boolean(me && sets.data?.some((set) => set.dj?.id === me.id));
 
   return (
     <>
@@ -303,6 +286,8 @@ function Booth({ onLogout }: { onLogout: () => void }) {
           </button>
         </div>
       </BoothHeader>
+
+      {me && sets.data && <BoothOnboarding me={me} played={hasSet || onAir} />}
 
       <div className="mt-8 rounded-2xl bg-slate-950 p-3 text-slate-100 sm:p-5">
         {!me && <Muted>{profile.error ?? "Loading your profile..."}</Muted>}
@@ -324,23 +309,23 @@ function Booth({ onLogout }: { onLogout: () => void }) {
 }
 
 /**
- * the guest dj booth (/opium-den/live/guest): the login, then their booth. guest djs ask
- * to join at /opium-den/live/guest/join and tyler approves them from the admin page's DJ
- * tab. the on air card, alerts and set list are the admin page's DJ tab pieces, which
+ * the guest dj page (/opium-den/live/guest): the way in (log in, ask to join, or where a
+ * waiting request stands; GuestEntry), then their booth. tyler approves requests from the
+ * admin page's DJ tab. the on air card, alerts and set list are the admin page's DJ tab pieces, which
  * send this page's login instead of the admin's. see website/docs/OPIUM_DEN.md and
  * pi/docs/services/dj-stream.md#guest-djs.
  *
  * @returns {JSX.Element} the booth page.
  */
 export default function GuestBooth() {
-  const { token, ready, login, logout } = useAdminAuth(GUEST_TOKEN_STORAGE_KEY, GUEST_LOGIN_PATH);
+  const { token, ready, storeToken, logout } = useAdminAuth(GUEST_TOKEN_STORAGE_KEY, DJ_GUEST_LOGIN_PATH);
   const adminFetch = useMemo(() => (token ? createAdminFetch(token, logout) : null), [token, logout]);
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 pb-16 pt-24 sm:px-8 sm:pt-28">
       {ready && !adminFetch && (
         <BoothHeader>
-          <GuestLogin login={login} />
+          <GuestEntry onToken={storeToken} />
         </BoothHeader>
       )}
       {adminFetch && (

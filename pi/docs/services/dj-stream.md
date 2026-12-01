@@ -66,7 +66,8 @@ problem, the fallback is moving icecast to a small VPS and having the laptop sen
 | `pi/services/website-backend/app/dj_guest_email.py` | The two guest DJ emails: a new request (to Tyler) and approved (to them) |
 | `pi/services/website-backend/scripts/create_dj_guest.py` | Makes a guest DJ by hand, resets its password, sets its stream password, turns it off or on |
 | `website/components/opium-den/GuestBooth.tsx` | The guest DJ booth (`/opium-den/live/guest`): login, on air or not, stream setup, alerts, profile, their sets |
-| `website/app/opium-den/live/guest/join`, `guide` | Asking to join, and the setup guide guests follow |
+| `website/components/opium-den/GuestEntry.tsx` | The guest DJ page before login: log in, ask to join, or where a waiting request stands |
+| `website/app/opium-den/live/guest/guide` | The setup guide guests follow |
 | `website/components/opium-den/DjProfile.tsx` | A guest DJ's public page (`/opium-den/live/dj?name=`) |
 | `website/app/admin/DjGuestsPanel.tsx` | Approving requests and managing guests, on the admin page's DJ tab |
 
@@ -117,17 +118,24 @@ links and every set they've played. Tommy (Tracepoint) was the first.
 
 ### How someone becomes one
 
-1. **They ask.** The live section's Guest DJs bit links to `/opium-den/live/guest/join`:
-   DJ name, a handle (their login, their page's address and their stream's mount), email,
-   password and a note. It's a `dj_guests` row that's off and waiting. If
-   `DJ_GUEST_REQUEST_EMAIL` is set in the backend's `.env`, Tyler gets an email about it.
-2. **Tyler shares fart-pi with them on Tailscale.** In the Tailscale admin console, fart-pi
-   -> Share -> make an invite link. Port 8010 is open to everyone fart-pi's shared with (the
+1. **They ask.** There's one link to send a DJ: `/opium-den/live/guest`, also linked from
+   the live section's Guest DJs bit. It's log in or ask to join (`?join` opens on asking; a
+   login that doesn't work offers asking with that handle). Asking takes a DJ name, a handle
+   (their login, their page's address and their stream's mount), email, password and a
+   note. It's a `dj_guests` row that's off and waiting. If `DJ_GUEST_REQUEST_EMAIL` is set in
+   the backend's `.env`, Tyler gets an email about it. Logging in while it waits shows them
+   where it stands instead of an error.
+2. **Tyler approves.** Admin page, DJ tab, Guest DJs: Approve. Their login goes on, their
+   stream password is made, and they get an email with their booth, the setup guide and the
+   Tailscale invite.
+3. **The Tailscale invite is the same for everyone**: one reusable fart-pi share link, set
+   once as `DJ_GUEST_TAILSCALE_INVITE_URL` in the backend's `.env` (Tailscale admin console,
+   Machines, fart-pi, Share, copy a reusable invite link; then `docker compose up -d`). It's
+   shown in every guest's booth and approval email. While it's unset their booth says it's
+   coming and the admin's Guest DJs card says to set it. Unused invite links expire after
+   30 days and a reusable one takes up to 1,000 accepts; make a new one and swap it in when
+   it stops working. Port 8010 is open to everyone fart-pi's shared with (the
    `autogroup:shared` rule, `pi/docs/services/tailscale.md#acls`), so there's no per-guest ACL.
-3. **Tyler approves.** Admin page, DJ tab, Guest DJs: paste the invite link into their
-   request and Approve. Their login goes on, their stream password is made, and they get an
-   email with their booth, the setup guide and the invite. No invite yet? Approve anyway and
-   add it on their row later; their booth shows it as soon as it's saved.
 4. **They follow the guide** (`/opium-den/live/guest/guide`): accept the invite, get their
    master into butt, and copy butt's settings out of their booth ("Your stream": address,
    port, their mount and stream password). It's Tyler's laptop setup below in other words,
@@ -176,8 +184,10 @@ All from the admin page's DJ tab, Guest DJs:
   password") and put it in butt.
 - **Turning them off**: Turn off. Their login and tokens stop straight away, and icecast
   won't take their stream on its next connect (one already going carries on until it
-  stops). Their page and sets stay up. Turn on brings them back. Revoke the Tailscale share
-  too if they shouldn't reach fart-pi at all.
+  stops). Their page and sets stay up. Turn on brings them back. They can still reach
+  fart-pi's shared ports over Tailscale: everyone's on one invite, so cutting off one person
+  means removing them from fart-pi's share list in the Tailscale console (or revoking the
+  invite, which cuts off everyone who used it, and handing out a new one).
 - **Turning a request down**: deletes it, and the handle's free again.
 - **Changing a handle**: not from the site, since it's their mount and their page's
   address. `create_dj_guest.py --username <login> --mount <new>` asks for a new login

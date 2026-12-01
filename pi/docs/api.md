@@ -402,17 +402,21 @@ the watcher knows whose set it is from which mount is live and links the set in
   Tyler's (`live`). The row is made with `is_active` off and no `approved_at`, and
   `DJ_GUEST_REQUEST_EMAIL` gets an email about it when that's set.
 - **Approving** (admin). `GET /dj/guests` lists everyone (`DjGuestAdminRead`: email, note,
-  on or off, `approved_at`, `has_stream_password`, invite), waiting requests first.
-  `POST /dj/guests/{id}/approve` with an optional `tailscale_invite_url` turns the login on,
+  on or off, `approved_at`, `has_stream_password`, and the shared `tailscale_invite_url`),
+  waiting requests first. `POST /dj/guests/{id}/approve` (no body) turns the login on,
   sets `approved_at`, makes a stream password (32 hex characters) and emails the guest; `409`
   if already approved. `DELETE /dj/guests/{id}` turns a waiting request down (deletes it);
   `409` for an approved guest, whose sets point at them. `PATCH /dj/guests/{id}` sets
-  `is_active` (`409` turning on a waiting request) and `tailscale_invite_url` (blank clears).
+  `is_active` (`409` turning on a waiting request).
   `POST /dj/guests/{id}/password` gives them a new random login password and returns it once.
-- **Logging in.** `POST /dj/guests/login`: username isn't case sensitive. `403` while their
-  request is waiting, or if the login is turned off.
+- **Logging in.** `POST /dj/guests/login`: username isn't case sensitive. `401` for a wrong
+  handle or password (it doesn't say which). `403` while their request is waiting, or if the
+  login is turned off; its `detail` is `{"state": "waiting" | "off", "message": ...}`, so the
+  site can show a waiting request where it stands.
 - **Their profile.** `/dj/guests/me` is the public shape plus `username`, `mount`, `email`,
-  `links`, `stream_password` and `tailscale_invite_url`. `403` for the admin, who has no
+  `links`, `stream_password` and `tailscale_invite_url` (the one reusable fart-pi invite every
+  guest gets, `DJ_GUEST_TAILSCALE_INVITE_URL` in the backend's `.env`; null while it isn't
+  set). `403` for the admin, who has no
   profile. `PATCH` changes only what's sent: name (max 40, not blank), bio (max 1000, line
   breaks kept), email (null clears), links (up to 6 `{label, url}`, label max 40, url max 500
   and made absolute like recipe links; an empty list clears).
