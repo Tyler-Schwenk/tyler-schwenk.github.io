@@ -46,9 +46,6 @@ MAX_DJ_GUEST_LINK_URL_LENGTH = 500
 MAX_DJ_GUEST_SIGNUP_NOTE_LENGTH = 1000
 
 
-MAX_TAILSCALE_INVITE_URL_LENGTH = 500
-
-
 def check_handle(value: str) -> str:
     """
     Lowercases and trims a handle and checks it'll work as a login, a url and a mount.
@@ -127,7 +124,7 @@ class DjGuestMe(DjGuestPublic):
     email: str | None = None
     links: list[DjGuestLink] = Field(default_factory=list)
     stream_password: str | None = Field(None, description="what butt sends to their mount; null until one's made")
-    tailscale_invite_url: str | None = Field(None, description="tyler's share invite for fart-pi, null until he adds one")
+    tailscale_invite_url: str | None = Field(None, description="the shared fart-pi invite, null while it isn't set")
 
     @field_validator("links", mode="before")
     @classmethod
@@ -231,50 +228,14 @@ class DjGuestAdminRead(BaseModel):
     created_at: datetime
     photo_id: int | None = None
     has_stream_password: bool
-    tailscale_invite_url: str | None = None
+    tailscale_invite_url: str | None = Field(None, description="the shared fart-pi invite, null while it isn't set")
 
     model_config = ConfigDict(from_attributes=True)
 
 
-def _trim_invite(value: object) -> object:
-    """
-    Trims a tailscale invite link, blank becoming none, and makes it a web address.
-
-    Args:
-        value: The link as pasted.
-
-    Returns:
-        object: The url, None for blank, or the value untouched for the type check.
-    """
-    if not isinstance(value, str):
-        return value
-    return check_web_url(value) if value.strip() else None
-
-
-class DjGuestApprove(BaseModel):
-    """Approving a request, optionally with the fart-pi share invite to give them."""
-    tailscale_invite_url: str | None = Field(None, max_length=MAX_TAILSCALE_INVITE_URL_LENGTH)
-
-    @field_validator("tailscale_invite_url", mode="before")
-    @classmethod
-    def invite_is_web(cls, value: object) -> object:
-        """blank is none, anything else has to be a web address."""
-        return _trim_invite(value)
-
-
 class DjGuestAdminUpdate(BaseModel):
-    """
-    The admin changing a guest: their login on or off, and their tailscale invite (blank
-    clears it). Only the fields sent change.
-    """
-    is_active: bool | None = None
-    tailscale_invite_url: str | None = Field(None, max_length=MAX_TAILSCALE_INVITE_URL_LENGTH)
-
-    @field_validator("tailscale_invite_url", mode="before")
-    @classmethod
-    def invite_is_web(cls, value: object) -> object:
-        """blank is none, anything else has to be a web address."""
-        return _trim_invite(value)
+    """The admin turning a guest's login on or off."""
+    is_active: bool
 
 
 class DjGuestPasswordReset(BaseModel):

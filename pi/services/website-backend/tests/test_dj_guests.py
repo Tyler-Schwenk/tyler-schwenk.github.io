@@ -5,9 +5,15 @@ checking the stream password, the booth's profile and links, and the public page
 
 from datetime import datetime, timedelta
 
+from app.config import settings
 from app.database import SessionLocal
 from app.models import DjGuest, DjSet, DjSetGuest
-from app.routers.dj_guests import ICECAST_AUTH_ACCEPT, ICECAST_AUTH_HEADER
+from app.routers.dj_guests import (
+    ICECAST_AUTH_ACCEPT,
+    ICECAST_AUTH_HEADER,
+    LOGIN_STATE_OFF,
+    LOGIN_STATE_WAITING,
+)
 
 SIGNUP = {
     "name": "Tracepoint",
@@ -38,10 +44,10 @@ def guest_headers(client) -> dict:
 
 
 def approve(client, admin_headers) -> dict:
-    """Signs up, approves the request with an invite, and returns the admin's view of the guest."""
+    """Signs up, approves the request, and returns the admin's view of the guest."""
     assert sign_up(client) == 204
     guest_id = client.get("/dj/guests", headers=admin_headers).json()[0]["id"]
-    response = client.post(f"/dj/guests/{guest_id}/approve", json={"tailscale_invite_url": INVITE_URL}, headers=admin_headers)
+    response = client.post(f"/dj/guests/{guest_id}/approve", headers=admin_headers)
     assert response.status_code == 200, response.text
     return response.json()
 
@@ -56,11 +62,20 @@ def stream_auth(client, mount: str, password: str) -> bool:
 def test_waiting_request_cannot_log_in(client, admin_headers):
     assert sign_up(client) == 204
 
-    assert log_in(client).status_code == 403
+    refused = log_in(client)
+    assert refused.status_code == 403
+    assert refused.json()["detail"]["state"] == LOGIN_STATE_WAITING
     listed = client.get("/dj/guests", headers=admin_headers).json()
     assert listed[0]["handle"] == "tracepoint"
     assert listed[0]["approved_at"] is None
     assert listed[0]["signup_note"] == SIGNUP["note"]
+
+
+def test_no_invite_until_the_shared_one_is_set(client, admin_headers, monkeypatch):
+    monkeypatch.setattr(settings, "DJ_GUEST_TAILSCALE_INVITE_URL", "")
+    approve(client, admin_headers)
+
+    assert client.get("/dj/guests/me", headers=guest_headers(client)).json()["tailscale_invite_url"] is None
 
 
 def test_taken_and_reserved_handles_are_refused(client):
@@ -70,7 +85,8 @@ def test_taken_and_reserved_handles_are_refused(client):
     assert sign_up(client, handle="-bad-") == 422
 
 
-def test_approval_turns_the_login_on_with_a_stream_password(client, admin_headers):
+def test_approval_turns_the_login_on_with_a_stream_password(client, admin_headers, monkeypatch):
+    monkeypatch.setattr(settings, "DJ_GUEST_TAILSCALE_INVITE_URL", INVITE_URL)
     approved = approve(client, admin_headers)
     assert approved["is_active"] is True
     assert approved["has_stream_password"] is True
@@ -97,7 +113,9 @@ def test_stream_auth_takes_only_the_right_password_on_their_mount(client, admin_
 
     client.patch(f"/dj/guests/{guest['id']}", json={"is_active": False}, headers=admin_headers)
     assert not stream_auth(client, "/tracepoint", renewed)
-    assert log_in(client).status_code == 403
+    refused = log_in(client)
+    assert refused.status_code == 403
+    assert refused.json()["detail"]["state"] == LOGIN_STATE_OFF
 
 
 def test_links_show_on_the_public_profile_with_their_sets(client, admin_headers):

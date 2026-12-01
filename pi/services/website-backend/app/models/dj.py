@@ -1,12 +1,12 @@
 """DJ models: recorded sets and their cover images, guest djs (logins, photos, sets), live room chat and chat names, and who was in the room."""
 
+from app.config import settings
 from app.database import Base
 from app.schemas import (
     MAX_DJ_CHAT_MESSAGE_LENGTH,
     MAX_DJ_CHAT_NICKNAME_LENGTH,
     MAX_DJ_GUEST_NAME_LENGTH,
     MAX_EMAIL_LENGTH,
-    MAX_TAILSCALE_INVITE_URL_LENGTH,
 )
 from sqlalchemy import (
     JSON,
@@ -131,7 +131,6 @@ class DjGuest(Base):
         signup_note: What they wrote when they asked to join, for Tyler; null for none
         stream_password: What their butt sends to their mount, random hex. Kept as it is,
             not hashed, since their booth shows it to them; null until approved
-        tailscale_invite_url: Tyler's fart-pi share invite for them, shown in their booth
         is_active: False while their request's waiting, or when Tyler's turned them off.
             Off means no login and their mount neither connects nor counts as live
         approved_at: When Tyler approved them, null while their request's waiting
@@ -150,7 +149,6 @@ class DjGuest(Base):
     links = Column(JSON, nullable=True)
     signup_note = Column(Text, nullable=True)
     stream_password = Column(String(STREAM_PASSWORD_COLUMN_LENGTH), nullable=True)
-    tailscale_invite_url = Column(String(MAX_TAILSCALE_INVITE_URL_LENGTH), nullable=True)
     is_active = Column(Boolean, default=True, nullable=False)
     approved_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
@@ -161,6 +159,11 @@ class DjGuest(Base):
     def handle(self) -> str:
         """their handle: what their profile page is found by. it's their mount."""
         return self.mount
+
+    @property
+    def tailscale_invite_url(self) -> str | None:
+        """the fart-pi share invite for them: one reusable link everyone gets, from config. None until it's set."""
+        return settings.DJ_GUEST_TAILSCALE_INVITE_URL or None
 
     @property
     def has_stream_password(self) -> bool:

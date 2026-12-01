@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { DJ_STREAM_SERVER, GUEST_AREA_PATH, GUEST_JOIN_PATH, LIVE_SECTION_PATH } from "@/app/opium-den/djApi";
+import GuestOnboardingTrack from "@/components/opium-den/GuestOnboardingTrack";
 import { DEFAULT_PREVIEW_IMAGE, pageMetadata } from "@/lib/siteMetadata";
 
 export const metadata = pageMetadata({
@@ -53,7 +54,7 @@ function OutLink({ href, children }: { href: string; children: ReactNode }) {
 }
 
 /**
- * one numbered step of the guide.
+ * one numbered step of the guide, with an id (#step-n) the onboarding track links to.
  *
  * @param {object} props
  * @param {number} props.number - its number.
@@ -63,7 +64,7 @@ function OutLink({ href, children }: { href: string; children: ReactNode }) {
  */
 function Step({ number, title, children }: { number: number; title: string; children: ReactNode }) {
   return (
-    <section className="mt-12 grid gap-3 sm:grid-cols-[3rem_minmax(0,1fr)]">
+    <section id={`step-${number}`} className="mt-12 grid scroll-mt-28 gap-3 sm:grid-cols-[3rem_minmax(0,1fr)]">
       <p className="font-den-mono text-[11px] uppercase text-den-accent">step {number}</p>
       <div className="min-w-0">
         <h2 className="text-2xl font-bold tracking-tight">{title}</h2>
@@ -127,6 +128,8 @@ export default function GuestGuidePage() {
         server, and the site does the rest: it plays you live in the room with your name on it, records the set, and
         puts it on your page. Setup takes about twenty minutes, once.
       </p>
+
+      <GuestOnboardingTrack />
 
       <section className="mt-10 border border-den-ink bg-den-raised p-5 text-sm leading-relaxed">
         <h2 className="font-den-mono text-[11px] uppercase">Good to know</h2>

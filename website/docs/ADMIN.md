@@ -71,14 +71,15 @@ Dark slate with an orange accent, matching the gallery pages.
 
 The DJ tab's Guest DJs card (`DjGuestsPanel`) is where guest DJs are let in and looked after:
 
-- **Waiting**: requests from the site's join page, oldest first, with their handle, email,
-  when they asked and their note. Paste a fart-pi Tailscale share invite (optional) and
-  Approve: their login goes on, their stream password is made, and they're emailed. Turn
-  down deletes the request.
+- **Waiting**: requests from the site's guest DJ page, oldest first, with their handle,
+  email, when they asked and their note. Approve: their login goes on, their stream password
+  is made, and they're emailed, with the shared Tailscale invite. Turn down deletes the
+  request.
 - **Approved guests**, by name, linking to their page, marked on or off, and flagged when
-  they've no stream password or no Tailscale invite yet. Save an invite (their booth shows
-  it straight away), Turn off or on (off stops their login and their stream), and Reset
-  password (shows a new login password once, to send them).
+  they've no stream password. Turn off or on (off stops their login and their stream), and
+  Reset password (shows a new login password once, to send them).
+- A warning while the shared Tailscale invite (`DJ_GUEST_TAILSCALE_INVITE_URL` in the
+  backend's `.env`) isn't set, since guests can't reach the stream without it.
 
 Their own side, the booth at `/opium-den/live/guest`, is in `website/docs/OPIUM_DEN.md#guest-djs`;
 the whole flow in `pi/docs/services/dj-stream.md#guest-djs`.

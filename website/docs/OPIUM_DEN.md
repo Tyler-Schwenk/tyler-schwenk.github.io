@@ -92,7 +92,8 @@ the name links to their page (`DjLink`):
   with their name in front
 
 Under the sets, "Guest DJs" (`GuestDjsSection`) lists every approved guest who's on, each
-linking to their page, with the way in for DJs: ask to join, DJ login, setup guide.
+linking to their page, with the way in for DJs: "Ask to join or log in" (the guest DJ page)
+and the setup guide.
 
 - **Header**: an "Opium Den" back link, "Live from the den." and a line on what it is.
 - **Live monitor** (`LiveHero`): the way into the room.
@@ -252,25 +253,45 @@ The backend side (`/dj/chat`, limits, moderation) is in
 ## Guest DJs
 
 How someone becomes a guest DJ, and what's on the server side, is in
-`pi/docs/services/dj-stream.md#guest-djs`. The pages:
+`pi/docs/services/dj-stream.md#guest-djs`.
 
-- **Asking to join** (`/opium-den/live/guest/join`, `GuestJoinForm`): DJ name, handle,
-  email, password and a note for Tyler. The handle follows the name (lowercased, dashes for
-  anything else) until they type their own, and is checked against the backend's rule as
-  they type. Once sent it says what happens next: Tyler approves, they get an email, then
-  log in with their handle.
+The guest DJ page and the guide show the **onboarding track** (`GuestOnboardingTrack`): the five
+stages from asking to a first set (ask to join, Tyler lets you in, join the network, set up
+butt, play), as numbered stops on a line, across on wider screens and down on phones. Each
+says whose turn it is ("you" or "Tyler") and links to its step in the guide (`#step-n`).
+Given a `current` stage, earlier ones show done and that one's marked "you're here" or
+"waiting on Tyler"; without one it's a plain overview. The stages are `ONBOARDING_STAGES`.
+
+The pages:
+
 - **The setup guide** (`/opium-den/live/guest/guide`): a static page walking a new guest
   through Tailscale, getting their master into butt (Windows with rekordbox, Mac with
   BlackHole, other software), butt's settings, checking it works, what they can do while on,
   and troubleshooting. It's generic: their own stream password and Tailscale invite are in
   their booth, which it points to. The server address and port come from `DJ_STREAM_SERVER`
-  in `djApi.ts`.
-- **The booth** (`/opium-den/live/guest`, `GuestBooth`): a den-styled login (handle and
-  password, JWT from `POST /dj/guests/login` kept under `djGuestToken`, with "Ask to join"
-  for anyone who isn't one yet), then, under the den's header with a link to their page and
-  Log out, a dark console of the admin page's cards:
+  in `djApi.ts`. The track sits under the intro as an overview, and its steps carry
+  `#step-n` ids for the track's links.
+- **The guest DJ page** (`/opium-den/live/guest`, `GuestBooth`), the one link to send a DJ.
+  Logged out, it's the way in (`GuestEntry`), with two tabs:
+  - **Log in**: handle and password (JWT from `POST /dj/guests/login`, through
+    `requestLoginToken` in `lib/useAdminAuth.ts`, kept under `djGuestToken`), with the track
+    under it as an overview. A wrong handle or password offers "Ask to join as <handle>". A
+    request that's still waiting (a `403` whose `detail.state` is `waiting`) shows where it
+    stands: the track on Tyler and what happens next.
+  - **Ask to join** (`GuestJoinForm`; `?join` opens on it, which is `GUEST_JOIN_PATH`): DJ
+    name, handle, email, password and a note for Tyler. The handle follows the name
+    (lowercased, dashes for anything else) until they type their own, and is checked against
+    the backend's rule as they type. Once sent it says what happens next: Tyler approves,
+    they get an email, then log in with their handle. The track sits on top, on "ask to
+    join", then on Tyler once it's sent.
+
+  Logged in, it's their booth: under the den's header with a link to their page and Log
+  out, the track until they've played (`BoothOnboarding`): on Tyler while the shared
+  Tailscale invite isn't set, then on joining the network with a note on what's left (the booth
+  can't see whether Tailscale and butt are set up). It goes once they've a set or are on
+  air. Then a dark console of the admin page's cards:
   - whether they're on air, someone else is (one DJ at a time, so they wait), or nobody is
-  - "Your stream" (`GuestStreamCard`): Tyler's Tailscale invite (or that it's coming), and
+  - "Your stream" (`GuestStreamCard`): the shared Tailscale invite (or that it's coming), and
     butt's server settings with copy buttons: address, port, their mount, their stream
     password (hidden until shown) and user. "New stream password" makes another.
   - while they're on air, the "On air now" card for the live set's cover
@@ -416,7 +437,7 @@ along the bottom of every other page.
 | `website/app/opium-den/live/alerts/page.tsx` | The live alerts page and its metadata |
 | `website/app/opium-den/live/dj/page.tsx` | A guest DJ's page and its metadata |
 | `website/app/opium-den/live/guest/page.tsx` | The guest DJ booth's page (kept out of search engines) |
-| `website/app/opium-den/live/guest/join/page.tsx` | Asking to be a guest DJ |
+| `website/app/opium-den/live/guest/join/page.tsx` | Forwards the old join address to `/opium-den/live/guest?join` |
 | `website/app/opium-den/live/guest/guide/page.tsx` | The guest DJ setup guide (all static) |
 | `website/app/guest-dj/page.tsx`, `layout.tsx` | Forwards the booth's old address |
 | `website/app/opium-den/set/page.tsx` | Forwards old `/opium-den/set?id=` links to the set page |
@@ -462,12 +483,14 @@ along the bottom of every other page.
 | `website/components/opium-den/DjLink.tsx` | A guest DJ's name linking to their page, for bylines |
 | `website/components/opium-den/DjProfile.tsx` | A guest DJ's page: header, links and their sets |
 | `website/components/opium-den/GuestDjsSection.tsx` | The live section's guest DJ list and the way in for DJs |
+| `website/components/opium-den/GuestEntry.tsx` | The guest DJ page logged out: log in or ask to join tabs, and a waiting request |
 | `website/components/opium-den/GuestJoinForm.tsx` | The join form, and what happens next once it's sent |
+| `website/components/opium-den/GuestOnboardingTrack.tsx` | The onboarding track on the join page, guide and booth (`ONBOARDING_STAGES`) |
 | `website/components/opium-den/DenForm.tsx` | Den-styled form pieces (`DEN_INPUT_CLASS`, `DenField`, `DenButton`) for the join form and the booth's login |
 | `website/components/opium-den/GuestBooth.tsx` | The booth: login, header, on air card, password card, and the console's layout |
 | `website/components/opium-den/GuestStreamCard.tsx` | The booth's "Your stream": Tailscale invite and butt's settings |
 | `website/components/opium-den/GuestProfileCard.tsx` | The booth's "Your page": photo, name, bio, links, email |
-| `website/app/admin/DjGuestsPanel.tsx` | The DJ tab's guest DJs: approve or turn down requests, invites, on or off, password reset |
+| `website/app/admin/DjGuestsPanel.tsx` | The DJ tab's guest DJs: approve or turn down requests, on or off, password reset, a note while the shared invite isn't set |
 | `website/app/opium-den/djApi.ts` | Types, fetchers, urls and limits for the `/dj` endpoints (chat, covers, live alerts, guest DJs), the live section's paths, and sets and the stream as player tracks (`djSetTrack`, `djLiveTrack`), shared with the admin tab |
 
 Times and lengths are formatted with `parseBackendTime`, `formatDate`, `formatDuration`

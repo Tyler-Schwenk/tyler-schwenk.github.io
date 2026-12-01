@@ -41,7 +41,6 @@ from app.routers.auth import create_access_token, hash_password, verify_password
 from app.schemas import (
     DjGuestAdminRead,
     DjGuestAdminUpdate,
-    DjGuestApprove,
     DjGuestMe,
     DjGuestPasswordChange,
     DjGuestPasswordReset,
@@ -95,6 +94,9 @@ RESET_PASSWORD_BYTES = 9
 # pi/services/dj-stream/icecast.xml.template)
 ICECAST_AUTH_HEADER = "icecast-auth-user"
 ICECAST_AUTH_ACCEPT = "1"
+# why a 403 login was refused, in its detail, so the booth can tell a waiting request from a turned off login
+LOGIN_STATE_WAITING = "waiting"
+LOGIN_STATE_OFF = "off"
 
 
 def guest_photos_dir() -> Path:
@@ -269,7 +271,9 @@ def login(
 
     Raises:
         HTTPException: 401 if the username or password is wrong, 403 if their request's
-            still waiting or the login's turned off.
+            still waiting or the login's turned off. A 403's detail is
+            {"state": "waiting" | "off", "message": ...}, so the booth can show a
+            waiting request where it stands instead of just an error.
     """
     guest = db.query(DjGuest).filter(DjGuest.username == form_data.username.strip().lower()).first()
     # deliberately vague, so it doesn't say which usernames exist
@@ -283,12 +287,15 @@ def login(
     if guest.approved_at is None:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="your request's still waiting on Tyler -- you'll get an email when you're in",
+            detail={
+                "state": LOGIN_STATE_WAITING,
+                "message": "your request's still waiting on Tyler -- you'll get an email when you're in",
+            },
         )
     if not guest.is_active:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="this dj login's been turned off -- ask Tyler if that's a mistake",
+            detail={"state": LOGIN_STATE_OFF, "message": "this dj login's been turned off -- ask Tyler if that's a mistake"},
         )
     logger.info(f"dj guests: {guest.username} logged in")
     token = create_access_token(dj_guest_subject(guest.id), scope=DJ_GUEST_SCOPE)
@@ -559,16 +566,15 @@ def list_guests(db: Session = Depends(get_db)) -> list[DjGuest]:
 @router.post("/{guest_id}/approve", response_model=DjGuestAdminRead, dependencies=[Depends(require_admin)])
 def approve_guest(
     guest_id: int,
-    approval: DjGuestApprove,
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
 ) -> DjGuest:
     """
-    Approves a request: turns the login on, makes their stream password, and emails them.
+    Approves a request: turns the login on, makes their stream password, and emails them
+    (with the shared tailscale invite, DJ_GUEST_TAILSCALE_INVITE_URL, when it's set).
 
     Args:
         guest_id: The request's id.
-        approval: The fart-pi share invite to give them, if there's one yet.
         background_tasks: Where the email to them is queued.
         db: Database session.
 
@@ -587,8 +593,6 @@ def approve_guest(
     guest.approved_at = utc_now()
     guest.is_active = True
     guest.stream_password = guest.stream_password or new_stream_password()
-    if approval.tailscale_invite_url is not None:
-        guest.tailscale_invite_url = approval.tailscale_invite_url
     db.commit()
     db.refresh(guest)
     logger.info(f"dj guests: approved {guest.username}")
@@ -599,7 +603,7 @@ def approve_guest(
 @router.patch("/{guest_id}", response_model=DjGuestAdminRead, dependencies=[Depends(require_admin)])
 def update_guest(guest_id: int, update: DjGuestAdminUpdate, db: Session = Depends(get_db)) -> DjGuest:
     """
-    Turns an approved guest's login on or off, or sets their tailscale invite. Off takes
+    Turns an approved guest's login on or off. Off takes
     effect straight away: their tokens stop working and icecast won't take their stream
     (one already going carries on until it stops). Their sets stay up.
 
@@ -616,13 +620,9 @@ def update_guest(guest_id: int, update: DjGuestAdminUpdate, db: Session = Depend
             turned on (approve it instead).
     """
     guest = get_guest_or_404(db, guest_id)
-    sent = update.model_fields_set
-    if "is_active" in sent and update.is_active is not None:
-        if update.is_active and guest.approved_at is None:
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="that request's still waiting -- approve it instead")
-        guest.is_active = update.is_active
-    if "tailscale_invite_url" in sent:
-        guest.tailscale_invite_url = update.tailscale_invite_url
+    if update.is_active and guest.approved_at is None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="that request's still waiting -- approve it instead")
+    guest.is_active = update.is_active
     db.commit()
     db.refresh(guest)
     logger.info(f"dj guests: admin updated {guest.username} (on: {guest.is_active})")

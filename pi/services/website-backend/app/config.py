@@ -109,6 +109,9 @@ class Settings(BaseSettings):
     # where a new guest dj request gets emailed (Tyler's own address). Empty sends
     # nothing; the request still waits in the admin page's DJ tab.
     DJ_GUEST_REQUEST_EMAIL: str = ""
+    # the one reusable fart-pi share invite every approved guest dj gets (Tailscale admin
+    # console, fart-pi, Share, reusable link). Empty means their booth says it's coming.
+    DJ_GUEST_TAILSCALE_INVITE_URL: str = ""
     # where links in emails point: the site's pages, and the api for one-click unsubscribe
     SITE_URL: str = "https://tyler-schwenk.com"
     PUBLIC_API_URL: str = "https://api.tyler-schwenk.com"

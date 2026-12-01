@@ -7,7 +7,6 @@ import {
   fetchDjProfiles,
   GUEST_AREA_PATH,
   GUEST_GUIDE_PATH,
-  GUEST_JOIN_PATH,
 } from "@/app/opium-den/djApi";
 import { usePoll } from "@/lib/usePoll";
 import SetArt from "./SetArt";
@@ -18,7 +17,7 @@ const LINK_CLASS = "border-b border-den-accent transition-colors hover:text-den-
 
 /**
  * the live section's guest djs: everyone who's played here (each linking to their page),
- * and the way in for djs: ask to join, log in to the booth, or read the setup guide.
+ * and the way in for djs: the guest dj page (ask to join or log in), and the setup guide.
  * the list hides until there's someone on it; the links are always there.
  *
  * @returns {JSX.Element} the section.
@@ -50,11 +49,8 @@ export default function GuestDjsSection() {
         DJ? You can stream into the den from your own decks, wherever you are, with your own page for your sets.
       </p>
       <p className="mt-4 flex flex-wrap gap-x-5 gap-y-2 font-den-mono text-[11px] uppercase">
-        <Link href={GUEST_JOIN_PATH} className={LINK_CLASS}>
-          Ask to join &rarr;
-        </Link>
         <Link href={GUEST_AREA_PATH} className={LINK_CLASS}>
-          DJ login &rarr;
+          Ask to join or log in &rarr;
         </Link>
         <Link href={GUEST_GUIDE_PATH} className={LINK_CLASS}>
           Setup guide &rarr;

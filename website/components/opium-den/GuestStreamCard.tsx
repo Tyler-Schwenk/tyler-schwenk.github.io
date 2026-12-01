@@ -42,7 +42,7 @@ function SettingRow({
 }
 
 /**
- * what a guest needs to get streaming: the tailscale invite tyler left them, and butt's
+ * what a guest needs to get streaming: the shared tailscale invite to fart-pi, and butt's
  * server settings with their own mount and stream password (hidden until they ask, and
  * renewable if it got out). the setup guide (/opium-den/live/guest/guide) explains the
  * rest. see pi/docs/services/dj-stream.md#guest-djs.
@@ -106,8 +106,8 @@ export default function GuestStreamCard({ me, onChange }: { me: DjGuestMe; onCha
           </p>
         ) : (
           <p className="mt-1 text-slate-400">
-            Tyler hasn&apos;t added your Tailscale invite yet. It shows up here when he does; meanwhile install
-            Tailscale on your DJ laptop.
+            The invite to the den&apos;s server isn&apos;t set up yet; Tyler&apos;s on it, and it shows up here once it
+            is. Meanwhile, install Tailscale on your DJ laptop.
           </p>
         )}
       </div>

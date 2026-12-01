@@ -68,12 +68,10 @@ from app.schemas.dj_guests import (
     MAX_DJ_GUEST_HANDLE_LENGTH,
     MAX_DJ_GUEST_LINKS,
     MAX_DJ_GUEST_PASSWORD_LENGTH,
-    MAX_TAILSCALE_INVITE_URL_LENGTH,
     MIN_DJ_GUEST_HANDLE_LENGTH,
     MIN_DJ_GUEST_PASSWORD_LENGTH,
     DjGuestAdminRead,
     DjGuestAdminUpdate,
-    DjGuestApprove,
     DjGuestLink,
     DjGuestMe,
     DjGuestPasswordChange,
@@ -202,13 +200,11 @@ from app.schemas.videos import (
 )
 
 __all__ = [
-    "MAX_TAILSCALE_INVITE_URL_LENGTH",
     "check_handle",
     "DjGuestSignup",
     "DjGuestProfile",
     "DjGuestPasswordReset",
     "DjGuestLink",
-    "DjGuestApprove",
     "DjGuestAdminUpdate",
     "DjGuestAdminRead",
     "MIN_DJ_GUEST_HANDLE_LENGTH",

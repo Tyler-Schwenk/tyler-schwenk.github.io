@@ -41,7 +41,7 @@ export type DjGuestMe = DjGuest & {
   links: DjGuestLink[];
   /** what butt sends to their mount, null until tyler approves them. */
   stream_password: string | null;
-  /** tyler's fart-pi share invite, null until he adds one. */
+  /** the reusable fart-pi share invite every guest gets, null while tyler hasn't set it. */
   tailscale_invite_url: string | null;
 };
 
@@ -65,6 +65,7 @@ export type DjGuestAdmin = {
   created_at: string;
   photo_id: number | null;
   has_stream_password: boolean;
+  /** the shared fart-pi invite (the same for everyone), null while it isn't set. */
   tailscale_invite_url: string | null;
 };
 
@@ -259,9 +260,13 @@ export function djSetImageUrl(setId: number, imageId: number, thumbnail = false)
   return `${API_BASE}${djSetImagePath(setId)}?v=${imageId}${size}`;
 }
 
-/** the guest dj area: their booth (login, profile, sets), asking to join, and the setup guide. */
+/**
+ * the guest dj area: one page for logging in or asking to join (then their booth), and
+ * the setup guide. `?join` opens it on asking to join.
+ */
 export const GUEST_AREA_PATH = `${LIVE_SECTION_PATH}/guest`;
-export const GUEST_JOIN_PATH = `${GUEST_AREA_PATH}/join`;
+export const GUEST_JOIN_PARAM = "join";
+export const GUEST_JOIN_PATH = `${GUEST_AREA_PATH}?${GUEST_JOIN_PARAM}`;
 export const GUEST_GUIDE_PATH = `${GUEST_AREA_PATH}/guide`;
 
 /** a guest dj's public page, found by ?name=<handle>. */
@@ -279,6 +284,9 @@ export function djProfilePath(handle: string): string {
 
 /** the guest dj endpoints: signup, login, their own profile (/me), public profiles and photos (/{id}/photo). */
 export const DJ_GUESTS_PATH = "/dj/guests";
+export const DJ_GUEST_LOGIN_PATH = `${DJ_GUESTS_PATH}/login`;
+/** a refused guest login's detail.state while their request's waiting on tyler. */
+export const DJ_GUEST_LOGIN_STATE_WAITING = "waiting";
 
 /**
  * a guest dj's photo. the photo id goes in the query so each upload gets its own url,
