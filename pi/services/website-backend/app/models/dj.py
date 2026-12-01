@@ -1,4 +1,7 @@
-"""DJ models: recorded sets and their cover images, guest djs (logins, photos, sets), live room chat and chat names, and who was in the room."""
+"""DJ models: recorded sets (public or private) and their cover images, guest djs (logins, photos, sets), live room chat and chat names, and who was in the room."""
+
+import hashlib
+import hmac
 
 from app.config import settings
 from app.database import Base
@@ -24,6 +27,25 @@ from sqlalchemy.sql import func
 
 # room for the 32 hex characters the backend makes, or a longer one set by hand
 STREAM_PASSWORD_COLUMN_LENGTH = 128
+# what a private set's access key is an hmac of, with its id after. a prefix so the key
+# can't double as anything else signed with the same secret
+SET_ACCESS_KEY_PREFIX = "dj-set-access:"
+
+
+def dj_set_access_key(set_id: int) -> str:
+    """
+    The key that opens a private set's audio and cover, for the places a login header
+    can't go (an <audio> or <img> src). It's an hmac of the set's id with JWT_SECRET, so
+    it can't be guessed, and it stops working when JWT_SECRET changes.
+
+    Args:
+        set_id: The set's id.
+
+    Returns:
+        str: 64 hex characters.
+    """
+    message = f"{SET_ACCESS_KEY_PREFIX}{set_id}".encode()
+    return hmac.new(settings.JWT_SECRET.encode(), message, hashlib.sha256).hexdigest()
 
 
 class DjSet(Base):
@@ -43,6 +65,9 @@ class DjSet(Base):
         duration_s: Length in seconds, null while recording
         size_bytes: File size, null while recording
         file_path: The mp3, as a container path under DJ_SETS_DIR
+        is_private: Hidden from everyone but the guest dj who played it and the admin.
+            A guest sets it on their own sets from their booth. While it's still
+            recording it's live for everyone anyway; private starts once it ends
         image: Its cover image (DjSetImage), None until one's uploaded
         guest_link: Which guest dj played it (DjSetGuest), None for Tyler's own sets
     """
@@ -56,6 +81,7 @@ class DjSet(Base):
     duration_s = Column(Integer, nullable=True)
     size_bytes = Column(Integer, nullable=True)
     file_path = Column(String(500), nullable=False)
+    is_private = Column(Boolean, default=False, nullable=False)
 
     image = relationship("DjSetImage", uselist=False, cascade="all, delete-orphan")
     guest_link = relationship("DjSetGuest", uselist=False, cascade="all, delete-orphan")
@@ -69,6 +95,15 @@ class DjSet(Base):
     def dj(self) -> "DjGuest | None":
         """the guest dj who played it, or None for tyler's own."""
         return self.guest_link.guest if self.guest_link else None
+
+    @property
+    def access_key(self) -> str | None:
+        """
+        the key for a private set's audio and cover urls, None for a public one. only
+        ever goes out to whoever can see the set (its guest dj and the admin): public
+        endpoints never return a private set.
+        """
+        return dj_set_access_key(self.id) if self.is_private else None
 
 
 class DjSetImage(Base):

@@ -52,6 +52,20 @@ def approve(client, admin_headers) -> dict:
     return response.json()
 
 
+def add_finished_set(file_path: str, guest_id: int | None = None) -> int:
+    """Adds a finished hour-long set (a guest's, or Tyler's without guest_id) and returns its id."""
+    with SessionLocal() as db:
+        started = datetime(2026, 3, 1, 20)
+        ended = started + timedelta(seconds=GUEST_TEST_SET_DURATION_S)
+        dj_set = DjSet(started_at=started, ended_at=ended, duration_s=GUEST_TEST_SET_DURATION_S, size_bytes=1, file_path=file_path)
+        db.add(dj_set)
+        db.flush()
+        if guest_id is not None:
+            db.add(DjSetGuest(set_id=dj_set.id, guest_id=guest_id))
+        db.commit()
+        return dj_set.id
+
+
 def stream_auth(client, mount: str, password: str) -> bool:
     """Asks the backend what icecast would: may this password stream to this mount?"""
     response = client.post("/dj/guests/stream-auth", data={"action": "stream_auth", "mount": mount, "user": "source", "pass": password})
@@ -123,14 +137,7 @@ def test_links_show_on_the_public_profile_with_their_sets(client, admin_headers)
     links = [{"label": "SoundCloud", "url": "soundcloud.com/tracepoint"}]
     response = client.patch("/dj/guests/me", json={"bio": "deep cuts", "links": links}, headers=guest_headers(client))
     assert response.status_code == 200, response.text
-    with SessionLocal() as db:
-        started = datetime(2026, 3, 1, 20)
-        ended = started + timedelta(seconds=GUEST_TEST_SET_DURATION_S)
-        dj_set = DjSet(started_at=started, ended_at=ended, duration_s=GUEST_TEST_SET_DURATION_S, size_bytes=1, file_path="x.mp3")
-        db.add(dj_set)
-        db.flush()
-        db.add(DjSetGuest(set_id=dj_set.id, guest_id=guest["id"]))
-        db.commit()
+    add_finished_set("x.mp3", guest["id"])
 
     profile = client.get("/dj/guests/profiles/tracepoint").json()
 
@@ -176,3 +183,40 @@ def test_guest_admin_endpoints_need_the_admin(client, admin_headers):
     assert client.get("/dj/guests", headers=headers).status_code == 403
     with SessionLocal() as db:
         assert db.query(DjGuest).count() == 1
+
+
+def test_a_private_set_is_only_for_its_guest_and_the_admin(client, admin_headers, tmp_path):
+    guest = approve(client, admin_headers)
+    headers = guest_headers(client)
+    recording = tmp_path / "set.mp3"
+    recording.write_bytes(b"mp3")
+    set_id = add_finished_set(str(recording), guest["id"])
+
+    response = client.patch(f"/dj/sets/{set_id}", json={"is_private": True}, headers=headers)
+    assert response.status_code == 200, response.text
+    key = response.json()["access_key"]
+    assert response.json()["is_private"] and key
+
+    # the public: not listed, not on their page, and every read 404s
+    assert client.get("/dj/sets").json() == []
+    assert client.get("/dj/guests/profiles/tracepoint").json()["sets"] == []
+    for path in ("", "/audio", "/chat", "/people"):
+        assert client.get(f"/dj/sets/{set_id}{path}").status_code == 404
+    assert client.get(f"/dj/sets/{set_id}/audio?key=wrong").status_code == 404
+
+    # the guest and the admin still have it, and the key opens the audio
+    assert [dj_set["id"] for dj_set in client.get("/dj/sets", headers=headers).json()] == [set_id]
+    assert [dj_set["access_key"] for dj_set in client.get("/dj/sets", headers=admin_headers).json()] == [key]
+    assert client.get(f"/dj/sets/{set_id}/audio?key={key}").status_code == 200
+
+    # public again: back for everyone, without a key
+    response = client.patch(f"/dj/sets/{set_id}", json={"is_private": False}, headers=headers)
+    assert response.json()["access_key"] is None
+    assert [dj_set["id"] for dj_set in client.get("/dj/sets").json()] == [set_id]
+
+
+def test_tylers_sets_cannot_be_private(client, admin_headers):
+    set_id = add_finished_set("tyler.mp3")
+    response = client.patch(f"/dj/sets/{set_id}", json={"is_private": True}, headers=admin_headers)
+    assert response.status_code == 409
+    assert [dj_set["id"] for dj_set in client.get("/dj/sets").json()] == [set_id]

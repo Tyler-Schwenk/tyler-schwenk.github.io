@@ -28,7 +28,7 @@ const BUTT_SERVER_SETTINGS: [string, ReactNode][] = [
 ];
 const BUTT_AUDIO_SETTINGS: [string, ReactNode][] = [
   ["Codec", "MP3"],
-  ["Bitrate", "192k"],
+  ["Bitrate", "320k"],
   ["Samplerate", "44100"],
   ["Channels", "Stereo"],
 ];
@@ -194,8 +194,15 @@ export default function GuestGuidePage() {
           stream&quot;, ready to copy.
         </p>
         <SettingsTable where="Main > Server > Add" rows={BUTT_SERVER_SETTINGS} />
+        <p>
+          Once the server info&apos;s in, click <b>ADD</b> at the bottom of that window so butt keeps the server.
+        </p>
         <SettingsTable where="Audio" rows={BUTT_AUDIO_SETTINGS} />
         <SettingsTable where="Stream (tick both)" rows={BUTT_STREAM_SETTINGS} />
+        <p>
+          <b>Then hit Save</b> (Main tab, under Settings). butt doesn&apos;t save on its own, so skip this and it
+          forgets everything next time you open it.
+        </p>
         <p>
           The signal threshold (Audio tab, -50 dB by default) is what counts as sound. Leave butt running and it
           follows your decks.

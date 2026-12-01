@@ -132,6 +132,10 @@ export type DjSet = {
   image_id?: number | null;
   /** the guest dj who played it, null for tyler's. optional like image_id. */
   dj?: DjGuest | null;
+  /** hidden from everyone but its guest dj and tyler. only they ever get one that's private. */
+  is_private?: boolean;
+  /** opens a private set's audio and cover urls, null for a public one. */
+  access_key?: string | null;
 };
 
 /** a message in the live room's chat. created_at is naive UTC. */
@@ -227,13 +231,26 @@ export class ChatNameTakenError extends Error {
 export const DJ_SETS_PATH = "/dj/sets";
 
 /**
+ * the key=... query param that opens a private set's audio or cover, since an <audio>
+ * or <img> can't send a login.
+ *
+ * @param {string | null | undefined} accessKey - the set's access_key, null for a public one.
+ * @returns {string[]} the param, or none for a public set.
+ */
+function accessKeyParams(accessKey: string | null | undefined): string[] {
+  return accessKey ? [`key=${encodeURIComponent(accessKey)}`] : [];
+}
+
+/**
  * the mp3 for a recorded set.
  *
  * @param {number} setId - the set's id.
+ * @param {string | null} [accessKey] - a private set's access_key.
  * @returns {string} absolute url, seekable.
  */
-export function djSetAudioUrl(setId: number): string {
-  return `${API_BASE}${DJ_SETS_PATH}/${setId}/audio`;
+export function djSetAudioUrl(setId: number, accessKey?: string | null): string {
+  const query = accessKeyParams(accessKey).join("&");
+  return `${API_BASE}${DJ_SETS_PATH}/${setId}/audio${query ? `?${query}` : ""}`;
 }
 
 /**
@@ -253,11 +270,12 @@ export function djSetImagePath(setId: number): string {
  * @param {number} setId - the set's id.
  * @param {number} imageId - the image's id, from the set or the live status.
  * @param {boolean} [thumbnail] - the ~400 px version, for lists and the player.
+ * @param {string | null} [accessKey] - a private set's access_key.
  * @returns {string} absolute url.
  */
-export function djSetImageUrl(setId: number, imageId: number, thumbnail = false): string {
-  const size = thumbnail ? "&thumbnail=true" : "";
-  return `${API_BASE}${djSetImagePath(setId)}?v=${imageId}${size}`;
+export function djSetImageUrl(setId: number, imageId: number, thumbnail = false, accessKey?: string | null): string {
+  const params = [`v=${imageId}`, ...(thumbnail ? ["thumbnail=true"] : []), ...accessKeyParams(accessKey)];
+  return `${API_BASE}${djSetImagePath(setId)}?${params.join("&")}`;
 }
 
 /**
@@ -319,7 +337,7 @@ function djGuestThumbUrl(dj: DjGuest | null | undefined): string | null {
  * @returns {string | null} the url, or null.
  */
 export function djSetThumbUrl(set: DjSet): string | null {
-  return set.image_id == null ? djGuestThumbUrl(set.dj) : djSetImageUrl(set.id, set.image_id, true);
+  return set.image_id == null ? djGuestThumbUrl(set.dj) : djSetImageUrl(set.id, set.image_id, true, set.access_key);
 }
 
 /**
@@ -366,7 +384,7 @@ export function djSetTrack(set: DjSet): PlayerTrack {
     id: djSetTrackId(set.id),
     title: djSetTitle(set),
     subtitle: byline ? `${byline} · ${when}` : when,
-    src: djSetAudioUrl(set.id),
+    src: djSetAudioUrl(set.id, set.access_key),
     live: false,
     href: djSetPagePath(set.id),
     artSrc: djSetThumbUrl(set),

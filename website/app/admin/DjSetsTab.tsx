@@ -26,7 +26,8 @@ import { Badge, Button, Card, DropZone, FlashMessage, INPUT_CLASS, Muted, Toolba
  * to delete anything that shouldn't be there, and every set the live stream recorded,
  * which all show in the live section as soon as they end. Name, describe and cover the
  * keepers, delete the trainwrecks. Guest djs' sets are marked with their name, and guest
- * djs themselves (requests to approve, logins to turn off) have their own card.
+ * djs themselves (requests to approve, logins to turn off) have their own card. A guest
+ * dj's set can be made private: then only that guest and the admin see it.
  *
  * The on air card and the set list are shared with the guest dj booth (/opium-den/live/guest), which
  * shows them for just that guest's sets. Both go through useAdminFetch, so they send
@@ -47,15 +48,18 @@ type DjSetEdit = { title: string; description: string };
  * fine, the backend converts them), and remove. Works on the set on air too.
  * @param props.setId - The set.
  * @param props.imageId - Its current cover, null for none.
+ * @param props.accessKey - A private set's access key, so its preview loads; leave out for a public one.
  * @param props.onChange - Called with the new cover's id after an upload, or null after removing it.
  */
 function DjSetCover({
   setId,
   imageId,
+  accessKey,
   onChange,
 }: {
   setId: number;
   imageId: number | null;
+  accessKey?: string | null;
   onChange: (imageId: number | null) => void;
 }) {
   const adminFetch = useAdminFetch();
@@ -99,7 +103,7 @@ function DjSetCover({
           </div>
         ) : (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={djSetImageUrl(setId, imageId, true)} alt="Set cover" className="h-20 w-20 shrink-0 rounded-lg object-cover" />
+          <img src={djSetImageUrl(setId, imageId, true, accessKey)} alt="Set cover" className="h-20 w-20 shrink-0 rounded-lg object-cover" />
         )}
         <div className="min-w-0 flex-1">
           <DropZone
@@ -150,10 +154,41 @@ export function OnAirCard({ guestId }: { guestId?: number }) {
 }
 
 /**
- * One set: its cover, title and description boxes, a player, and delete.
+ * Who can see a guest dj's set, and the button that flips it. Tyler's own sets are
+ * always public, so they don't get one.
+ * @param props.isPrivate - Whether it's private now.
+ * @param props.onChange - Makes it private (true) or public (false). Resolves once saved.
+ */
+function DjSetPrivacy({ isPrivate, onChange }: { isPrivate: boolean; onChange: (isPrivate: boolean) => Promise<void> }) {
+  const [saving, setSaving] = useState(false);
+
+  const flip = async () => {
+    setSaving(true);
+    await onChange(!isPrivate);
+    setSaving(false);
+  };
+
+  return (
+    <div className="flex items-center gap-2 text-xs text-slate-400">
+      <span className="min-w-0 flex-1">
+        {isPrivate
+          ? "Private: only its DJ and Tyler can see or play it."
+          : "Public: in the past sets and on its DJ's page."}
+      </span>
+      <Button size="sm" onClick={flip} disabled={saving}>
+        {saving ? "Saving..." : isPrivate ? "Make public" : "Make private"}
+      </Button>
+    </div>
+  );
+}
+
+/**
+ * One set: its cover, title and description boxes, a player, who can see it (a guest's),
+ * and delete.
  * @param props.set - The set.
  * @param props.showDj - Mark a guest's set with their name (the admin's list, which has everyone's).
  * @param props.onSave - Saves the title and description. Resolves once saved.
+ * @param props.onPrivacyChange - Makes it private or public. Resolves once saved.
  * @param props.onCoverChange - Called with the new cover's id, or null once it's removed.
  * @param props.onDelete - Deletes it (after confirming).
  */
@@ -161,12 +196,14 @@ function DjSetCard({
   set,
   showDj,
   onSave,
+  onPrivacyChange,
   onCoverChange,
   onDelete,
 }: {
   set: DjSet;
   showDj: boolean;
   onSave: (edit: DjSetEdit) => Promise<void>;
+  onPrivacyChange: (isPrivate: boolean) => Promise<void>;
   onCoverChange: (imageId: number | null) => void;
   onDelete: () => void;
 }) {
@@ -187,10 +224,11 @@ function DjSetCard({
       <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-400">
         <span>{formatDate(set.started_at)}</span>
         {byline && <Badge tone="orange">{byline}</Badge>}
+        {set.is_private && <Badge tone="green">Private</Badge>}
         <Badge tone="grey">{formatDuration(set.duration_s)}</Badge>
         <Badge tone="grey">{formatBytes(set.size_bytes)}</Badge>
       </div>
-      <DjSetCover setId={set.id} imageId={set.image_id ?? null} onChange={onCoverChange} />
+      <DjSetCover setId={set.id} imageId={set.image_id ?? null} accessKey={set.access_key} onChange={onCoverChange} />
       <form
         className="flex flex-col gap-2"
         onSubmit={(event) => {
@@ -218,7 +256,8 @@ function DjSetCard({
           {saving ? "Saving..." : "Save"}
         </Button>
       </form>
-      <audio className="w-full" controls preload="none" src={djSetAudioUrl(set.id)} />
+      <audio className="w-full" controls preload="none" src={djSetAudioUrl(set.id, set.access_key)} />
+      {set.dj && <DjSetPrivacy isPrivate={Boolean(set.is_private)} onChange={onPrivacyChange} />}
       <Button size="sm" variant="danger" className="self-end" onClick={onDelete}>
         Delete
       </Button>
@@ -236,7 +275,8 @@ export function useDjSets(): AdminData<DjSet[]> {
 }
 
 /**
- * The recorded sets as editable cards: title, description, cover, delete.
+ * The recorded sets as editable cards: title, description, cover, private or public (a
+ * guest's), delete. The list comes with the page's login, so it has private sets too.
  * @param props.sets - From useDjSets.
  * @param props.guestId - Only this guest dj's sets (the guest page); leave out for everyone's, marked by dj.
  */
@@ -244,17 +284,17 @@ export function DjSetList({ sets, guestId }: { sets: AdminData<DjSet[]>; guestId
   const adminFetch = useAdminFetch();
   const [flash, showFlash] = useFlash();
 
-  const saveSet = async (id: number, edit: DjSetEdit) => {
+  const patchSet = async (id: number, change: DjSetEdit | { is_private: boolean }, saved: string) => {
     try {
       const updated = await adminRequest<DjSet>(
         adminFetch,
         `${DJ_SETS_PATH}/${id}`,
         "couldn't save the set",
-        jsonBody("PATCH", edit)
+        jsonBody("PATCH", change)
       );
       if (!updated) return;
       sets.setData((current) => current?.map((set) => (set.id === id ? updated : set)) ?? null);
-      showFlash("success", "Saved.");
+      showFlash("success", saved);
     } catch (err) {
       showFlash("error", errorMessage(err));
     }
@@ -292,7 +332,10 @@ export function DjSetList({ sets, guestId }: { sets: AdminData<DjSet[]>; guestId
             key={set.id}
             set={set}
             showDj={guestId === undefined}
-            onSave={(edit) => saveSet(set.id, edit)}
+            onSave={(edit) => patchSet(set.id, edit, "Saved.")}
+            onPrivacyChange={(isPrivate) =>
+              patchSet(set.id, { is_private: isPrivate }, isPrivate ? "It's private now." : "It's public now.")
+            }
             onCoverChange={(imageId) => setCover(set.id, imageId)}
             onDelete={() => deleteSet(set.id)}
           />
