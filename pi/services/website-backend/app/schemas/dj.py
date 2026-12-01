@@ -48,7 +48,10 @@ class DjStreamStatus(BaseModel):
 
 
 class DjSetRead(BaseModel):
-    """A finished recorded set."""
+    """
+    A finished recorded set. A private one only ever goes to its guest dj and the admin,
+    with access_key for its audio and cover urls (?key=).
+    """
     id: int
     title: str | None = None
     description: str | None = None
@@ -58,6 +61,8 @@ class DjSetRead(BaseModel):
     size_bytes: int
     image_id: int | None = Field(None, description="its cover image, changes with every upload")
     dj: DjGuestPublic | None = Field(None, description="the guest dj who played it, null for tyler's")
+    is_private: bool = False
+    access_key: str | None = Field(None, description="opens a private set's audio and cover (?key=), null when it's public")
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -74,11 +79,14 @@ class DjSetImageRead(BaseModel):
 
 class DjSetUpdate(BaseModel):
     """
-    Editing a set's title and description. Only the fields sent are changed. Blank or
-    null clears one: no title shows the date, no description shows nothing.
+    Editing a set's title, description and whether it's private. Only the fields sent
+    are changed. A blank or null title or description clears it: no title shows the date,
+    no description shows nothing. A null is_private is ignored. Only a guest dj's sets can
+    be private.
     """
     title: str | None = Field(None, max_length=MAX_DJ_SET_TITLE_LENGTH)
     description: str | None = Field(None, max_length=MAX_DJ_SET_DESCRIPTION_LENGTH)
+    is_private: bool | None = None
 
 
 # DJ live room chat. short on purpose: it's a chat next to a stream, not a forum

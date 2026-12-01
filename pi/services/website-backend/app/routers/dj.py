@@ -10,10 +10,17 @@ recording, placed on its timeline so the set page can replay them, and the peopl
 in the room (the room's saved visits, or for sets from before visits were saved, whoever
 chatted), and can have a cover
 image, uploaded while it's still recording or any time after. A guest dj's sets (and the
-live status while they're on) say who played them. Reads are public; renaming, deleting
-and setting cover images are for the admin, or a guest dj on their own sets.
+live status while they're on) say who played them. Reads are public; renaming, deleting,
+setting cover images and making a set private are for the admin, or a guest dj on their
+own sets.
+
+A guest dj can make one of their finished sets private: then it's left out of every
+public list and its reads 404 for anyone but them and the admin. Those two get it with
+their login, plus its access_key, which opens its audio and cover as ?key= (an <audio>
+or <img> can't send a login).
 """
 
+import hmac
 import logging
 from collections.abc import AsyncIterator
 from dataclasses import asdict
@@ -23,12 +30,13 @@ from pathlib import Path
 import anyio
 import httpx
 from app.database import get_db
-from app.dependencies import DjActor, require_dj_or_admin
+from app.dependencies import DjActor, optional_dj_actor, require_dj_or_admin
 from app.dj_stream import STATUS_TIMEOUT_S, delete_set_image_files, set_images_dir, watcher
 from app.dj_waveform import WaveformError, get_waveform, waveform_path
 from app.file_streaming import ranged_file_response
 from app.image_utils import store_photo
-from app.models import DjChatMessage, DjRoomVisit, DjRoomVisitPhoto, DjSet, DjSetImage
+from app.models import DjChatMessage, DjRoomVisit, DjRoomVisitPhoto, DjSet, DjSetGuest, DjSetImage
+from app.models.dj import dj_set_access_key
 from app.schemas import (
     DjGuestPublic,
     DjLiveTrace,
@@ -43,16 +51,19 @@ from app.schemas import (
 from fastapi import APIRouter, Depends, File, HTTPException, Request, Response, UploadFile, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, StreamingResponse
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/dj", tags=["DJ"])
 
-# each listener is one ~192 kbps stream through the pi's upload and the tunnel. well past
+# each listener is one ~320 kbps stream through the pi's upload and the tunnel. well past
 # any realistic crowd, but it stops a script from opening hundreds
 MAX_LIVE_LISTENERS = 25
 SET_MEDIA_TYPE = "audio/mpeg"
+# the free text fields a PATCH /sets/{id} can change, which a blank clears
+DJ_SET_TEXT_FIELDS = {"title", "description"}
 # listeners hear the stream roughly 5-15 s behind the decks (see dj-stream.md), so a
 # message reacts to whatever was in the recording about this long before it was sent
 LISTENER_LAG_S = 8
@@ -66,6 +77,8 @@ BYTES_PER_MB = 1024 * 1024
 # the site asks for an image by its id (?v=), and a new upload gets a new id, so a given
 # url never changes and browsers and cloudflare can hang on to it
 SET_IMAGE_CACHE_CONTROL = "public, max-age=31536000, immutable"
+# a private set's cover is for one browser only, never a shared cache like cloudflare's
+PRIVATE_SET_IMAGE_CACHE_CONTROL = "private, no-store"
 
 
 def set_audio_path(dj_set: DjSet) -> Path:
@@ -231,6 +244,66 @@ def get_any_set(db: Session, set_id: int) -> DjSet:
     return dj_set
 
 
+def can_see(dj_set: DjSet, actor: DjActor | None, key: str | None) -> bool:
+    """
+    Whether someone can see a set. Public ones and one still recording (it's live for
+    everyone) anybody can; a private one only its guest dj, the admin, or whoever has its
+    access key.
+
+    Args:
+        dj_set: The set.
+        actor: The admin or a guest dj, None for the public.
+        key: The ?key= sent, if any.
+
+    Returns:
+        bool: True if they can see it.
+    """
+    if not dj_set.is_private or dj_set.ended_at is None:
+        return True
+    if actor is not None and (actor.is_admin or (dj_set.dj is not None and dj_set.dj.id == actor.guest.id)):
+        return True
+    # bytes, since compare_digest won't take a str with non-ascii characters in it
+    return key is not None and hmac.compare_digest(key.encode(), dj_set_access_key(dj_set.id).encode())
+
+
+def check_can_see(dj_set: DjSet, actor: DjActor | None, key: str | None) -> None:
+    """
+    Makes sure someone can see a set (can_see). A private set looks like no set at all
+    to anyone else, so it doesn't give away that it's there.
+
+    Args:
+        dj_set: The set.
+        actor: The admin or a guest dj, None for the public.
+        key: The ?key= sent, if any.
+
+    Raises:
+        HTTPException: 404 if they can't.
+    """
+    if not can_see(dj_set, actor, key):
+        raise HTTPException(status_code=404, detail=f"no dj set with id {dj_set.id}")
+
+
+def get_visible_set(db: Session, set_id: int, actor: DjActor | None, key: str | None) -> DjSet:
+    """
+    Looks up a finished set that whoever's asking can see.
+
+    Args:
+        db: Database session.
+        set_id: The set's id.
+        actor: The admin or a guest dj, None for the public.
+        key: The ?key= sent, if any.
+
+    Returns:
+        DjSet: The set.
+
+    Raises:
+        HTTPException: 404 if there's no such finished set, or it's private to someone else.
+    """
+    dj_set = get_finished_set(db, set_id)
+    check_can_see(dj_set, actor, key)
+    return dj_set
+
+
 @router.get("/status", response_model=DjStreamStatus)
 def get_stream_status(db: Session = Depends(get_db)) -> DjStreamStatus:
     """
@@ -326,64 +399,90 @@ async def listen_live() -> StreamingResponse:
 
 
 @router.get("/sets", response_model=list[DjSetRead])
-def list_sets(db: Session = Depends(get_db)) -> list[DjSet]:
+def list_sets(actor: DjActor | None = Depends(optional_dj_actor), db: Session = Depends(get_db)) -> list[DjSet]:
     """
     Every finished set, newest first. One still recording isn't listed until it's done.
+    Private sets are left out, except for the admin (all of them) and a guest dj (their own).
 
     Args:
+        actor: The admin or a guest dj, from an optional login; None for the public.
         db: Database session.
 
     Returns:
         List[DjSet]: The sets.
     """
-    return (
-        db.query(DjSet)
-        .filter(DjSet.ended_at.is_not(None))
-        .order_by(DjSet.started_at.desc())
-        .all()
-    )
+    query = db.query(DjSet).filter(DjSet.ended_at.is_not(None))
+    if actor is None:
+        query = query.filter(DjSet.is_private.is_(False))
+    elif not actor.is_admin:
+        query = query.outerjoin(DjSetGuest, DjSetGuest.set_id == DjSet.id).filter(
+            or_(DjSet.is_private.is_(False), DjSetGuest.guest_id == actor.guest.id)
+        )
+    return query.order_by(DjSet.started_at.desc()).all()
 
 
 @router.get("/sets/{set_id}/audio")
-def get_set_audio(set_id: int, request: Request, db: Session = Depends(get_db)) -> Response:
+def get_set_audio(
+    set_id: int,
+    request: Request,
+    key: str | None = None,
+    actor: DjActor | None = Depends(optional_dj_actor),
+    db: Session = Depends(get_db),
+) -> Response:
     """
     A set's mp3, with range support so the player can seek.
 
     Args:
         set_id: The set's id.
         request: Incoming request (for its Range header).
+        key: A private set's access key, for an <audio> that can't send a login.
+        actor: The admin or a guest dj, from an optional login.
         db: Database session.
 
     Returns:
         Response: The whole file, or the range asked for.
 
     Raises:
-        HTTPException: 404 if the set or its file is missing, 416 for a bad range.
+        HTTPException: 404 if the set or its file is missing (or it's private to someone
+            else), 416 for a bad range.
     """
-    path = set_audio_path(get_finished_set(db, set_id))
+    path = set_audio_path(get_visible_set(db, set_id, actor, key))
     return ranged_file_response(path, SET_MEDIA_TYPE, request.headers.get("range"))
 
 
 @router.get("/sets/{set_id}", response_model=DjSetRead)
-def get_set(set_id: int, db: Session = Depends(get_db)) -> DjSet:
+def get_set(
+    set_id: int,
+    key: str | None = None,
+    actor: DjActor | None = Depends(optional_dj_actor),
+    db: Session = Depends(get_db),
+) -> DjSet:
     """
     One finished set, for its own page.
 
     Args:
         set_id: The set's id.
+        key: A private set's access key.
+        actor: The admin or a guest dj, from an optional login.
         db: Database session.
 
     Returns:
         DjSet: The set.
 
     Raises:
-        HTTPException: 404 if there's no such set, or it's still recording.
+        HTTPException: 404 if there's no such set, it's still recording, or it's private
+            to someone else.
     """
-    return get_finished_set(db, set_id)
+    return get_visible_set(db, set_id, actor, key)
 
 
 @router.get("/sets/{set_id}/chat", response_model=list[DjSetChatMessage])
-def get_set_chat(set_id: int, db: Session = Depends(get_db)) -> list[DjSetChatMessage]:
+def get_set_chat(
+    set_id: int,
+    key: str | None = None,
+    actor: DjActor | None = Depends(optional_dj_actor),
+    db: Session = Depends(get_db),
+) -> list[DjSetChatMessage]:
     """
     The live room's chat from while a set was on, each message placed on the set's
     timeline, so it can replay as the recording plays. Messages deleted by the admin are
@@ -391,20 +490,27 @@ def get_set_chat(set_id: int, db: Session = Depends(get_db)) -> list[DjSetChatMe
 
     Args:
         set_id: The set's id.
+        key: A private set's access key.
+        actor: The admin or a guest dj, from an optional login.
         db: Database session.
 
     Returns:
         list[DjSetChatMessage]: Oldest first, with offset_s into the recording.
 
     Raises:
-        HTTPException: 404 if there's no such finished set.
+        HTTPException: 404 if there's no such finished set (or it's private to someone else).
     """
-    dj_set = get_finished_set(db, set_id)
+    dj_set = get_visible_set(db, set_id, actor, key)
     return [place_on_timeline(message, dj_set) for message in set_chat_messages(db, dj_set)]
 
 
 @router.get("/sets/{set_id}/people", response_model=list[DjSetVisit])
-def get_set_people(set_id: int, db: Session = Depends(get_db)) -> list[DjSetVisit]:
+def get_set_people(
+    set_id: int,
+    key: str | None = None,
+    actor: DjActor | None = Depends(optional_dj_actor),
+    db: Session = Depends(get_db),
+) -> list[DjSetVisit]:
     """
     Who was in the live room during a set, each stay placed on the set's timeline, so the
     set's page can show them as it replays, as the character or photo they were. From the
@@ -413,15 +519,17 @@ def get_set_people(set_id: int, db: Session = Depends(get_db)) -> list[DjSetVisi
 
     Args:
         set_id: The set's id.
+        key: A private set's access key.
+        actor: The admin or a guest dj, from an optional login.
         db: Database session.
 
     Returns:
         list[DjSetVisit]: In the order they came in. Someone who left and came back has a stay for each.
 
     Raises:
-        HTTPException: 404 if there's no such finished set.
+        HTTPException: 404 if there's no such finished set (or it's private to someone else).
     """
-    dj_set = get_finished_set(db, set_id)
+    dj_set = get_visible_set(db, set_id, actor, key)
     visits = (
         db.query(DjRoomVisit)
         .filter(DjRoomVisit.joined_at <= dj_set.ended_at, DjRoomVisit.last_seen_at >= dj_set.started_at)
@@ -446,7 +554,7 @@ def get_set_people(set_id: int, db: Session = Depends(get_db)) -> list[DjSetVisi
     ]
 
 
-def _waveform_source(db: Session, set_id: int) -> tuple[Path, float | None]:
+def _waveform_source(db: Session, set_id: int, actor: DjActor | None, key: str | None) -> tuple[Path, float | None]:
     """
     Looks up what's needed to work out a set's waveform, so the db read stays off the
     event loop.
@@ -454,34 +562,44 @@ def _waveform_source(db: Session, set_id: int) -> tuple[Path, float | None]:
     Args:
         db: Database session.
         set_id: The set's id.
+        actor: The admin or a guest dj, None for the public.
+        key: A private set's access key, if sent.
 
     Returns:
         The set's mp3 path and its duration in seconds.
 
     Raises:
-        HTTPException: 404 if the set or its file is missing.
+        HTTPException: 404 if the set or its file is missing (or it's private to someone else).
     """
-    dj_set = get_finished_set(db, set_id)
+    dj_set = get_visible_set(db, set_id, actor, key)
     return set_audio_path(dj_set), dj_set.duration_s
 
 
 @router.get("/sets/{set_id}/waveform", response_model=DjSetWaveform)
-async def get_set_waveform(set_id: int, db: Session = Depends(get_db)) -> DjSetWaveform:
+async def get_set_waveform(
+    set_id: int,
+    key: str | None = None,
+    actor: DjActor | None = Depends(optional_dj_actor),
+    db: Session = Depends(get_db),
+) -> DjSetWaveform:
     """
     A set's waveform: its loudness in about a thousand even slices. Worked out when the
     set finishes, or on the first request (a few seconds) for one that predates that.
 
     Args:
         set_id: The set's id.
+        key: A private set's access key.
+        actor: The admin or a guest dj, from an optional login.
         db: Database session.
 
     Returns:
         DjSetWaveform: The peaks, each 0 to 1.
 
     Raises:
-        HTTPException: 404 if the set or its file is missing, 500 if ffmpeg can't read the mp3.
+        HTTPException: 404 if the set or its file is missing (or it's private to someone
+            else), 500 if ffmpeg can't read the mp3.
     """
-    path, duration_s = await run_in_threadpool(_waveform_source, db, set_id)
+    path, duration_s = await run_in_threadpool(_waveform_source, db, set_id, actor, key)
     try:
         peaks = await get_waveform(path, duration_s)
     except WaveformError as err:
@@ -493,6 +611,27 @@ async def get_set_waveform(set_id: int, db: Session = Depends(get_db)) -> DjSetW
     return DjSetWaveform(peaks=peaks)
 
 
+def set_private(dj_set: DjSet, is_private: bool) -> None:
+    """
+    Makes a set private or public again. Only a guest dj's sets can be private: Tyler's
+    are his den's, and there'd be nobody but the admin to see them.
+
+    Args:
+        dj_set: The set.
+        is_private: Whether it should be private.
+
+    Raises:
+        HTTPException: 409 if it's Tyler's set being made private.
+    """
+    if is_private and dj_set.dj is None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"dj set {dj_set.id} is Tyler's -- only a guest dj's sets can be private, delete it instead",
+        )
+    dj_set.is_private = is_private
+    logger.info(f"dj sets: set {dj_set.id} is now {'private' if is_private else 'public'}")
+
+
 @router.patch("/sets/{set_id}", response_model=DjSetRead)
 def update_set(
     set_id: int,
@@ -501,12 +640,13 @@ def update_set(
     db: Session = Depends(get_db),
 ) -> DjSet:
     """
-    Edits a set's title and description (the admin, or a guest dj on their own set).
-    Only the fields sent change.
+    Edits a set's title, description and whether it's private (the admin, or a guest dj
+    on their own set). Only the fields sent change.
 
     Args:
         set_id: The set's id.
-        update: The new title and/or description; blank or null clears one.
+        update: The new title, description and/or is_private; a blank or null title or
+            description clears it, a null is_private is ignored.
         actor: Who's asking.
         db: Database session.
 
@@ -515,13 +655,16 @@ def update_set(
 
     Raises:
         HTTPException: 401 without a valid token, 403 if it's not their set, 404 if
-            there's no such finished set.
+            there's no such finished set, 409 if it's Tyler's set being made private.
     """
     dj_set = get_finished_set(db, set_id)
     check_can_edit(actor, dj_set)
-    for field in update.model_fields_set:
+    sent = update.model_fields_set
+    for field in sent & DJ_SET_TEXT_FIELDS:
         value = (getattr(update, field) or "").strip()
         setattr(dj_set, field, value or None)
+    if "is_private" in sent and update.is_private is not None:
+        set_private(dj_set, update.is_private)
     db.commit()
     db.refresh(dj_set)
     return dj_set
@@ -647,23 +790,35 @@ def delete_set_image(
 
 
 @router.get("/sets/{set_id}/image")
-def get_set_image(set_id: int, thumbnail: bool = False, db: Session = Depends(get_db)) -> FileResponse:
+def get_set_image(
+    set_id: int,
+    thumbnail: bool = False,
+    key: str | None = None,
+    actor: DjActor | None = Depends(optional_dj_actor),
+    db: Session = Depends(get_db),
+) -> FileResponse:
     """
     A set's cover image, or its thumbnail. The site adds ?v=<image id> so each upload gets
-    its own url, which is why it can be cached for good.
+    its own url, which is why a public one can be cached for good. A private one isn't
+    kept by shared caches.
 
     Args:
         set_id: The set's id.
         thumbnail: Serve the thumbnail (about 400 px) instead, if there is one.
+        key: A private set's access key, for an <img> that can't send a login.
+        actor: The admin or a guest dj, from an optional login.
         db: Database session.
 
     Returns:
         FileResponse: The image.
 
     Raises:
-        HTTPException: 404 if there's no such set, it has no image, or the file's missing.
+        HTTPException: 404 if there's no such set, it's private to someone else, it has no
+            image, or the file's missing.
     """
-    image = get_any_set(db, set_id).image
+    dj_set = get_any_set(db, set_id)
+    check_can_see(dj_set, actor, key)
+    image = dj_set.image
     if image is None:
         raise HTTPException(status_code=404, detail=f"dj set {set_id} has no cover image")
     relative_path = image.thumbnail_path if thumbnail and image.thumbnail_path else image.file_path
@@ -674,4 +829,5 @@ def get_set_image(set_id: int, thumbnail: bool = False, db: Session = Depends(ge
             status_code=404,
             detail=f"dj set {set_id}'s cover image is missing on the pi -- upload it again from the admin page",
         )
-    return FileResponse(path, media_type=image.mime_type, headers={"Cache-Control": SET_IMAGE_CACHE_CONTROL})
+    cache_control = PRIVATE_SET_IMAGE_CACHE_CONTROL if dj_set.is_private else SET_IMAGE_CACHE_CONTROL
+    return FileResponse(path, media_type=image.mime_type, headers={"Cache-Control": cache_control})

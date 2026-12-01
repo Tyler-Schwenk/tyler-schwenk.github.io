@@ -353,6 +353,23 @@ times are naive UTC. Operations side: `pi/docs/services/dj-stream.md`; the page:
 **Who can change a set.** The admin (any set) and a guest DJ (their own). A guest gets `403`
 on someone else's set.
 
+**Private sets.** A guest DJ can make one of their finished sets private (`PATCH /dj/sets/{id}`
+with `{"is_private": true}`, `false` to undo). Tyler's own sets can't be (`409`). A private
+set is left out of `GET /dj/sets` and the guest's public page, and every read of it
+(`GET /dj/sets/{id}`, `/audio`, `/waveform`, `/chat`, `/people`, `/image`) is `404`, as if
+it didn't exist, unless the request comes from:
+- its guest DJ or the admin, logged in (an optional `Authorization` header on those reads;
+  a bad or expired token just means the public view), or
+- `?key=<access_key>`, for an `<audio>` or `<img>` that can't send a login. `access_key` is
+  an HMAC-SHA256 of the set's id with `JWT_SECRET` (`dj_set_access_key` in
+  `app/models/dj.py`), so it can't be guessed and changes if the secret does. It's on a set
+  (null when public) only in answers to the guest or the admin.
+
+`GET /dj/sets` with the guest's login lists the public sets plus their own private ones; with
+the admin's, every set. A set still recording is live for everyone, so private only counts
+once it ends. A private set's cover is sent `Cache-Control: private, no-store` so Cloudflare
+never keeps it.
+
 **Status and live relay.**
 - `GET /dj/status` is refreshed every 3 s from icecast, so it's cheap to poll. `started_at` is
   when butt connected. `set_id` and `image_id` are the set being recorded and its cover (null
@@ -365,9 +382,10 @@ on someone else's set.
   `{live: false, interval_s: 0, peaks: []}`.
 
 **Recorded sets.**
-- `GET /dj/sets` lists finished sets only, newest first. `title` and `description` are null
-  until set; without a title the site shows the date. Max 200 and 5000 characters, blank or
-  null clears.
+- `GET /dj/sets` lists finished sets only, newest first (public ones only, unless logged in;
+  see Private sets). `title` and `description` are null until set; without a title the site
+  shows the date. Max 200 and 5000 characters, blank or null clears. Each set has
+  `is_private` and `access_key`.
 - `GET /dj/sets/{id}/audio` is the mp3 with `Range` support (`206`, `416` for a bad range).
 - `GET /dj/sets/{id}/waveform` is about 1000 RMS peaks (`WAVEFORM_BUCKETS`), computed by
   ffmpeg when the set finishes and cached as `<set>.waveform.json` beside the mp3. A set

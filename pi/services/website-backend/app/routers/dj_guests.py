@@ -178,21 +178,21 @@ def get_guest_or_404(db: Session, guest_id: int) -> DjGuest:
     return guest
 
 
-def guest_sets(db: Session, guest_id: int) -> list[DjSet]:
+def guest_public_sets(db: Session, guest_id: int) -> list[DjSet]:
     """
-    Every finished set a guest dj played, newest first.
+    Every finished set a guest dj played that they haven't made private, newest first.
 
     Args:
         db: Database session.
         guest_id: The guest's id.
 
     Returns:
-        list[DjSet]: Their sets.
+        list[DjSet]: Their public sets.
     """
     return (
         db.query(DjSet)
         .join(DjSetGuest, DjSetGuest.set_id == DjSet.id)
-        .filter(DjSetGuest.guest_id == guest_id, DjSet.ended_at.is_not(None))
+        .filter(DjSetGuest.guest_id == guest_id, DjSet.ended_at.is_not(None), DjSet.is_private.is_(False))
         .order_by(DjSet.started_at.desc())
         .all()
     )
@@ -355,8 +355,9 @@ def list_profiles(db: Session = Depends(get_db)) -> list[DjGuest]:
 @router.get("/profiles/{handle}", response_model=DjGuestProfile)
 def get_profile(handle: str, db: Session = Depends(get_db)) -> DjGuestProfile:
     """
-    A guest dj's public page: name, photo, bio, links and every set they've played.
-    Still there after they're turned off, since their sets are.
+    A guest dj's public page: name, photo, bio, links and every set they've played,
+    except the ones they've made private. Still there after they're turned off, since
+    their sets are.
 
     Args:
         handle: Their handle, like "tracepoint".
@@ -372,7 +373,7 @@ def get_profile(handle: str, db: Session = Depends(get_db)) -> DjGuestProfile:
     if guest is None:
         raise HTTPException(status_code=404, detail=f"no guest dj called {handle!r} -- check the link")
     public = DjGuestPublic.model_validate(guest)
-    sets = [DjSetRead.model_validate(dj_set) for dj_set in guest_sets(db, guest.id)]
+    sets = [DjSetRead.model_validate(dj_set) for dj_set in guest_public_sets(db, guest.id)]
     return DjGuestProfile(**public.model_dump(), links=guest.links or [], sets=sets)
 
 

@@ -11,7 +11,7 @@ stream and page (see Guest DJs below).
 
 ```
 rekordbox (DDJ-400 master, also sent to the laptop's own output by PC MASTER OUT)
-  -> butt on the laptop: captures that output, mp3 192 kbps, auto start/stop on signal
+  -> butt on the laptop: captures that output, mp3 320 kbps, auto start/stop on signal
   -> icecast on fart-pi (dj-stream-icecast, host port 8010, LAN + tailnet only)
      tyler sends to /live (his password, in icecast's config), each guest dj to their own
      mount (icecast asks the backend whether their password's right); one at a time
@@ -84,11 +84,12 @@ problem, the fallback is moving icecast to a small VPS and having the laptop sen
   get finished using the file's last-modified time.
 - If butt drops and reconnects (Wi-Fi blip), that's two sets.
 - Sets are public as soon as they end. Give them a title and description, or delete them,
-  from the admin page's DJ tab.
+  from the admin page's DJ tab. A guest DJ can make any of their own sets private from
+  their booth (Guest DJs below).
 - Covers: the DJ tab can give a set a cover image, while it's still recording ("On air
   now") or any time after. They're kept in `/mnt/ssd/dj-sets/images/set_<id>/` with a
   thumbnail, and go when the set does (deleted, or thrown away for being too short).
-- An mp3 at 192 kbps is about 85 MB an hour, on the SSD at `/mnt/ssd/dj-sets`.
+- An mp3 at 320 kbps is about 145 MB an hour, on the SSD at `/mnt/ssd/dj-sets`.
 - Once a set's kept, the watcher works out its waveform in the background (ffmpeg decodes
   it to low-rate mono and measures each slice's loudness, a few seconds for a long set)
   and saves it next to the mp3 as `<start time>.waveform.json`. If that fails, or the set
@@ -165,14 +166,19 @@ Nothing about a guest touches `dj-stream/.env` or needs a container rebuilt.
 - **Their booth** (`/opium-den/live/guest`): on air or not (or who is), their stream setup
   (Tailscale invite, butt settings, show or renew the stream password), the live set's cover
   and alert, their page (name, bio, photo, links, email), their login password, and their own
-  sets to title, describe, cover or delete. The middle part is the admin page's DJ tab pieces,
-  limited to theirs.
+  sets to title, describe, cover, make private or delete. The middle part is the admin page's
+  DJ tab pieces, limited to theirs.
+- **Private sets**: "Make private" on one of their sets takes it out of the past sets and
+  their page, and its page, audio and cover stop working for anyone but them and Tyler
+  (the admin's DJ tab still lists it, marked Private). "Make public" puts it back. It's a
+  flag on the set (`dj_sets.is_private`, added by the `m0006` migration); the file stays
+  where it is. Details: `pi/docs/api.md#dj-stream`.
 - **Alerts**: a guest can email the alerts list once per set, only while they're on air.
   The default subject is "<name>'s live in the den". They see how many people it goes to,
   never who.
 - **Auto start**: butt going live whenever there's sound means a guest's practice goes
-  public and gets recorded too, just like Tyler's. The guide tells them; if they'd rather
-  not, they start butt by hand.
+  public and gets recorded too, just like Tyler's. The guide tells them; afterwards they can
+  make the practice set private or delete it, or they start butt by hand.
 
 ### Looking after guests
 
@@ -300,7 +306,7 @@ Settings > Audio:
 - **Audio device**: the laptop's own output device (the one PC MASTER OUT sends to). butt
   has captured what's playing on a WASAPI device since 0.1.33, so it lists output devices
   as well as inputs.
-- Codec **MP3**, bitrate **192k**, samplerate **44100**, channels **stereo**.
+- Codec **MP3**, bitrate **320k**, samplerate **44100**, channels **stereo**.
 
 Settings > Main > Server > Add:
 - Type **Icecast**

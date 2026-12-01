@@ -8,8 +8,8 @@ Three kinds of token, all JWTs signed with JWT_SECRET (see app/routers/auth.py):
 - guest dj: `scope` is DJ_GUEST_SCOPE, `sub` is "dj-guest:<id>". Only passes their own
   profile, their own sets, and live alerts while they're on air.
 
-Public endpoints that show more to some logins (is_admin, is_kiln_editor) treat a bad
-token as no token, so a stale login never breaks the public page.
+Public endpoints that show more to some logins (is_admin, is_kiln_editor,
+optional_dj_actor) treat a bad token as no token, so a stale login never breaks the public page.
 
 Admin tokens are checked against the secret only. Kiln editor and guest dj tokens also
 look their login up, so removing a kiln login (scripts/create_kiln_editor.py --remove) or
@@ -310,6 +310,38 @@ def require_dj_or_admin(
             detail=f"this login is only for {scope} -- log in as a dj or the admin for this",
         )
     return DjActor(guest=_active_guest(db, payload))
+
+
+def optional_dj_actor(
+    credentials: HTTPAuthorizationCredentials | None = Depends(optional_bearer_scheme),
+    db: Session = Depends(get_db),
+) -> DjActor | None:
+    """
+    Says whether a request to a public dj endpoint comes from the admin or a guest dj, so
+    it can show them private sets too (the admin all of them, a guest their own).
+
+    A bad or expired token, a turned off guest, or another login (the kiln) just means
+    the public view, like is_admin.
+
+    Args:
+        credentials: The Authorization header, if one was sent.
+        db: Database session, for the guest lookup.
+
+    Returns:
+        DjActor | None: The admin or the guest, or None for the public.
+    """
+    if credentials is None:
+        return None
+    try:
+        payload = decode_token(credentials.credentials)
+        scope = payload.get("scope")
+        if scope is None:
+            return DjActor(guest=None)
+        if scope != DJ_GUEST_SCOPE:
+            return None
+        return DjActor(guest=_active_guest(db, payload))
+    except HTTPException:
+        return None
 
 
 def require_dj_guest(actor: DjActor = Depends(require_dj_or_admin)) -> DjGuest:

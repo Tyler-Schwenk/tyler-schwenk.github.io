@@ -301,7 +301,11 @@ The pages:
     their email (only Tyler sees it), saved together
   - changing their login password (current one, then the new one twice); a forgotten one is
     reset by Tyler from the admin page
-  - their sets, as the DJ tab's cards (cover, title, description, play, delete)
+  - their sets, as the DJ tab's cards (cover, title, description, play, make private or
+    public, delete). The list comes from `GET /dj/sets` with their login, so it has their
+    private sets too; a private set's player and cover add its `access_key` as `?key=`
+    (`djSetAudioUrl`, `djSetImageUrl`), since an `<audio>` or `<img>` can't send a login.
+    Private sets never reach the public pages: the live section and their page don't get them
 
   The cards run inside an `AdminFetchContext` holding the guest's token, so every request
   carries their login and the backend decides what they can touch
