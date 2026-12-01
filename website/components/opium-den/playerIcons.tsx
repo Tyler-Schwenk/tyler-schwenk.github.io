@@ -102,6 +102,15 @@ export function SendIcon(props: { className?: string }) {
   );
 }
 
+/** a bell, for getting notified when we go live. */
+export function BellIcon(props: { className?: string }) {
+  return (
+    <Icon {...props}>
+      <path d="M12 2.5a1.5 1.5 0 0 0-1.5 1.5v.6A6 6 0 0 0 6 10.5v4.3l-1.7 2.1a.9.9 0 0 0 .7 1.6h14a.9.9 0 0 0 .7-1.6L18 14.8v-4.3a6 6 0 0 0-4.5-5.9V4A1.5 1.5 0 0 0 12 2.5zM9.5 19.5a2.5 2.5 0 0 0 5 0z" />
+    </Icon>
+  );
+}
+
 /** an x, for closing the player. */
 export function CloseIcon(props: { className?: string }) {
   return (

@@ -18,7 +18,7 @@ import DjAlertsPanel from "./DjAlertsPanel";
 import DjGuestsPanel from "./DjGuestsPanel";
 import RoomPhotosPanel from "./RoomPhotosPanel";
 import { formatBytes, formatDate, formatDuration, plural } from "./format";
-import { Badge, Button, Card, DropZone, FlashMessage, INPUT_CLASS, Muted, Toolbar, useFlash } from "./ui";
+import { Badge, Button, Card, DropZone, FlashMessage, Muted, Toolbar, useFlash, useInputClass } from "./ui";
 
 /**
  * The DJ admin page: live alerts (write an email to everyone who signed up and send it), the
@@ -98,7 +98,7 @@ function DjSetCover({
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-3">
         {imageId === null ? (
-          <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-lg bg-slate-800 text-xs text-slate-500">
+          <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-lg bg-den-bg text-xs text-den-faint">
             No cover
           </div>
         ) : (
@@ -142,11 +142,11 @@ export function OnAirCard({ guestId }: { guestId?: number }) {
   const imageId = changed?.setId === setId ? changed.imageId : (status.image_id ?? null);
   const byline = djByline(status.dj);
   return (
-    <Card className="mb-4 flex flex-col gap-3 border-orange-500/50 p-3">
+    <Card className="mb-4 flex flex-col gap-3 border-den-accent p-3">
       <div className="flex flex-wrap items-center gap-1.5 text-sm">
         <Badge tone="orange">On air now</Badge>
         {byline && guestId === undefined && <Badge tone="grey">{byline}</Badge>}
-        {status.started_at && <span className="text-slate-400">since {formatDate(status.started_at)}</span>}
+        {status.started_at && <span className="text-den-muted">since {formatDate(status.started_at)}</span>}
       </div>
       <DjSetCover setId={setId} imageId={imageId} onChange={(id) => setChanged({ setId, imageId: id })} />
     </Card>
@@ -169,7 +169,7 @@ function DjSetPrivacy({ isPrivate, onChange }: { isPrivate: boolean; onChange: (
   };
 
   return (
-    <div className="flex items-center gap-2 text-xs text-slate-400">
+    <div className="flex items-center gap-2 text-xs text-den-muted">
       <span className="min-w-0 flex-1">
         {isPrivate
           ? "Private: only its DJ and Tyler can see or play it."
@@ -207,6 +207,7 @@ function DjSetCard({
   onCoverChange: (imageId: number | null) => void;
   onDelete: () => void;
 }) {
+  const inputClass = useInputClass();
   const [title, setTitle] = useState(set.title ?? "");
   const [description, setDescription] = useState(set.description ?? "");
   const [saving, setSaving] = useState(false);
@@ -221,7 +222,7 @@ function DjSetCard({
 
   return (
     <Card className="flex flex-col gap-3 p-3">
-      <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-400">
+      <div className="flex flex-wrap items-center gap-1.5 text-xs text-den-muted">
         <span>{formatDate(set.started_at)}</span>
         {byline && <Badge tone="orange">{byline}</Badge>}
         {set.is_private && <Badge tone="green">Private</Badge>}
@@ -237,7 +238,7 @@ function DjSetCard({
         }}
       >
         <input
-          className={INPUT_CLASS}
+          className={inputClass}
           value={title}
           onChange={(event) => setTitle(event.target.value)}
           placeholder="Untitled (shows the date)"
@@ -245,7 +246,7 @@ function DjSetCard({
           aria-label="Set title"
         />
         <textarea
-          className={`${INPUT_CLASS} min-h-24 resize-y`}
+          className={`${inputClass} min-h-24 resize-y`}
           value={description}
           onChange={(event) => setDescription(event.target.value)}
           placeholder="Description: tracklist, vibe, what went wrong..."
@@ -378,9 +379,9 @@ function ChatModeration() {
         {chat.data?.map((message) => (
           <li key={message.id} className="flex items-start gap-2 text-sm">
             <span className="min-w-0 flex-1 break-words">
-              <span className="font-semibold text-slate-200">{message.nickname}</span>{" "}
-              <span className="text-slate-300">{message.content}</span>{" "}
-              <span className="text-xs text-slate-500">{formatDate(message.created_at)}</span>
+              <span className="font-semibold text-den-ink">{message.nickname}</span>{" "}
+              <span className="text-den-muted">{message.content}</span>{" "}
+              <span className="text-xs text-den-faint">{formatDate(message.created_at)}</span>
             </span>
             <Button size="sm" variant="danger" onClick={() => deleteMessage(message.id)}>
               Delete

@@ -105,7 +105,8 @@ function UploadTile({ uploading, onFile }: { uploading: boolean; onFile: (event:
  * the way into the live room while a set's on: everyone in the room has a name and a look,
  * so you pick them before you're in. the name's the chat's; the look is one of the dancing
  * characters nobody else is (taken ones grey out, kept up to date while you choose), or
- * a picture of your own, uploaded on the spot. picking nothing gets whoever's free. also
+ * a picture of your own, uploaded on the spot. you need both to come in (and so to
+ * listen); a character someone else takes while you're choosing comes unpicked. also
  * where "change" in the chat brings you, and where you land if the pi turns you away (the
  * name or character got taken, or your picture was removed), with the reason.
  *
@@ -113,7 +114,7 @@ function UploadTile({ uploading, onFile }: { uploading: boolean; onFile: (event:
  * @param {string} props.initialName - the name to start from, or "".
  * @param {DjRoomLook} props.initialLook - the look to start from, or null.
  * @param {string | null} props.problem - why the pi turned you away, if it did.
- * @param {(nickname: string, look: DjRoomLook) => void} props.onEnter - takes the name and look.
+ * @param {(nickname: string, look: NonNullable<DjRoomLook>) => void} props.onEnter - takes the name and look.
  * @param {() => void} [props.onCancel] - closes it without changing anything, when you're already in.
  * @returns {JSX.Element} the form.
  */
@@ -127,7 +128,7 @@ export default function RoomEntry({
   initialName: string;
   initialLook: DjRoomLook;
   problem: string | null;
-  onEnter: (nickname: string, look: DjRoomLook) => void;
+  onEnter: (nickname: string, look: NonNullable<DjRoomLook>) => void;
   onCancel?: () => void;
 }) {
   const [name, setName] = useState(initialName);
@@ -137,8 +138,10 @@ export default function RoomEntry({
   const [uploadError, setUploadError] = useState<string | null>(null);
   const { data: people } = usePoll(fetchDjRoom, ROOM_POLL_INTERVAL_MS);
   const taken = takenCharacters(people ?? [], initialName);
-  const pickedAvatar = look && "avatar" in look ? look.avatar : null;
+  // a character someone else took while you were choosing doesn't count as picked
+  const pickedAvatar = look && "avatar" in look && !taken.has(look.avatar) ? look.avatar : null;
   const pickedPhoto = look !== null && "photoId" in look;
+  const picked = pickedAvatar !== null || pickedPhoto;
 
   const upload = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -160,7 +163,7 @@ export default function RoomEntry({
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const trimmed = name.trim();
-    if (trimmed) onEnter(trimmed, look);
+    if (trimmed && look && picked) onEnter(trimmed, look);
   };
 
   return (
@@ -204,7 +207,7 @@ export default function RoomEntry({
             <UploadTile uploading={uploading} onFile={upload} />
           </div>
           <p className="mt-2 font-den-mono text-[11px] text-den-muted">
-            {look === null ? "pick nobody and you'll get whoever's free." : "tap another to switch."}
+            {picked ? "tap another to switch." : "pick who you'll be (or put up your own picture) to come in."}
           </p>
           {uploadError && <p className="mt-1 font-den-mono text-[11px] text-den-accent-soft">{uploadError}</p>}
         </fieldset>
@@ -218,7 +221,7 @@ export default function RoomEntry({
           )}
           <button
             type="submit"
-            disabled={!name.trim() || uploading}
+            disabled={!name.trim() || !picked || uploading}
             className="rounded-full bg-den-ink px-6 py-2.5 text-sm font-semibold text-den-bg transition hover:bg-den-accent disabled:opacity-40"
           >
             {onCancel ? "Save" : "Come in →"}

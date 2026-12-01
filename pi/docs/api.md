@@ -375,8 +375,14 @@ never keeps it.
   when butt connected. `set_id` and `image_id` are the set being recorded and its cover (null
   when nothing's recording). `dj` is the DJ on air (Tyler's profile for `/live`), null if the
   set has none.
-- `GET /dj/live` is the endless `audio/mpeg` stream from whichever mount is live. `503` when
-  off air, when 25 people are already listening, or when icecast won't serve it.
+- `GET /dj/live?listener=<id>&name=<name>&avatar=<n>` (or `&photo=<id>` for a picture) is the
+  endless `audio/mpeg` stream from whichever mount is live. Only for someone in the live room,
+  and the url is what brings them in: `listener` is the sha256 hex of the browser's chat
+  `owner_key` (the site works it out, so the secret key never goes in a url), and `name` and
+  `avatar`/`photo` are the name and look they picked. It checks them in as it starts and keeps
+  them in while it plays (Live room people below). `403` with no listener, name or look, or
+  when someone else has the name this set (the detail says which); `503` when off air, when 25
+  people are already listening, or when icecast won't serve it.
 - `GET /dj/live/trace` is the live set's loudness so far, one 0 to 1 level a second, squeezed to
   at most 600 bars (`MAX_TRACE_BARS`) once the set is longer, so `interval_s` grows with it.
   Measured by a second ffmpeg on the stream (`app/dj_live_meter.py`). Off air it's
@@ -484,8 +490,22 @@ too. Older ones are only reachable per set. Sending (`POST /dj/chat`) only works
 stage, only while the stream is live. The current list is in memory, so a restart empties it
 until everyone's next check-in, and it empties when a set ends. Each stay is also saved in
 `dj_room_visits` (and `dj_room_visit_photos` for people standing in as a picture).
-- The page sends `POST /dj/room` every 15 s; anyone not heard from in 40 s
-  (`PRESENCE_TIMEOUT_S`) is gone. Max 100 people (`MAX_ROOM_PEOPLE`, `503` past it).
+- The room is keyed by the hashed `owner_key`, which is also the stream's listener id. Someone
+  comes in either from the room's page (`POST /dj/room`, every 15 s while it's visible) or from
+  their stream starting (`GET /dj/live`, from the name and look on its url), and stays in while
+  either keeps going: the stream touches them as it starts and every 15 s while it sends audio
+  (`keep_listener_in_room`, `LISTENER_TOUCH_INTERVAL_S`), saved to their stay like a check-in,
+  so a locked phone or a minimized room stays on the stage. Anyone heard from neither way in
+  40 s (`PRESENCE_TIMEOUT_S`) has stepped out. Max 100 people (`MAX_ROOM_PEOPLE`, `503` on a
+  check-in past it; a stream that can't get someone into a full room still plays).
+- Someone who stepped out is remembered for an hour (`FORGET_AFTER_S`): their stream starting
+  again brings them back with the same name, and their character if it's still free (the
+  lowest free one otherwise), as a new stay. Past that, or after a backend restart or a new
+  set, the stream checks them in from its url again.
+- A stream's check-in is more forgiving about the look than the page's, since there's no
+  form in front of them: a character someone else has now gets them the lowest free one, and
+  a removed picture a free character (the page's next check-in turns that away so they pick
+  again). The name still has to be theirs this set.
 - Avatar numbers are unique in the room. `0` to `11` are the twelve site characters
   (`DJ_ROOM_CHARACTER_COUNT`, matching `ROOM_CHARACTER_COUNT` in
   `website/components/opium-den/roomCharacters.ts`); someone can ask for a free one or get the
@@ -495,7 +515,9 @@ until everyone's next check-in, and it empties when a set ends. Each stay is als
 - Names are one per person in the room ignoring case, and a check-in also claims the name for
   the set like a first chat message, so `403` also covers a name used in this set's chat.
   Coming in or changing name or look starts a new stay.
-- `POST /dj/room/leave` ends the stay right away (sent as the page closes), `204` either way.
+- `POST /dj/room/leave` ends the stay right away (sent when they stop being in, or the page
+  closes), `204` either way. They're still remembered, so a stream that's somehow still
+  playing brings them back.
 - Pictures (`POST /dj/room/photos`, only while live, max 15 MB) belong to the browser's
   `owner_key`: only that browser can come in as one. Admin lists the latest 200 and deletes one:
   it drops off whoever's standing in as it (their next check-in gets `403`), out of every
@@ -503,16 +525,23 @@ until everyone's next check-in, and it empties when a set ends. Each stay is als
 
 **Live alerts** (`app/routers/dj_alerts.py`, `app/mailer.py`). Emails saying the stream is
 live, to `dj_alert_subscribers`. Setup: `pi/docs/services/dj-stream.md#live-alerts`.
-- Signup is immediate with no confirmation email, and always answers the same `202` whether the
-  address is new or already there, so the form can't be used to check who's signed up. The
-  admin removes anyone who shouldn't be there. DJs only ever see the count
+- Signup (`POST /dj/alerts/signup`, `{email, dj_id}`) is immediate with no confirmation
+  email, and always answers the same `202` whether the address is new or already there, so
+  the form can't be used to check who's signed up. No `dj_id` means every DJ
+  (`all_djs`); a `dj_id` (an approved DJ who's on, else `404`) means only that one, kept in
+  `dj_alert_follows`. Signing up again only widens it: all wins, and another DJ is added to
+  the ones they follow. The admin's list (`GET /dj/alerts/subscribers`) has `all_djs` and
+  `followed_dj_ids`, and removes anyone who shouldn't be there. DJs only ever see the count
   (`GET /dj/alerts/audience`), never who.
-- Nothing sends automatically. `POST /dj/alerts/send` (admin or DJ) emails every
-  subscriber. A DJ can only send while their own set is recording and once per set
+- Who an alert's for: the DJ on air, or before anyone is, the sender's own DJ profile. It
+  goes to everyone on for all DJs plus that DJ's followers, and the audience count is the
+  same set.
+- Nothing sends automatically. `POST /dj/alerts/send` (admin or DJ) emails those
+  subscribers. A DJ can only send while their own set is recording and once per set
   (`dj_set_guests.alert_sent_at`, marked as the send starts and cleared if the mail server
   can't be reached).
-- Subject is optional, max 120, one line; blank means "Tyler's live in the den" or
-  "<name>'s live in the den". A written subject's subject line is "Live now: <subject>" (the
+- Subject is optional, max 120, one line; blank means "<name>'s live in the den", for the
+  DJ it's about, or "Live in the den" when it's about nobody. A written subject's subject line is "Live now: <subject>" (the
   html heading and the set's title stay just the subject). Body is required, max 2000, line breaks kept. Each subscriber gets
   their own `multipart/alternative` copy (`app/dj_alert_email.py`) with `List-Unsubscribe` and
   `List-Unsubscribe-Post` headers. Sent one at a time over one connection, 0.6 s apart

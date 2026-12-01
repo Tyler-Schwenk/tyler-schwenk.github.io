@@ -31,9 +31,9 @@ function SettingRow({
   onCopy: (text: string) => void;
 }) {
   return (
-    <div className="flex items-center gap-3 border-b border-slate-800 py-2 text-sm last:border-b-0">
-      <dt className="w-28 shrink-0 text-slate-400 sm:w-40">{label}</dt>
-      <dd className="min-w-0 flex-1 truncate font-mono text-slate-100">{shown ?? value}</dd>
+    <div className="flex items-center gap-3 border-b border-den-line py-2 text-sm last:border-b-0">
+      <dt className="w-28 shrink-0 text-den-muted sm:w-40">{label}</dt>
+      <dd className="min-w-0 flex-1 truncate font-den-mono text-den-ink">{shown ?? value}</dd>
       <Button size="sm" variant="quiet" onClick={() => onCopy(value)}>
         Copy
       </Button>
@@ -50,10 +50,10 @@ function SettingRow({
 function AdminStreamCard() {
   return (
     <Card className="mb-4 p-3 text-sm">
-      <h2 className="font-semibold text-slate-100">Your stream</h2>
-      <p className="mt-1 text-slate-400">
-        You stream to <span className="font-mono text-slate-200">/live</span> with icecast&apos;s own password (in{" "}
-        <span className="font-mono text-slate-200">pi/services/dj-stream/.env</span>), so there&apos;s nothing to set up here.
+      <h2 className="font-semibold text-den-ink">Your stream</h2>
+      <p className="mt-1 text-den-muted">
+        You stream to <span className="font-den-mono text-den-ink">/live</span> with icecast&apos;s own password (in{" "}
+        <span className="font-den-mono text-den-ink">pi/services/dj-stream/.env</span>), so there&apos;s nothing to set up here.
         Whatever plays on /live is yours.
       </p>
     </Card>
@@ -109,24 +109,24 @@ export default function GuestStreamCard({ me, onChange }: { me: DjGuestMe; onCha
   return (
     <Card className="mb-4 flex flex-col gap-4 p-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-sm font-semibold text-slate-100">Your stream</h2>
-        <Link href={BOOTH_GUIDE_PATH} className="text-xs text-slate-400 underline hover:text-slate-200">
+        <h2 className="text-sm font-semibold text-den-ink">Your stream</h2>
+        <Link href={BOOTH_GUIDE_PATH} className="text-xs text-den-muted underline hover:text-den-accent-soft">
           Setup guide
         </Link>
       </div>
 
       <div className="text-sm">
-        <p className="font-semibold text-slate-200">1. Tailscale</p>
+        <p className="font-semibold text-den-ink">1. Tailscale</p>
         {me.tailscale_invite_url ? (
-          <p className="mt-1 text-slate-400">
+          <p className="mt-1 text-den-muted">
             Install Tailscale on your DJ laptop, then{" "}
-            <a href={me.tailscale_invite_url} target="_blank" rel="noopener noreferrer" className="text-orange-400 underline">
+            <a href={me.tailscale_invite_url} target="_blank" rel="noopener noreferrer" className="text-den-accent-soft underline">
               accept the invite to the den&apos;s server
             </a>
             . Once accepted, fart-pi shows in your Tailscale.
           </p>
         ) : (
-          <p className="mt-1 text-slate-400">
+          <p className="mt-1 text-den-muted">
             The invite to the den&apos;s server isn&apos;t set up yet; Tyler&apos;s on it, and it shows up here once it
             is. Meanwhile, install Tailscale on your DJ laptop.
           </p>
@@ -134,9 +134,9 @@ export default function GuestStreamCard({ me, onChange }: { me: DjGuestMe; onCha
       </div>
 
       <div className="text-sm">
-        <p className="font-semibold text-slate-200">2. butt&apos;s server settings</p>
+        <p className="font-semibold text-den-ink">2. butt&apos;s server settings</p>
         {me.stream_password === null ? (
-          <p className="mt-1 text-slate-400">You haven&apos;t got a stream password yet. Make one below.</p>
+          <p className="mt-1 text-den-muted">You haven&apos;t got a stream password yet. Make one below.</p>
         ) : (
           <dl className="mt-1">
             <SettingRow label="Type" value="Icecast" onCopy={copy} />
@@ -162,7 +162,7 @@ export default function GuestStreamCard({ me, onChange }: { me: DjGuestMe; onCha
             {busy ? "Working..." : me.stream_password === null ? "Make a stream password" : "New stream password"}
           </Button>
         </div>
-        <p className="mt-2 text-xs text-slate-500">
+        <p className="mt-2 text-xs text-den-faint">
           The stream password is only for butt, not your login. Audio, codec and auto start settings are in the guide.
         </p>
       </div>

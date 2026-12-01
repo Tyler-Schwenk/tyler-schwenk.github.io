@@ -185,7 +185,7 @@ export type DjLiveTrace = {
   peaks: number[];
 };
 
-/** the live stream, for an <audio> element. */
+/** the live stream, for an <audio> element. it only plays for someone in the live room (see djLiveTrack). */
 export const DJ_LIVE_URL = `${API_BASE}/dj/live`;
 
 /** the live stream's player id. one id, so every page agrees it's the same track. */
@@ -422,19 +422,36 @@ export function djLiveThumbUrl(status: DjStreamStatus | null): string | null {
   return djSetImageUrl(status.set_id, status.image_id, true);
 }
 
+/** who's listening live: what the stream's url carries so the pi can put them in the room. */
+export type DjLiveListener = {
+  /** this browser's listener id (useListenerId). */
+  id: string;
+  /** their chat name. */
+  nickname: string;
+  /** the character or picture they picked. */
+  look: NonNullable<DjRoomLook>;
+};
+
 /**
- * the live stream as something the player can play, opening out to the live room.
+ * the live stream as something the player can play, opening out to the live room. the
+ * pi only plays it for someone in the room, so the url carries who's listening: their
+ * listener id, name and look. that checks them in as it starts (or brings them back), so
+ * pressing play anywhere comes straight in, and the pi keeps them in while it plays.
  *
  * @param {DjStreamStatus | null} status - latest status, for the set's cover image.
+ * @param {DjLiveListener} listener - who's listening.
  * @returns {PlayerTrack} the track. always LIVE_TRACK_ID, whatever set's on.
  */
-export function djLiveTrack(status: DjStreamStatus | null): PlayerTrack {
+export function djLiveTrack(status: DjStreamStatus | null, listener: DjLiveListener): PlayerTrack {
   const byline = djByline(status?.dj);
+  const params = new URLSearchParams({ listener: listener.id, name: listener.nickname });
+  if ("photoId" in listener.look) params.set("photo", String(listener.look.photoId));
+  else params.set("avatar", String(listener.look.avatar));
   return {
     id: LIVE_TRACK_ID,
     title: "Live from the den",
     subtitle: byline ? `${byline} live now` : "live now",
-    src: DJ_LIVE_URL,
+    src: `${DJ_LIVE_URL}?${params}`,
     live: true,
     href: LIVE_ROOM_PATH,
     artSrc: djLiveThumbUrl(status),
@@ -680,7 +697,7 @@ async function roomFailure(response: Response): Promise<string> {
 
 /**
  * puts this browser in the live room under its chat name and look (or keeps it there),
- * and gets back everyone in it. the page calls it every few seconds while it's open;
+ * and gets back everyone in it. called every few seconds while you're in (useDjRoom);
  * stopping is how you leave, or leaveDjRoom to leave right away. it also claims the name
  * for the set, like a first chat message does. the room's only open while live.
  *
@@ -769,6 +786,9 @@ export function djGuestAlertSubject(name: string): string {
 export type DjAlertSubscriber = {
   id: number;
   email: string;
+  /** on for every dj; when false, only the ones in followed_dj_ids. */
+  all_djs: boolean;
+  followed_dj_ids: number[];
   created_at: string;
 };
 
@@ -821,15 +841,17 @@ async function postAlerts(path: string, body?: unknown): Promise<Response> {
 }
 
 /**
- * signs an address up for live alerts. they're on the list straight away, nothing's
- * emailed, and it answers the same whether the address is new or already on the list.
+ * signs an address up for live alerts, for every dj or only one. they're on the list
+ * straight away, nothing's emailed, and it answers the same whether the address is new
+ * or already on the list. signing up again only widens what they get.
  *
  * @param {string} email - the address.
+ * @param {number | null} djId - only this dj's live sets; null for every dj.
  * @returns {Promise<void>} resolves once they're on the list.
  * @throws {Error} with a readable reason (bad address, rate limited, mail not set up).
  */
-export async function signUpForDjAlerts(email: string): Promise<void> {
-  await postAlerts("/signup", { email });
+export async function signUpForDjAlerts(email: string, djId: number | null): Promise<void> {
+  await postAlerts("/signup", { email, dj_id: djId });
 }
 
 /**

@@ -7,12 +7,15 @@ import {
   DJ_ALERT_SUBJECT_MAX_LENGTH,
   DJ_ALERTS_PATH,
   djGuestAlertSubject,
+  fetchDjProfiles,
   type DjAlertSendResult,
   type DjAlertSubscriber,
+  type DjGuest,
 } from "@/app/opium-den/djApi";
+import { usePoll } from "@/lib/usePoll";
 import { adminRequest, errorMessage, jsonBody, useAdminData, useAdminFetch } from "./adminApi";
 import { formatDate, plural } from "./format";
-import { Button, Card, Field, FlashMessage, INPUT_CLASS, Muted, Toolbar, useFlash } from "./ui";
+import { Button, Card, Field, FlashMessage, Muted, Toolbar, useFlash, useInputClass } from "./ui";
 
 /**
  * The live alerts panel: write an email and send it to everyone who's signed up.
@@ -69,6 +72,7 @@ function AlertComposer({
   blockedReason: string | null;
   onSent: (result: DjAlertSendResult) => void;
 }) {
+  const inputClass = useInputClass();
   const adminFetch = useAdminFetch();
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
@@ -106,7 +110,7 @@ function AlertComposer({
         <Field label="Subject" htmlFor="dj-alert-subject">
           <input
             id="dj-alert-subject"
-            className={INPUT_CLASS}
+            className={inputClass}
             value={subject}
             onChange={(event) => setSubject(event.target.value)}
             placeholder={defaultSubject}
@@ -116,7 +120,7 @@ function AlertComposer({
         <Field label="Message" htmlFor="dj-alert-body">
           <textarea
             id="dj-alert-body"
-            className={`${INPUT_CLASS} min-h-28 resize-y`}
+            className={`${inputClass} min-h-28 resize-y`}
             value={body}
             onChange={(event) => setBody(event.target.value)}
             placeholder="What's the set? The room link and an unsubscribe link get added under it."
@@ -138,8 +142,23 @@ function AlertComposer({
   );
 }
 
+// the dj list only changes when someone's approved, so once in a while is plenty
+const DJ_LIST_POLL_INTERVAL_MS = 300000;
+
 /**
- * Everyone signed up, with when and a remove button.
+ * Who a subscriber's on for: every DJ, or the names of the ones they follow.
+ * @param subscriber - The subscriber.
+ * @param djs - Every DJ on the site, for their names (null while loading).
+ * @returns Like "all DJs" or "Tracepoint, Tyler".
+ */
+function followingLabel(subscriber: DjAlertSubscriber, djs: DjGuest[] | null): string {
+  if (subscriber.all_djs) return "all DJs";
+  const names = subscriber.followed_dj_ids.map((id) => djs?.find((dj) => dj.id === id)?.name ?? `DJ ${id}`);
+  return names.join(", ");
+}
+
+/**
+ * Everyone signed up, with who they're on for, when, and a remove button.
  * @param props.subscribers - The list.
  * @param props.onRemove - Removes one (after confirming).
  */
@@ -150,13 +169,15 @@ function SubscriberList({
   subscribers: DjAlertSubscriber[];
   onRemove: (subscriber: DjAlertSubscriber) => void;
 }) {
+  const { data: djs } = usePoll(fetchDjProfiles, DJ_LIST_POLL_INTERVAL_MS);
   if (subscribers.length === 0) return <Muted>Nobody&apos;s signed up yet.</Muted>;
   return (
     <ul className="flex max-h-72 flex-col gap-1 overflow-y-auto">
       {subscribers.map((subscriber) => (
         <li key={subscriber.id} className="flex items-center gap-2 text-sm">
-          <span className="min-w-0 flex-1 truncate text-slate-200">{subscriber.email}</span>
-          <span className="hidden text-xs text-slate-500 sm:inline">{formatDate(subscriber.created_at)}</span>
+          <span className="min-w-0 flex-1 truncate text-den-ink">{subscriber.email}</span>
+          <span className="shrink-0 font-den-mono text-[11px] text-den-muted">{followingLabel(subscriber, djs)}</span>
+          <span className="hidden text-xs text-den-faint sm:inline">{formatDate(subscriber.created_at)}</span>
           <Button size="sm" variant="danger" onClick={() => onRemove(subscriber)}>
             Remove
           </Button>
@@ -209,7 +230,7 @@ export default function DjAlertsPanel({ onLabelledSet }: { onLabelledSet: () => 
       <FlashMessage flash={flash} />
       {subscribers.data && (
         <details className="mt-4">
-          <summary className="cursor-pointer text-sm text-slate-400">Who&apos;s signed up</summary>
+          <summary className="cursor-pointer text-sm text-den-muted">Who&apos;s signed up</summary>
           <div className="mt-3">
             <SubscriberList subscribers={subscribers.data} onRemove={remove} />
           </div>

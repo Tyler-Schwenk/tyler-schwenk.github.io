@@ -5,19 +5,18 @@ import { useState } from "react";
 import {
   djLiveStartedMs,
   djLiveThumbUrl,
-  djLiveTrack,
   fetchDjStatus,
   LIVE_SECTION_PATH,
   LIVE_TRACK_ID,
+  type DjRoomLook,
   type DjStreamStatus,
 } from "@/app/opium-den/djApi";
 import type { AudioPlayer } from "@/components/opium-den/useAudioPlayer";
 import { useChatNickname, useDjChat } from "@/components/opium-den/useDjChat";
-import { useDjRoom } from "@/components/opium-den/useDjRoom";
 import { useNow } from "@/lib/useNow";
 import { useRoomLook } from "@/components/opium-den/useRoomLook";
 import { usePoll } from "@/lib/usePoll";
-import { useCoverPlayerBar, useDenPlayer } from "./DenPlayerProvider";
+import { useCoverPlayerBar, useDenPlayer, useDenRoom, useOpenRoom, type DenRoom } from "./DenPlayerProvider";
 import EqBars from "./EqBars";
 import LiveChat from "./LiveChat";
 import LiveStatus from "./LiveStatus";
@@ -39,17 +38,18 @@ const STAGE_TICK_MS = 1000;
  *
  * @param {object} props
  * @param {AudioPlayer} props.player - the site's shared player.
+ * @param {DenRoom} props.room - the live room, whose listenLive starts the stream.
  * @param {DjStreamStatus | null} props.status - latest status, for the set's cover.
  * @returns {JSX.Element} the button.
  */
-function StreamButton({ player, status }: { player: AudioPlayer; status: DjStreamStatus | null }) {
+function StreamButton({ player, room, status }: { player: AudioPlayer; room: DenRoom; status: DjStreamStatus | null }) {
   const current = player.track?.id === LIVE_TRACK_ID;
   const playing = current && player.playing;
   const loading = current && player.loading;
   return (
     <button
       type="button"
-      onClick={() => player.toggle(djLiveTrack(status))}
+      onClick={() => (playing ? player.pause() : room.listenLive(status))}
       aria-label={playing ? "Pause the live stream" : "Play the live stream"}
       className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-den-accent text-white transition hover:scale-105 hover:brightness-110 active:scale-95 sm:h-14 sm:w-14"
     >
@@ -66,8 +66,11 @@ function StreamButton({ player, status }: { player: AudioPlayer; status: DjStrea
  * room standing along the bottom, name over their head and a bubble when they talk), and
  * the chat filling the rest of the screen with its box at the bottom. while live you pick
  * a name and a look to come in (RoomEntry: a free character or your own picture), and
- * "change" in the chat brings it back; after that this page keeps you in the room while it's
- * open (useDjRoom), and your stay's saved so the set's page can show you there later. the room is exactly one screen tall (less the player bar when a past set's
+ * "change" in the chat brings it back. you can't listen until you're in: coming in starts
+ * the stream, and the play button only shows once you are. you're in while this page is
+ * open, and while you're listening from anywhere (DenPlayerProvider keeps you in, and the
+ * stream itself does with the phone locked), and your stay's saved so the set's page can
+ * show you there later. the room is exactly one screen tall (less the player bar when a past set's
  * playing, via --den-bar-clearance), so on a phone the message box sits where your thumb
  * is. while the stream's what's playing, the player bar steps aside since this page has
  * the controls, and a minimize button shrinks it back to the bar. off air there's no
@@ -85,19 +88,23 @@ export default function LiveRoom() {
   const streaming = live && liveLoaded && player.playing;
   const [nickname, setNickname] = useChatNickname();
   const chat = useDjChat();
-  // the room's only open while the set's on, so off air nobody checks in
   const [look, setLook] = useRoomLook();
   const [changing, setChanging] = useState(false);
-  const room = useDjRoom(live ? nickname : "", look);
+  // the room's only open while the set's on, so off air nobody's in
+  useOpenRoom(live);
+  const room = useDenRoom();
   const nowMs = useNow(STAGE_TICK_MS, live);
   const bubbles = useLiveBubbles(chat.messages, nowMs);
   const startMs = djLiveStartedMs(status);
-  // in you come once you've a name the pi takes; "change" in the chat brings the way in back
-  const showEntry = live && (!nickname || room.turnedAway !== null || changing);
-  const enter = (name: string, nextLook: typeof look) => {
+  // in you come once you've a name and a look the pi takes; "change" in the chat brings the way in back
+  const showEntry = live && (!nickname || look === null || room.turnedAway !== null || changing);
+  const enter = (name: string, nextLook: NonNullable<DjRoomLook>) => {
     setNickname(name);
     setLook(nextLook);
     setChanging(false);
+    // coming in is asking to listen; changing your name or look while you are isn't.
+    // straight from the tap, with what was just picked, so phones let it play
+    if (!changing && !streaming) room.listenLive(status, { nickname: name, look: nextLook });
   };
 
   return (
@@ -125,8 +132,9 @@ export default function LiveRoom() {
           {error && !status && <p className="mt-0.5 font-den-mono text-[11px] text-den-muted">{error}</p>}
         </div>
         {live && liveLoaded && <VolumeControl player={player} className="hidden md:flex" />}
-        {live && <StreamButton player={player} status={status} />}
+        {live && (!showEntry || streaming) && <StreamButton player={player} room={room} status={status} />}
       </header>
+      {live && liveLoaded && player.error && <p className="mt-1 font-den-mono text-[11px] text-den-accent-soft">{player.error}</p>}
 
       {showEntry ? (
         // keyed so being turned away starts it over from what you had, with the reason
@@ -149,7 +157,7 @@ export default function LiveRoom() {
           )}
           {live && room.error && <p className="mt-1 font-den-mono text-[11px] text-den-muted">{room.error}</p>}
           <div className="mt-3 min-h-0 flex-1 sm:mt-4">
-            <LiveChat live={live} chat={chat} nickname={nickname} onChangeIdentity={() => setChanging(true)} />
+            <LiveChat live={live} djId={status?.dj?.id ?? null} chat={chat} nickname={nickname} onChangeIdentity={() => setChanging(true)} />
           </div>
         </>
       )}

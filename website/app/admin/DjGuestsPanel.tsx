@@ -75,14 +75,14 @@ function RequestRow({
   };
 
   return (
-    <li className="flex flex-col gap-2 border-b border-slate-800 py-3 last:border-b-0">
+    <li className="flex flex-col gap-2 border-b border-den-line py-3 last:border-b-0">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <span className="font-semibold text-slate-100">{guest.name}</span>
-        <span className="font-mono text-xs text-slate-400">{guest.handle}</span>
-        <span className="text-xs text-slate-500">{guest.email ?? "no email"}</span>
-        <span className="text-xs text-slate-500">asked {formatDate(guest.created_at)}</span>
+        <span className="font-semibold text-den-ink">{guest.name}</span>
+        <span className="font-den-mono text-xs text-den-muted">{guest.handle}</span>
+        <span className="text-xs text-den-faint">{guest.email ?? "no email"}</span>
+        <span className="text-xs text-den-faint">asked {formatDate(guest.created_at)}</span>
       </div>
-      {guest.signup_note && <p className="whitespace-pre-line text-sm text-slate-300">{guest.signup_note}</p>}
+      {guest.signup_note && <p className="whitespace-pre-line text-sm text-den-muted">{guest.signup_note}</p>}
       <div className="flex gap-2">
         <Button size="sm" variant="primary" onClick={approve} disabled={busy}>
           Approve
@@ -150,15 +150,15 @@ function GuestRow({
   };
 
   return (
-    <li className="flex flex-col gap-2 border-b border-slate-800 py-3 last:border-b-0">
+    <li className="flex flex-col gap-2 border-b border-den-line py-3 last:border-b-0">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <Link href={djProfilePath(guest.handle)} className="font-semibold text-slate-100 underline-offset-4 hover:underline">
+        <Link href={djProfilePath(guest.handle)} className="font-semibold text-den-ink underline-offset-4 hover:underline">
           {guest.name}
         </Link>
-        <span className="font-mono text-xs text-slate-400">{guest.handle}</span>
+        <span className="font-den-mono text-xs text-den-muted">{guest.handle}</span>
         <Badge tone={guest.is_active ? "green" : "grey"}>{guest.is_active ? "on" : "off"}</Badge>
         {!guest.has_stream_password && <Badge tone="orange">no stream password</Badge>}
-        <span className="text-xs text-slate-500">{guest.email ?? "no email"}</span>
+        <span className="text-xs text-den-faint">{guest.email ?? "no email"}</span>
       </div>
       <div className="flex gap-2">
         <Button size="sm" variant={guest.is_active ? "danger" : "ghost"} onClick={toggle} disabled={busy}>
@@ -197,14 +197,14 @@ export default function DjGuestsPanel() {
       <FlashMessage flash={flash} />
       {!guests.data && <Muted>{guests.error ?? "Loading..."}</Muted>}
       {guests.data && guests.data.length > 0 && guests.data[0].tailscale_invite_url === null && (
-        <p className="mb-2 rounded border border-orange-500/40 p-2 text-xs text-orange-300">
+        <p className="mb-2 border border-den-accent p-2 text-xs text-den-accent-soft">
           No Tailscale invite set, so approved djs can&apos;t reach the stream yet. In the Tailscale console, share
           fart-pi with a reusable invite link and put it in the backend&apos;s .env as DJ_GUEST_TAILSCALE_INVITE_URL.
         </p>
       )}
       {waiting.length > 0 && (
         <>
-          <h3 className="text-xs font-bold uppercase tracking-wider text-orange-300">Waiting</h3>
+          <h3 className="text-xs font-bold uppercase tracking-wider text-den-accent-soft">Waiting</h3>
           <ul>
             {waiting.map((guest) => (
               <RequestRow key={guest.id} guest={guest} onApproved={replace} onTurnedDown={() => drop(guest.id)} showFlash={showFlash} />

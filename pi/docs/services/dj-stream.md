@@ -19,7 +19,7 @@ rekordbox (DDJ-400 master, also sent to the laptop's own output by PC MASTER OUT
        - polls icecast's status every 3 s -> GET /dj/status (and whose mount is live)
        - while live, ffmpeg copies the stream to /mnt/ssd/dj-sets/<start time>.mp3
        - while live, a second ffmpeg (the meter) measures its loudness -> GET /dj/live/trace
-       - relays the stream to listeners -> GET /dj/live (through the existing tunnel)
+       - relays the stream to listeners, bringing each into the live room -> GET /dj/live?listener=&name=&avatar= (through the existing tunnel)
        - serves finished sets -> GET /dj/sets, GET /dj/sets/{id}/audio
        - works out each finished set's waveform (ffmpeg) -> GET /dj/sets/{id}/waveform
        - keeps the room's chat, replayed per set -> GET /dj/sets/{id}/chat
@@ -243,11 +243,15 @@ People can ask for an email when the stream's live. Nothing goes out on its own 
 starts the stream for any practice): each alert is written and sent by hand from the
 DJ admin page, or by a DJ from their page while they're on air (DJs above).
 
-- **Signing up**: in the live room off air (the box sits where the message box goes), the
-  "Get an email when we go live" link under the live section's live row, or `/opium-den/live/alerts` on its
-  own, which is a link worth sending people. There's no confirmation email: they're on
+- **Signing up**: in the live room (off air the box sits where the message box goes; while
+  live it's "Get notified" in the chat's header), the "Get an email when we go live" link
+  under the live section's live row, or `/opium-den/live/alerts` on its own, which is a
+  link worth sending people. Each asks "email me when": any DJ goes live (the default), or
+  only one DJ (whoever's on air is listed first). There's no confirmation email: they're on
   the list straight away, and nothing's sent until the next alert. Anyone who shouldn't
-  be there gets removed from the admin tab.
+  be there gets removed from the admin tab, which shows who each person's on for.
+- **Who gets one**: everyone on for any DJ, plus the followers of the DJ it's about (the
+  one on air, or before anyone is, whoever's sending). The send button's count is that.
 - **Sending**: DJ admin page, "Live alerts" (or a DJ's booth). An optional
   subject (default "<name>'s live in the den", named for whoever's on air, or the sender
   before anyone is; "Live in the den" if neither has a DJ profile),

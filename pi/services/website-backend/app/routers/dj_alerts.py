@@ -2,7 +2,9 @@
 DJ alerts router -- emails telling people the dj stream's live.
 
 Anyone can sign up from the live room with just an email address, and they're on the
-list straight away, no confirmation email. The admin can see everyone on the DJ admin page
+list straight away, no confirmation email. They pick every dj (the default) or only one;
+an alert goes to everyone on for all, plus whoever follows the dj it's about (the one on
+air, or before anyone is, the sender's own dj profile). The admin can see everyone on the DJ admin page
 and take off anyone who shouldn't be there. Alerts never go out on their own: the admin writes one on the DJ admin page and sends it, or a dj
 does from their booth (/opium-den/live/booth), once per set and only while they're on air. DJs never
 see who's on the list. Sending one while a set's recording also makes its subject and
@@ -28,7 +30,7 @@ from app.mailer import (
     mail_configured,
     send_emails,
 )
-from app.models import DjAlertSubscriber, DjSet
+from app.models import DjAlertFollow, DjAlertSubscriber, DjGuest, DjSet
 from app.rate_limit import limiter
 from app.schemas import (
     DjAlertAudience,
@@ -40,6 +42,7 @@ from app.schemas import (
 )
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.concurrency import run_in_threadpool
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
@@ -146,12 +149,14 @@ async def send_or_raise(emails: list[OutgoingEmail]) -> list[str]:
 @limiter.limit(SIGNUP_RATE_LIMIT)
 def sign_up(request: Request, signup: DjAlertSignup, db: Session = Depends(get_db)) -> DjAlertSignupResult:
     """
-    Puts an address on the live alerts list. Nothing's emailed; the next alert is the
-    first they hear. Answers the same whether it's new or already on the list.
+    Puts an address on the live alerts list, for every dj or only one. Nothing's
+    emailed; the next alert is the first they hear. Answers the same whether it's new or
+    already on the list. Signing up again only ever widens it: all djs wins over any one,
+    and another dj is added to the ones they follow.
 
     Args:
         request: Incoming request (the rate limiter keys on its IP).
-        signup: The email address.
+        signup: The email address, and the dj if it's only for one.
         db: Database session.
 
     Returns:
@@ -159,18 +164,45 @@ def sign_up(request: Request, signup: DjAlertSignup, db: Session = Depends(get_d
 
     Raises:
         HTTPException: 503 if mail isn't configured (no alert could ever reach them),
-            422 for a bad address, 429 past the rate limit.
+            404 for a dj that isn't on, 422 for a bad address, 429 past the rate limit.
     """
     if not mail_configured():
         raise HTTPException(status_code=503, detail=MAIL_NOT_CONFIGURED_DETAIL)
+    if signup.dj_id is not None:
+        check_followable(db, signup.dj_id)
     email = signup.email.lower()
-    existing = db.query(DjAlertSubscriber).filter(DjAlertSubscriber.email == email).first()
-    if existing is not None:
-        return DjAlertSignupResult(email=email)
-    db.add(DjAlertSubscriber(email=email, token=secrets.token_urlsafe(TOKEN_BYTES), created_at=utc_now_naive()))
+    subscriber = db.query(DjAlertSubscriber).filter(DjAlertSubscriber.email == email).first()
+    if subscriber is None:
+        subscriber = DjAlertSubscriber(
+            email=email,
+            token=secrets.token_urlsafe(TOKEN_BYTES),
+            all_djs=signup.dj_id is None,
+            created_at=utc_now_naive(),
+        )
+        db.add(subscriber)
+    elif signup.dj_id is None:
+        subscriber.all_djs = True
+    if signup.dj_id is not None and signup.dj_id not in subscriber.followed_dj_ids:
+        subscriber.follows.append(DjAlertFollow(guest_id=signup.dj_id))
     db.commit()
-    logger.info(f"dj alerts: {email} signed up")
+    logger.info(f"dj alerts: {email} signed up ({'dj ' + str(signup.dj_id) if signup.dj_id else 'all djs'})")
     return DjAlertSignupResult(email=email)
+
+
+def check_followable(db: Session, dj_id: int) -> None:
+    """
+    Makes sure a dj can be followed: approved and on, like the ones the site lists.
+
+    Args:
+        db: Database session.
+        dj_id: The dj's id.
+
+    Raises:
+        HTTPException: 404 if there's no such dj on the site.
+    """
+    dj = db.get(DjGuest, dj_id)
+    if dj is None or dj.approved_at is None or not dj.is_active:
+        raise HTTPException(status_code=404, detail=f"no dj {dj_id} to follow -- reload the page and pick again")
 
 
 @router.post("/unsubscribe", status_code=status.HTTP_204_NO_CONTENT)
@@ -255,9 +287,26 @@ def default_alert_subject(db: Session, actor: DjActor) -> str:
     Returns:
         str: Like "Tracepoint's live in the den".
     """
-    on_air = recording_set(db)
-    dj = on_air.dj if on_air is not None and on_air.dj is not None else actor.guest
+    dj = alert_dj(db, actor)
     return DJ_ALERT_SUBJECT.format(name=dj.name) if dj is not None else DEFAULT_ALERT_SUBJECT
+
+
+def alert_dj(db: Session, actor: DjActor) -> DjGuest | None:
+    """
+    The dj an alert's about: whoever's on air, or before anyone is, the sender's own dj
+    profile (the admin can send then).
+
+    Args:
+        db: Database session.
+        actor: Who's sending.
+
+    Returns:
+        DjGuest | None: The dj, or None when it's about nobody in particular.
+    """
+    on_air = recording_set(db)
+    if on_air is not None and on_air.dj is not None:
+        return on_air.dj
+    return actor.guest
 
 
 def guest_alert_set(db: Session, actor: DjActor) -> DjSet:
@@ -309,17 +358,23 @@ def label_live_set(db: Session, alert: DjAlertSend) -> int | None:
     return dj_set.id
 
 
-def all_subscribers(db: Session) -> list[DjAlertSubscriber]:
+def alert_recipients(db: Session, dj: DjGuest | None) -> list[DjAlertSubscriber]:
     """
-    Everyone an alert goes to.
+    Everyone an alert about a dj goes to: those on for every dj, plus that dj's followers.
 
     Args:
         db: Database session.
+        dj: The dj it's about (alert_dj), None for only those on for all.
 
     Returns:
-        list[DjAlertSubscriber]: Every subscriber.
+        list[DjAlertSubscriber]: The subscribers.
     """
-    return db.query(DjAlertSubscriber).all()
+    query = db.query(DjAlertSubscriber)
+    if dj is None:
+        return query.filter(DjAlertSubscriber.all_djs.is_(True)).all()
+    return query.filter(
+        or_(DjAlertSubscriber.all_djs.is_(True), DjAlertSubscriber.follows.any(DjAlertFollow.guest_id == dj.id))
+    ).all()
 
 
 @router.get("/audience", response_model=DjAlertAudience)
@@ -328,17 +383,18 @@ def get_audience(
     db: Session = Depends(get_db),
 ) -> DjAlertAudience:
     """
-    How many people an alert would go to (the admin or a guest dj), for the send button.
-    Just the count, so guests never see who's on the list.
+    How many people an alert would go to right now (the admin or a dj), for the send
+    button: everyone on for all, plus the followers of the dj it'd be about (alert_dj).
+    Just the count, so djs never see who's on the list.
 
     Args:
         actor: Who's asking.
         db: Database session.
 
     Returns:
-        DjAlertAudience: How many are signed up.
+        DjAlertAudience: How many it'd go to.
     """
-    return DjAlertAudience(subscribers=len(all_subscribers(db)))
+    return DjAlertAudience(subscribers=len(alert_recipients(db, alert_dj(db, actor))))
 
 
 def _prepare_send(db: Session, alert: DjAlertSend, actor: DjActor) -> tuple[list[OutgoingEmail], int | None, str, DjSet | None]:
@@ -362,9 +418,9 @@ def _prepare_send(db: Session, alert: DjAlertSend, actor: DjActor) -> tuple[list
     """
     guest_set = None if actor.is_admin else guest_alert_set(db, actor)
     labelled_set_id = label_live_set(db, alert)
-    subscribers = all_subscribers(db)
+    subscribers = alert_recipients(db, alert_dj(db, actor))
     if not subscribers:
-        raise HTTPException(status_code=409, detail="nobody's signed up yet, so there's no one to send to")
+        raise HTTPException(status_code=409, detail="nobody's signed up for this dj yet, so there's no one to send to")
     default_subject = default_alert_subject(db, actor)
     heading = alert.subject or default_subject
     subject = f"{LIVE_SUBJECT_PREFIX}{alert.subject}" if alert.subject else default_subject

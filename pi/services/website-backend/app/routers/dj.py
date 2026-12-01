@@ -3,7 +3,9 @@ DJ router -- the live dj stream and its recorded sets, for the Opium Den's live 
 
 The stream itself comes from icecast on the pi's LAN (pi/services/dj-stream). /dj/live
 relays it so listeners reach it through the existing tunnel without icecast ever being
-public. Recording and live state live in app/dj_stream.py, waveforms in
+public. Only people in the live room can listen: the stream's url carries the listener's
+id, name and look, which check them in as it starts and keep them in while it plays
+(routers/dj_room.py). Recording and live state live in app/dj_stream.py, waveforms in
 app/dj_waveform.py, and the live set's loudness (/dj/live/trace) in app/dj_live_meter.py.
 Each set also has its chat: the live room's messages from while it was
 recording, placed on its timeline so the set page can replay them, and the people who were
@@ -22,6 +24,7 @@ or <img> can't send a login).
 
 import hmac
 import logging
+import time
 from collections.abc import AsyncIterator
 from dataclasses import asdict
 from datetime import datetime, timedelta
@@ -37,7 +40,10 @@ from app.file_streaming import ranged_file_response
 from app.image_utils import store_photo
 from app.models import DjChatMessage, DjRoomVisit, DjRoomVisitPhoto, DjSet, DjSetGuest, DjSetImage
 from app.models.dj import dj_set_access_key
+from app.routers.dj_room import NOT_IN_ROOM_DETAIL, keep_listener_in_room
 from app.schemas import (
+    DJ_ROOM_CHARACTER_COUNT,
+    MAX_DJ_CHAT_NICKNAME_LENGTH,
     DjGuestPublic,
     DjLiveTrace,
     DjSetChatMessage,
@@ -47,8 +53,19 @@ from app.schemas import (
     DjSetVisit,
     DjSetWaveform,
     DjStreamStatus,
+    _one_line,
 )
-from fastapi import APIRouter, Depends, File, HTTPException, Request, Response, UploadFile, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+    UploadFile,
+    status,
+)
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, StreamingResponse
 from sqlalchemy import or_
@@ -71,6 +88,10 @@ LISTENER_LAG_S = 8
 # before it actually left. a visit's end is pushed out by this, so someone who stayed to
 # the end is still there at the end of the replay
 ROOM_CHECK_IN_INTERVAL_S = 15
+# a listener's stream keeps them in the room as often as their page would check in
+LISTENER_TOUCH_INTERVAL_S = ROOM_CHECK_IN_INTERVAL_S
+# a listener id is a sha256 hex digest (app/dj_room.py hash_key)
+MAX_LISTENER_ID_LENGTH = 64
 # a phone photo is a few MB. room for big ones without letting one fill the ssd
 MAX_SET_IMAGE_BYTES = 40 * 1024 * 1024
 BYTES_PER_MB = 1024 * 1024
@@ -343,18 +364,41 @@ async def get_live_trace() -> DjLiveTrace:
 
 
 @router.get("/live")
-async def listen_live() -> StreamingResponse:
+async def listen_live(
+    listener: str = Query("", max_length=MAX_LISTENER_ID_LENGTH),
+    name: str = Query("", max_length=MAX_DJ_CHAT_NICKNAME_LENGTH),
+    avatar: int | None = Query(None, ge=0, lt=DJ_ROOM_CHARACTER_COUNT),
+    photo: int | None = Query(None, ge=1),
+) -> StreamingResponse:
     """
-    The live stream, relayed from icecast, for an <audio> element.
+    The live stream, relayed from icecast, for an <audio> element. Only for someone in
+    the live room, and the url's what brings them in: their listener id with the name and
+    look they picked checks them in as it starts (or brings them back if they'd stepped
+    out), and while it plays it keeps them in (every LISTENER_TOUCH_INTERVAL_S), so they
+    stay on the stage with their phone locked or the room closed.
+
+    Args:
+        listener: The browser's listener id, the sha256 of its chat owner key.
+        name: Their chat name.
+        avatar: The character they picked, or None for a picture.
+        photo: The picture they picked, or None for a character.
 
     Returns:
         StreamingResponse: An endless audio/mpeg stream until the set ends or the listener leaves.
 
     Raises:
-        HTTPException: 503 when nothing's live, the listener cap is hit, or icecast won't serve it.
+        HTTPException: 403 without a listener id, a name and a look, or when someone else
+            has the name this set; 503 when nothing's live, the listener cap is hit, or
+            icecast won't serve it.
     """
     if not watcher.live:
         raise HTTPException(status_code=503, detail="the dj stream isn't live right now -- check /dj/status")
+    if not listener:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=NOT_IN_ROOM_DETAIL)
+    nickname = _one_line(name)
+    refused = await run_in_threadpool(keep_listener_in_room, listener, nickname, avatar, photo)
+    if refused is not None:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=refused)
     if watcher.listeners >= MAX_LIVE_LISTENERS:
         raise HTTPException(
             status_code=503,
@@ -379,11 +423,15 @@ async def listen_live() -> StreamingResponse:
         raise HTTPException(status_code=503, detail="the stream just ended or hasn't started yet -- try again in a bit")
 
     async def relay() -> AsyncIterator[bytes]:
-        """passes icecast's bytes along and keeps the listener count right, however it ends."""
+        """passes icecast's bytes along, keeping the listener in the room and the count right, however it ends."""
         watcher.listeners += 1
+        touched_at = time.monotonic()
         try:
             async for chunk in upstream.aiter_raw():
                 yield chunk
+                if time.monotonic() - touched_at >= LISTENER_TOUCH_INTERVAL_S:
+                    touched_at = time.monotonic()
+                    await run_in_threadpool(keep_listener_in_room, listener, nickname, avatar, photo)
         finally:
             watcher.listeners -= 1
             # the listener leaving cancels this, and the cleanup awaits need to run anyway

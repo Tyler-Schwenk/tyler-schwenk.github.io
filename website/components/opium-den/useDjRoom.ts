@@ -9,7 +9,7 @@ const CHECK_IN_INTERVAL_MS = 15000;
 
 /** what useDjRoom hands back. */
 export type DjRoomPresence = {
-  /** everyone in the room, you included, in the order they came in. null until the first check-in. */
+  /** everyone in the room, you included, in the order they came in. null while you're not in, and until the first check-in. */
   people: DjRoomPerson[] | null;
   /** why the last check-in failed, null when it worked. */
   error: string | null;
@@ -22,29 +22,31 @@ export type DjRoomPresence = {
 };
 
 /**
- * keeps you in the live room while the page is open: checks in with your chat name and
- * look right away and every 15 s while the tab's visible (straight away again when it
- * comes back), and leaves when the page closes. nothing happens without a name (the room
- * passes "" off air, when it's closed), and each check-in is saved on the pi for the
- * set's replay. if the pi won't take you as you are, it stops and says why, until the
- * name or look changes.
+ * keeps you in the live room while you're in it: checks in with your chat name and look
+ * right away and every 15 s while the tab's visible (straight away again when it comes
+ * back), and leaves when you stop being in (or the page closes). while the tab's hidden
+ * (a locked phone) it doesn't check in; the stream itself keeps you in on the pi while it
+ * plays (djLiveTrack). each check-in is saved on the pi for the set's replay. if the pi won't take you
+ * as you are, it stops and says why, until the name or look changes.
  *
- * @param {string} nickname - your chat name, "" before one's picked or while off air.
- * @param {DjRoomLook} look - the character or photo you picked, or null to leave it to the pi.
+ * @param {string} nickname - your chat name.
+ * @param {DjRoomLook} look - the character or photo you picked.
+ * @param {boolean} active - you're in: the room's open on screen, or you're listening live. needs a name too.
  * @returns {DjRoomPresence} who's in the room, the last error, and why you were turned away if you were.
  *
- * Side effects: posts check-ins to the pi, and a leave on unmount and when the page hides.
+ * Side effects: posts check-ins to the pi, and a leave when you stop being in and when the page hides.
  */
-export function useDjRoom(nickname: string, look: DjRoomLook): DjRoomPresence {
+export function useDjRoom(nickname: string, look: DjRoomLook, active: boolean): DjRoomPresence {
   const [people, setPeople] = useState<DjRoomPerson[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [turnedAway, setTurnedAway] = useState<{ as: string; reason: string } | null>(null);
+  const checkingIn = active && Boolean(nickname);
   // the look as a string, so a new object with the same pick doesn't restart the check-ins
   const lookKey = JSON.stringify(look);
   const asKey = `${nickname}|${lookKey}`;
 
   useEffect(() => {
-    if (!nickname) return;
+    if (!checkingIn) return;
     const lookNow = JSON.parse(lookKey) as DjRoomLook;
     let stopped = false;
     const checkIn = async () => {
@@ -74,17 +76,22 @@ export function useDjRoom(nickname: string, look: DjRoomLook): DjRoomPresence {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", checkInIfVisible);
     };
-  }, [nickname, lookKey]);
+  }, [checkingIn, nickname, lookKey]);
 
-  // leaving only on the way out, not on a name or look change, so a leave can't land after the new check-in
+  // leaving only when you stop being in, not on a name or look change, so a leave can't land after the new check-in
   useEffect(() => {
+    if (!checkingIn) return;
     const leave = () => leaveDjRoom(chatOwnerKey());
     window.addEventListener("pagehide", leave);
     return () => {
       window.removeEventListener("pagehide", leave);
       leave();
     };
-  }, []);
+  }, [checkingIn]);
 
-  return { people, error, turnedAway: turnedAway?.as === asKey ? turnedAway.reason : null };
+  return {
+    people: checkingIn ? people : null,
+    error: checkingIn ? error : null,
+    turnedAway: turnedAway?.as === asKey ? turnedAway.reason : null,
+  };
 }

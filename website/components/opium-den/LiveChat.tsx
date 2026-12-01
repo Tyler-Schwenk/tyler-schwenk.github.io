@@ -8,7 +8,7 @@ import type { DjChat } from "@/components/opium-den/useDjChat";
 import { useStickToBottom } from "@/lib/useStickToBottom";
 import AlertSignup from "./AlertSignup";
 import ChatLine from "./ChatLine";
-import { SendIcon } from "./playerIcons";
+import { BellIcon, SendIcon } from "./playerIcons";
 
 // 16px text on phones: ios zooms the whole page into any input smaller than that
 const MESSAGE_INPUT_CLASS =
@@ -105,11 +105,13 @@ function Composer({
  * the live room's chat, like a stream's side chat: the room's recent messages, following
  * the newest unless you've scrolled up to read, and a box to talk in. it only takes
  * messages while the stream's live, and off air the box is swapped for the live alerts
- * signup. the room owns the chat and the name (the stage shows the same messages as
- * bubbles), so they come in as props.
+ * signup. while live, "get notified" in the header opens that signup under it instead.
+ * the room owns the chat and the name (the stage shows the same messages as bubbles), so
+ * they come in as props.
  *
  * @param {object} props
  * @param {boolean} props.live - the stream's on, so the chat's open.
+ * @param {number | null} props.djId - who's on air, listed first in who an alert's for.
  * @param {DjChat} props.chat - the room's chat, from useDjChat.
  * @param {string} props.nickname - your name.
  * @param {() => void} props.onChangeIdentity - opens the way in to change your name or look.
@@ -117,25 +119,45 @@ function Composer({
  */
 export default function LiveChat({
   live,
+  djId,
   chat,
   nickname,
   onChangeIdentity,
 }: {
   live: boolean;
+  djId: number | null;
   chat: DjChat;
   nickname: string;
   onChangeIdentity: () => void;
 }) {
   const { messages, error, send } = chat;
+  const [alertsOpen, setAlertsOpen] = useState(false);
   const [listRef, onListScroll] = useStickToBottom<HTMLOListElement>(messages?.at(-1)?.id);
   const empty = messages !== null && messages.length === 0;
 
   return (
     <section className="flex h-full min-h-0 flex-col border border-den-ink bg-den-raised">
-      <header className="flex items-baseline justify-between border-b border-den-line px-4 py-2.5 font-den-mono text-[11px] uppercase">
+      <header className="flex items-center justify-between border-b border-den-line px-4 py-2.5 font-den-mono text-[11px] uppercase">
         <h2 className="font-medium">Chat</h2>
-        <span className="text-den-muted">{live ? "open while the set's on" : "opens when the next set starts"}</span>
+        {live ? (
+          <button
+            type="button"
+            onClick={() => setAlertsOpen(!alertsOpen)}
+            aria-expanded={alertsOpen}
+            className="inline-flex items-center gap-1.5 uppercase transition-colors hover:text-den-accent-soft"
+          >
+            <BellIcon className="h-3.5 w-3.5 text-den-accent" />
+            <span className="border-b border-den-accent">Get notified</span>
+          </button>
+        ) : (
+          <span className="text-den-muted">opens when the next set starts</span>
+        )}
       </header>
+      {live && alertsOpen && (
+        <div className="border-b border-den-line p-3">
+          <AlertSignup startOpen djId={djId} />
+        </div>
+      )}
 
       <ol
         ref={listRef}
