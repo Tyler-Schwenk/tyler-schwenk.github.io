@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { adminRequest, errorMessage, useAdminFetch } from "@/app/admin/adminApi";
 import { Button, Card, FlashMessage, useFlash } from "@/app/admin/ui";
-import { DJ_GUESTS_PATH, DJ_STREAM_SERVER, GUEST_GUIDE_PATH, type DjGuestMe } from "@/app/opium-den/djApi";
+import { DJ_GUESTS_PATH, DJ_STREAM_SERVER, BOOTH_GUIDE_PATH, type DjGuestMe } from "@/app/opium-den/djApi";
 
 const STREAM_PASSWORD_PATH = `${DJ_GUESTS_PATH}/me/stream-password`;
 const HIDDEN_PASSWORD = "•".repeat(16);
@@ -42,10 +42,29 @@ function SettingRow({
 }
 
 /**
- * what a guest needs to get streaming: the shared tailscale invite to fart-pi, and butt's
+ * tyler's stream, in place of the setup: his butt sends to /live with icecast's own
+ * password, so there's no invite, mount or stream password here to hand out.
+ *
+ * @returns {JSX.Element} the card.
+ */
+function AdminStreamCard() {
+  return (
+    <Card className="mb-4 p-3 text-sm">
+      <h2 className="font-semibold text-slate-100">Your stream</h2>
+      <p className="mt-1 text-slate-400">
+        You stream to <span className="font-mono text-slate-200">/live</span> with icecast&apos;s own password (in{" "}
+        <span className="font-mono text-slate-200">pi/services/dj-stream/.env</span>), so there&apos;s nothing to set up here.
+        Whatever plays on /live is yours.
+      </p>
+    </Card>
+  );
+}
+
+/**
+ * what a dj needs to get streaming: the shared tailscale invite to fart-pi, and butt's
  * server settings with their own mount and stream password (hidden until they ask, and
- * renewable if it got out). the setup guide (/opium-den/live/guest/guide) explains the
- * rest. see pi/docs/services/dj-stream.md#guest-djs.
+ * renewable if it got out). the setup guide (/opium-den/live/booth/guide) explains the
+ * rest. tyler gets AdminStreamCard instead. see pi/docs/services/dj-stream.md#djs.
  *
  * @param {object} props
  * @param {DjGuestMe} props.me - the guest.
@@ -66,6 +85,8 @@ export default function GuestStreamCard({ me, onChange }: { me: DjGuestMe; onCha
       showFlash("error", "couldn't copy -- select it and copy by hand");
     }
   };
+
+  if (me.is_admin_dj) return <AdminStreamCard />;
 
   const renew = async () => {
     if (!window.confirm("Make a new stream password? butt stops connecting until you put the new one in.")) return;
@@ -89,7 +110,7 @@ export default function GuestStreamCard({ me, onChange }: { me: DjGuestMe; onCha
     <Card className="mb-4 flex flex-col gap-4 p-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-sm font-semibold text-slate-100">Your stream</h2>
-        <Link href={GUEST_GUIDE_PATH} className="text-xs text-slate-400 underline hover:text-slate-200">
+        <Link href={BOOTH_GUIDE_PATH} className="text-xs text-slate-400 underline hover:text-slate-200">
           Setup guide
         </Link>
       </div>

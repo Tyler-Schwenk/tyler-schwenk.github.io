@@ -1,7 +1,7 @@
 """Creates a guest dj login by hand, resets its password, sets its stream password, or turns it off or on.
 
-Guest djs normally ask to join from the site and get approved from the admin page's DJ
-tab, which also resets forgotten passwords and turns logins off. This is for doing it from
+Guest djs normally ask to join from the site and get approved from the DJ admin
+page, which also resets forgotten passwords and turns logins off. This is for doing it from
 the Pi instead, and for setting a stream password by hand. Run it from inside the container:
 
     docker exec -it website-backend-api python scripts/create_dj_guest.py --username tommy --name Tracepoint --mount tracepoint
@@ -15,12 +15,21 @@ name or mount if given.
 least 32 characters), for moving a guest over without changing their butt settings.
 --disable turns the login off and stops their mount connecting or counting as live;
 --enable turns it back on. Neither asks for a password.
+
+--admin makes Tyler's own dj profile, linked to the admin account, so he's a dj like
+everyone else: his admin login opens his booth, and /live (his butt's mount, with
+icecast's own password) counts as his. --username is his handle (his page's address).
+It has no dj login or stream password of its own. It also claims every set with no dj
+(his, from before he had a profile). Running it again just claims any new ones.
+
+    docker exec -it website-backend-api python scripts/create_dj_guest.py --admin --username tyler --name Tyler
 """
 
 import argparse
 import getpass
 import os
 import re
+import secrets
 import sys
 from datetime import UTC, datetime
 
@@ -29,15 +38,19 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from app.config import settings
 from app.database import SessionLocal, init_db
-from app.models import DjGuest
+from app.models import DjGuest, DjSet, DjSetGuest, User
 from app.routers.auth import hash_password
-from app.routers.dj_guests import new_stream_password
+from app.routers.dj_guests import check_handle_free, new_stream_password
 from app.schemas import MAX_DJ_GUEST_NAME_LENGTH, MIN_DJ_GUEST_PASSWORD_LENGTH, check_handle
+from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 # what a stream password set by hand has to look like: hex, so butt and icecast take it
 # as is, and as long as the ones the backend makes
 STREAM_PASSWORD_PATTERN = re.compile(r"^[0-9a-fA-F]{32,128}$")
+# the admin's dj profile has no dj login: its password is random and thrown away, so it's
+# only ever reached through the admin login
+UNUSABLE_PASSWORD_BYTES = 32
 
 
 def read_password() -> str:
@@ -219,6 +232,83 @@ def set_dj_guest(username: str, password: str, name: str | None, mount: str | No
         db.commit()
 
 
+def claim_unattributed_sets(db: Session, dj: DjGuest) -> int:
+    """
+    Credits every set with no dj to a dj profile.
+
+    Args:
+        db: Database session.
+        dj: Who to credit them to.
+
+    Returns:
+        int: How many sets were claimed.
+    """
+    unattributed = db.query(DjSet).outerjoin(DjSetGuest, DjSetGuest.set_id == DjSet.id).filter(DjSetGuest.set_id.is_(None)).all()
+    for dj_set in unattributed:
+        dj_set.guest_link = DjSetGuest(guest_id=dj.id)
+    return len(unattributed)
+
+
+def find_admin(db: Session) -> User:
+    """
+    The admin account (there's only ever one).
+
+    Args:
+        db: Database session.
+
+    Returns:
+        User: The admin.
+
+    Raises:
+        SystemExit: If there isn't exactly one.
+    """
+    admins = db.query(User).filter(User.is_superuser.is_(True)).all()
+    if len(admins) != 1:
+        sys.exit(f"expected one admin account, found {len(admins)} -- make it first, or check the users table")
+    return admins[0]
+
+
+def set_admin_dj(handle: str, name: str | None) -> None:
+    """
+    Makes Tyler's own dj profile, linked to the admin account, and claims every set with
+    no dj. Already there, it just claims any new ones (and takes a new name if given).
+
+    Args:
+        handle: His handle, checked already: his page's address. Never a mount he streams to.
+        name: What the site calls him; needed the first time.
+
+    Raises:
+        SystemExit: If the profile's new and has no name, or the handle's taken.
+    """
+    with SessionLocal() as db:
+        admin = find_admin(db)
+        dj = db.query(DjGuest).filter(DjGuest.user_id == admin.id).first()
+        if dj is None:
+            if name is None:
+                sys.exit("the admin's dj profile needs --name the first time")
+            try:
+                check_handle_free(db, handle)
+            except HTTPException as err:
+                sys.exit(str(err.detail))
+            dj = DjGuest(
+                username=handle,
+                mount=handle,
+                hashed_password=hash_password(secrets.token_urlsafe(UNUSABLE_PASSWORD_BYTES)),
+                name=name,
+                user_id=admin.id,
+                approved_at=datetime.now(UTC).replace(tzinfo=None),
+            )
+            db.add(dj)
+            db.flush()
+            print(f"made the admin's dj profile: {dj.name} at /opium-den/live/dj?name={handle}, streaming to {settings.DJ_STREAM_MOUNT}")
+        elif name is not None:
+            dj.name = name
+        claimed = claim_unattributed_sets(db, dj)
+        dj_name = dj.name
+        db.commit()
+    print(f"credited {claimed} set(s) with no dj to {dj_name}")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
         description="create a guest dj login, reset its password, set its stream password, or turn it off or on"
@@ -230,11 +320,14 @@ if __name__ == "__main__":
     action.add_argument("--disable", action="store_true", help="turn their login off and stop their mount connecting")
     action.add_argument("--enable", action="store_true", help="turn a login back on (approving a waiting request)")
     action.add_argument("--stream-password", action="store_true", help="type in their stream password instead of a random one")
+    action.add_argument("--admin", action="store_true", help="make tyler's own dj profile (--username is his handle) and claim sets with no dj")
     args = parser.parse_args()
 
     init_db()
     login = args.username.strip().lower()
-    if args.disable or args.enable:
+    if args.admin:
+        set_admin_dj(check_mount(login), check_name(args.name) if args.name is not None else None)
+    elif args.disable or args.enable:
         set_active(login, args.enable)
     elif args.stream_password:
         set_stream_password(login, read_stream_password())

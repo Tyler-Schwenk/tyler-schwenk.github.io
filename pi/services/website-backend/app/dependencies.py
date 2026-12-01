@@ -2,10 +2,11 @@
 
 Three kinds of token, all JWTs signed with JWT_SECRET (see app/routers/auth.py):
 
-- admin (tyler): no `scope` claim. Passes everything.
+- admin (tyler): no `scope` claim. Passes everything. On the dj endpoints it's also
+  Tyler as a dj: his own dj profile is the one linked to the admin account.
 - kiln editor (jude): `scope` is KILN_EDITOR_SCOPE. Only passes the kiln journal's
   write endpoints, and lets reads include private notes and photos.
-- guest dj: `scope` is DJ_GUEST_SCOPE, `sub` is "dj-guest:<id>". Only passes their own
+- dj: `scope` is DJ_GUEST_SCOPE, `sub` is "dj-guest:<id>". Only passes their own
   profile, their own sets, and live alerts while they're on air.
 
 Public endpoints that show more to some logins (is_admin, is_kiln_editor,
@@ -13,7 +14,7 @@ optional_dj_actor) treat a bad token as no token, so a stale login never breaks 
 
 Admin tokens are checked against the secret only. Kiln editor and guest dj tokens also
 look their login up, so removing a kiln login (scripts/create_kiln_editor.py --remove) or
-turning a guest off (the admin DJ tab, or scripts/create_dj_guest.py --disable) works
+turning a guest off (the DJ admin page, or scripts/create_dj_guest.py --disable) works
 straight away.
 """
 
@@ -22,7 +23,7 @@ from dataclasses import dataclass
 import jwt
 from app.config import settings
 from app.database import get_db
-from app.models import DjGuest, KilnEditor
+from app.models import DjGuest, KilnEditor, User
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
@@ -231,25 +232,23 @@ def is_kiln_editor(
 @dataclass(frozen=True)
 class DjActor:
     """
-    Who's making a request to an endpoint the admin and guest djs share.
+    Who's making a request to an endpoint the admin and djs share.
 
     Attributes:
-        guest: The guest dj, or None when it's the admin.
+        guest: Their dj profile. For the admin it's Tyler's own (linked to the admin
+            account), or None while he hasn't got one.
+        is_admin: True for the admin, who can touch every set and see every private one.
     """
     guest: DjGuest | None
-
-    @property
-    def is_admin(self) -> bool:
-        """true for the admin, who can touch every set."""
-        return self.guest is None
+    is_admin: bool = False
 
 
 def dj_guest_subject(guest_id: int) -> str:
     """
-    The `sub` claim for a guest dj's token.
+    The `sub` claim for a dj's token.
 
     Args:
-        guest_id: The guest's id.
+        guest_id: The dj's id.
 
     Returns:
         str: Like "dj-guest:3".
@@ -259,51 +258,61 @@ def dj_guest_subject(guest_id: int) -> str:
 
 def _active_guest(db: Session, payload: dict) -> DjGuest:
     """
-    Looks up the guest dj a token belongs to, checking their login's still on.
+    Looks up the dj a dj token belongs to, checking their login's still on.
 
     Args:
         db: Database session.
         payload: Verified token claims with the dj scope.
 
     Returns:
-        DjGuest: The guest.
+        DjGuest: The dj.
 
     Raises:
-        HTTPException: 401 if the subject's malformed, the guest's gone, or their login's off.
+        HTTPException: 401 if the subject's malformed, the dj's gone, or their login's off.
     """
     subject = str(payload["sub"])
     guest_id = subject.removeprefix(DJ_GUEST_SUBJECT_PREFIX)
     if subject == guest_id or not guest_id.isdigit():
-        raise _unauthorized("invalid guest dj token -- log in again")
+        raise _unauthorized("invalid dj token -- log in again")
     guest = db.get(DjGuest, int(guest_id))
     if guest is None or not guest.is_active:
         raise _unauthorized("this dj login's been turned off -- ask Tyler if that's a mistake")
     return guest
 
 
-def require_dj_or_admin(
-    credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
-    db: Session = Depends(get_db),
-) -> DjActor:
+def _admin_dj(db: Session, payload: dict) -> DjGuest | None:
     """
-    Lets the admin or an active guest dj through, and says which. Endpoints that take
-    this check what a guest's allowed to touch themselves (their own sets, say).
+    The admin's own dj profile: the one linked to the admin account the token's for
+    (its `sub` is the account's email).
 
     Args:
-        credentials: HTTP Authorization header parsed by HTTPBearer.
-        db: Database session, for the guest lookup.
+        db: Database session.
+        payload: Verified admin token claims (no scope).
 
     Returns:
-        DjActor: The guest, or None for the admin.
+        DjGuest | None: Tyler's dj profile, or None while it hasn't been made.
+    """
+    return db.query(DjGuest).join(User, User.id == DjGuest.user_id).filter(User.email == payload["sub"]).first()
+
+
+def _dj_actor(db: Session, payload: dict) -> DjActor:
+    """
+    Who a verified admin or dj token is, as a DjActor.
+
+    Args:
+        db: Database session.
+        payload: Verified token claims.
+
+    Returns:
+        DjActor: The admin (with their dj profile, if any) or the dj.
 
     Raises:
-        HTTPException: 401 if the token is invalid, expired or its guest is off, 403 if
-            it's scoped to something else (the kiln).
+        HTTPException: 403 if it's scoped to something else (the kiln), 401 if a dj's
+            login is off or gone.
     """
-    payload = decode_token(credentials.credentials)
     scope = payload.get("scope")
     if scope is None:
-        return DjActor(guest=None)
+        return DjActor(guest=_admin_dj(db, payload), is_admin=True)
     if scope != DJ_GUEST_SCOPE:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -312,54 +321,72 @@ def require_dj_or_admin(
     return DjActor(guest=_active_guest(db, payload))
 
 
+def require_dj_or_admin(
+    credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
+) -> DjActor:
+    """
+    Lets the admin or an active dj through, and says which. Endpoints that take this
+    check what a dj's allowed to touch themselves (their own sets, say).
+
+    Args:
+        credentials: HTTP Authorization header parsed by HTTPBearer.
+        db: Database session, for the dj lookup.
+
+    Returns:
+        DjActor: The dj, or the admin with their own dj profile.
+
+    Raises:
+        HTTPException: 401 if the token is invalid, expired or its dj is off, 403 if
+            it's scoped to something else (the kiln).
+    """
+    return _dj_actor(db, decode_token(credentials.credentials))
+
+
 def optional_dj_actor(
     credentials: HTTPAuthorizationCredentials | None = Depends(optional_bearer_scheme),
     db: Session = Depends(get_db),
 ) -> DjActor | None:
     """
-    Says whether a request to a public dj endpoint comes from the admin or a guest dj, so
-    it can show them private sets too (the admin all of them, a guest their own).
+    Says whether a request to a public dj endpoint comes from the admin or a dj, so it
+    can show them private sets too (the admin all of them, a dj their own).
 
-    A bad or expired token, a turned off guest, or another login (the kiln) just means
-    the public view, like is_admin.
+    A bad or expired token, a turned off dj, or another login (the kiln) just means the
+    public view, like is_admin.
 
     Args:
         credentials: The Authorization header, if one was sent.
-        db: Database session, for the guest lookup.
+        db: Database session, for the dj lookup.
 
     Returns:
-        DjActor | None: The admin or the guest, or None for the public.
+        DjActor | None: The admin or the dj, or None for the public.
     """
     if credentials is None:
         return None
     try:
-        payload = decode_token(credentials.credentials)
-        scope = payload.get("scope")
-        if scope is None:
-            return DjActor(guest=None)
-        if scope != DJ_GUEST_SCOPE:
-            return None
-        return DjActor(guest=_active_guest(db, payload))
+        return _dj_actor(db, decode_token(credentials.credentials))
     except HTTPException:
         return None
 
 
 def require_dj_guest(actor: DjActor = Depends(require_dj_or_admin)) -> DjGuest:
     """
-    Lets only a guest dj through, for their own profile. The admin has no profile.
+    Lets through anyone with a dj profile, for their own profile: a dj, or the admin once
+    their own profile's been made.
 
     Args:
         actor: Who's asking.
 
     Returns:
-        DjGuest: The guest.
+        DjGuest: Their dj profile.
 
     Raises:
-        HTTPException: 403 for the admin, plus whatever require_dj_or_admin raises.
+        HTTPException: 403 for the admin without a dj profile yet, plus whatever
+            require_dj_or_admin raises.
     """
     if actor.guest is None:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="this is a guest dj's own profile -- log in with their dj login",
+            detail="the admin login hasn't got a dj profile yet -- make it with scripts/create_dj_guest.py --admin",
         )
     return actor.guest

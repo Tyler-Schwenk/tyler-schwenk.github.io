@@ -2,10 +2,11 @@
 The live dj stream: watches icecast, records each session, and counts who's listening.
 
 butt on the dj laptop sends to icecast (pi/services/dj-stream): Tyler to DJ_STREAM_MOUNT,
-each guest dj to their own mount. Icecast only takes one source at a time, so at most one
+every other dj to their own mount. Icecast only takes one source at a time, so at most one
 mount is live. This polls icecast's status every few seconds. When a known mount goes live
 it starts ffmpeg copying the stream into an mp3 under DJ_SETS_DIR and adds a dj_sets row
-(plus a dj_set_guests row when it's a guest's mount). When the source goes away, ffmpeg
+(plus a dj_set_guests row saying whose it is: the mount's dj, or for /live Tyler's own
+dj profile, once he has one). When the source goes away, ffmpeg
 sees the stream end (or gets stopped), and the row gets its end time, length and size.
 Sessions shorter than MIN_SET_DURATION_S, like a bump of the mixer tripping butt's auto
 start, get thrown away. While a set records, the live meter (app/dj_live_meter.py) measures
@@ -69,15 +70,17 @@ def guest_mount_path(mount: str) -> str:
 
 def known_mounts() -> dict[str, int | None]:
     """
-    Every mount whose stream counts as a set: Tyler's, and each active guest's.
+    Every mount whose stream counts as a set: /live (Tyler's), and each other active dj's.
 
     Returns:
-        dict[str, int | None]: Mount path (like "/live") to the guest's id, None for Tyler's.
+        dict[str, int | None]: Mount path (like "/live") to its dj's id. /live is Tyler's
+            dj profile (the one linked to the admin account), None until he has one.
     """
     with SessionLocal() as db:
-        guests = db.query(DjGuest.mount, DjGuest.id).filter(DjGuest.is_active.is_(True)).all()
-    mounts: dict[str, int | None] = {guest_mount_path(mount): guest_id for mount, guest_id in guests}
-    mounts[settings.DJ_STREAM_MOUNT] = None
+        djs = db.query(DjGuest.mount, DjGuest.id, DjGuest.user_id).filter(DjGuest.is_active.is_(True)).all()
+    mounts: dict[str, int | None] = {guest_mount_path(mount): dj_id for mount, dj_id, user_id in djs if user_id is None}
+    admin_dj_ids = [dj_id for _mount, dj_id, user_id in djs if user_id is not None]
+    mounts[settings.DJ_STREAM_MOUNT] = admin_dj_ids[0] if admin_dj_ids else None
     return mounts
 
 
@@ -243,7 +246,7 @@ class DjStreamWatcher:
     Attributes:
         live: Whether icecast had one of our mounts on air at the last poll.
         mount: Which mount that was, like "/live", None when not live.
-        guest_id: The guest dj whose mount it is, None for Tyler's (or when not live).
+        guest_id: The dj whose mount it is, None when not live (or /live before Tyler has a dj profile).
         started_at: When butt connected (naive UTC), None when not live.
         listeners: How many people the public relay (/dj/live) is serving.
         meter: The live set's loudness, for /dj/live/trace.

@@ -1,12 +1,14 @@
 """
-Guest DJs router -- asking to join, logging in, their own profile and photo, their public
-page, Tyler approving them, and icecast checking their stream password.
+DJs router -- asking to join, logging in, their own profile and photo, their public page,
+Tyler approving them, and icecast checking their stream password. Everyone who plays in
+the den is a dj here, Tyler too: his profile is linked to the admin account, his admin
+login opens his booth, and he streams to /live (see app/models/dj.py, DjGuest).
 
-How someone becomes a guest dj (pi/docs/services/dj-stream.md, "Guest DJs"):
+How someone becomes a dj (pi/docs/services/dj-stream.md, "DJs"):
 
 1. they ask from the site (POST /signup): a name, a handle, their email and a password.
    It's a dj_guests row that's off and not approved, and Tyler gets an email about it.
-2. Tyler approves it from the admin page's DJ tab (POST /{id}/approve), maybe with a
+2. Tyler approves it from the DJ admin page (POST /{id}/approve), maybe with a
    tailscale share invite for fart-pi. That turns the login on, makes their stream
    password, and emails them.
 3. they log in at the site's guest area, and their booth shows what butt needs: their
@@ -18,9 +20,11 @@ Who can do what:
 - anyone: ask to join, see guest djs' public pages and photos
 - icecast: check a stream password (it holds nothing secret: the passwords are random
   and long, so asking it is no better than guessing)
-- the guest dj (JWT with the "dj" scope, from POST /login): their own profile, links,
+- the dj (JWT with the "dj" scope, from POST /login): their own profile, links,
   photo, password and stream password
-- the admin: everyone's requests and logins, approving, turning off, resetting passwords
+- the admin: their own dj profile like any dj (not a stream password: /live has
+  icecast's own), plus everyone else's requests and logins, approving, turning off,
+  resetting passwords
 """
 
 import hmac
@@ -459,16 +463,25 @@ def change_my_password(
 @router.post("/me/stream-password", response_model=DjGuestMe)
 def renew_my_stream_password(guest: DjGuest = Depends(require_dj_guest), db: Session = Depends(get_db)) -> DjGuest:
     """
-    Gives the logged-in guest dj a new stream password, for when the old one got out.
-    butt needs the new one before it can connect again; a stream already going carries on.
+    Gives the logged-in dj a new stream password, for when the old one got out. butt
+    needs the new one before it can connect again; a stream already going carries on.
 
     Args:
-        guest: The guest, from their token.
+        guest: The dj, from their token.
         db: Database session.
 
     Returns:
         DjGuest: Their profile, with the new stream password.
+
+    Raises:
+        HTTPException: 409 for Tyler's own profile, which streams to /live with
+            icecast's own password (pi/services/dj-stream/.env) instead.
     """
+    if guest.is_admin_dj:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="you stream to /live with icecast's own password -- change it in pi/services/dj-stream/.env",
+        )
     guest.stream_password = new_stream_password()
     db.commit()
     db.refresh(guest)
@@ -550,8 +563,9 @@ def delete_my_photo(guest: DjGuest = Depends(require_dj_guest), db: Session = De
 @router.get("", response_model=list[DjGuestAdminRead], dependencies=[Depends(require_admin)])
 def list_guests(db: Session = Depends(get_db)) -> list[DjGuest]:
     """
-    Everyone for the admin's DJ tab: waiting requests first (oldest first), then the
-    approved guests by name.
+    Everyone for the DJ admin page: waiting requests first (oldest first), then the
+    approved djs by name. Tyler's own profile isn't in it: it's his admin login, not one
+    to approve or turn off.
 
     Args:
         db: Database session.
@@ -559,8 +573,9 @@ def list_guests(db: Session = Depends(get_db)) -> list[DjGuest]:
     Returns:
         list[DjGuest]: The guests and requests.
     """
-    waiting = db.query(DjGuest).filter(DjGuest.approved_at.is_(None)).order_by(DjGuest.created_at).all()
-    approved = db.query(DjGuest).filter(DjGuest.approved_at.is_not(None)).order_by(DjGuest.name).all()
+    others = db.query(DjGuest).filter(DjGuest.user_id.is_(None))
+    waiting = others.filter(DjGuest.approved_at.is_(None)).order_by(DjGuest.created_at).all()
+    approved = others.filter(DjGuest.approved_at.is_not(None)).order_by(DjGuest.name).all()
     return waiting + approved
 
 

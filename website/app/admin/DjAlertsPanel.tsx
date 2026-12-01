@@ -20,7 +20,7 @@ import { Button, Card, Field, FlashMessage, INPUT_CLASS, Muted, Toolbar, useFlas
  * while a set's recording also makes the subject and message that set's title and
  * description (the backend does it), editable in the set list like any set.
  *
- * Two versions share the form: the admin's (the DJ tab), with who's signed up and remove,
+ * Two versions share the form: the admin's (the DJ admin page), with who's signed up and remove,
  * and a guest dj's (their booth, /opium-den/live/guest), which only gets the count, and can only send while
  * they're on air, once per set.
  */

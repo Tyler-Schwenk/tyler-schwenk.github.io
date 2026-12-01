@@ -76,7 +76,7 @@ The default policy allows everything to everything, and that includes people we'
 
 The first rule keeps our own devices fully connected to each other; the second gives friends only the listed ports. Add ports there as we decide to share more services.
 
-8010 is icecast, for guest DJs, who stream to it from their own laptops (`pi/docs/services/dj-stream.md#guest-djs`). It's open to everyone fart-pi's shared with rather than per login, so a new guest only needs the share: icecast only takes a stream with a guest's own stream password, which the website backend checks, so a friend who isn't a guest DJ can reach the port but can't stream.
+8010 is icecast, for DJs, who stream to it from their own laptops (`pi/docs/services/dj-stream.md#djs`). It's open to everyone fart-pi's shared with rather than per login, so a new guest only needs the share: icecast only takes a stream with a guest's own stream password, which the website backend checks, so a friend who isn't a DJ can reach the port but can't stream.
 
 ## Common commands
 

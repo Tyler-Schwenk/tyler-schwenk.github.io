@@ -1,11 +1,12 @@
 import Link from "next/link";
+import DjAdminLink from "@/components/opium-den/DjAdminLink";
 import DjBooth from "@/components/opium-den/DjBooth";
 import GuestDjsSection from "@/components/opium-den/GuestDjsSection";
 import { DEFAULT_PREVIEW_IMAGE, pageMetadata } from "@/lib/siteMetadata";
 
 export const metadata = pageMetadata({
   title: "Live from the den",
-  description: "Tyler's DJ sets from the Opium Den: live when he's on the decks, and every past set with its chat",
+  description: "DJ sets from the Opium Den: live whenever someone's on the decks, and every past set with its chat",
   path: "/opium-den/live",
   image: DEFAULT_PREVIEW_IMAGE,
 });
@@ -13,7 +14,8 @@ export const metadata = pageMetadata({
 /**
  * the live section: everything dj. the live monitor (the live room's way in, with
  * alerts), every recorded set drawn to scale, each opening out to its waveform and
- * chat, and the guest djs with the way in for new ones. the frame and look come from app/opium-den/layout.tsx,
+ * chat, and the djs (tyler too) with the way in for new ones. signed in as the admin, the top
+ * bar also links to the dj admin. the frame and look come from app/opium-den/layout.tsx,
  * the player from the root layout. see website/docs/OPIUM_DEN.md.
  *
  * @returns {JSX.Element} the live section's page.
@@ -26,7 +28,10 @@ export default function LiveSectionPage() {
           <Link href="/opium-den" className="transition-colors hover:text-den-accent-soft">
             &larr; Opium Den
           </Link>
-          <span className="hidden text-den-muted sm:inline">every set recorded, with its chat</span>
+          <div className="flex gap-5">
+            <span className="hidden text-den-muted sm:inline">every set recorded, with its chat</span>
+            <DjAdminLink />
+          </div>
         </div>
 
         <DjBooth
@@ -38,8 +43,8 @@ export default function LiveSectionPage() {
                 the den<span className="text-den-accent">.</span>
               </h1>
               <p className="mt-5 max-w-xl text-base leading-relaxed text-den-muted sm:text-[17px]">
-                Whenever I&apos;m practicing on the decks it streams here live, with a chat to hang out in. Every session
-                gets recorded, so they&apos;re all below to listen back to.
+                Whenever one of us is on the decks, in the den or wherever we&apos;re playing, it streams here live, with
+                a chat to hang out in. Every session gets recorded, so they&apos;re all below to listen back to.
               </p>
             </>
           }

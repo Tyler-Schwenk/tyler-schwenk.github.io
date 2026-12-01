@@ -58,8 +58,8 @@ class DjSet(Base):
 
     Attributes:
         id: Unique identifier
-        title: Optional name set from the admin page; the site shows the date without one
-        description: Optional notes set from the admin page (tracklist, vibe, whatever)
+        title: Optional name set from the DJ admin page; the site shows the date without one
+        description: Optional notes set from the DJ admin page (tracklist, vibe, whatever)
         started_at: When the recording started
         ended_at: When it stopped, null while recording
         duration_s: Length in seconds, null while recording
@@ -108,7 +108,7 @@ class DjSet(Base):
 
 class DjSetImage(Base):
     """
-    DjSetImage model: a recorded set's cover image, uploaded from the admin page.
+    DjSetImage model: a recorded set's cover image, uploaded from the DJ admin page.
 
     Its own table rather than columns on dj_sets, since create_all makes new tables on
     startup but never adds columns to existing ones. One per set: uploading another
@@ -141,10 +141,16 @@ class DjSetImage(Base):
 
 class DjGuest(Base):
     """
-    DjGuest model: a guest dj who can stream to the den, and their login.
+    DjGuest model: a dj who streams to the den, and their login. Everyone who plays here
+    is one, Tyler included; "guest" is only the table's old name.
 
-    Someone asks to be one from the site (POST /dj/guests/signup), which makes a row with
-    is_active off and no approved_at. Tyler approves it from the admin page, which turns
+    Tyler's own profile is linked to the admin account (user_id): he logs in with the
+    admin login, has no dj login or stream password of his own, and streams to
+    DJ_STREAM_MOUNT (/live) with icecast's own password, so the watcher credits /live to
+    him (scripts/create_dj_guest.py --admin makes it, and claims every set with no dj).
+
+    Anyone else asks to be one from the site (POST /dj/guests/signup), which makes a row with
+    is_active off and no approved_at. Tyler approves it from the DJ admin page, which turns
     it on and makes their stream password. Each one streams to their own icecast mount
     (their handle) with that password, which icecast checks with the backend
     (POST /dj/guests/stream-auth), so the stream watcher knows whose set it is by which
@@ -159,7 +165,7 @@ class DjGuest(Base):
         hashed_password: bcrypt hash, never the password itself
         name: What the site calls them, like "Tracepoint"
         mount: Their icecast mount without the slash, like "tracepoint". Also their handle:
-            their profile page's address
+            their profile page's address. Tyler's is only his handle: he streams to /live
         bio: A bit about them, shown on their sets and profile; null for none
         email: How to reach them (the approval email goes here); null for none
         links: Their profile's links, a list of {"label", "url"}; null for none
@@ -169,6 +175,7 @@ class DjGuest(Base):
         is_active: False while their request's waiting, or when Tyler's turned them off.
             Off means no login and their mount neither connects nor counts as live
         approved_at: When Tyler approved them, null while their request's waiting
+        user_id: The admin account this is the dj profile of (Tyler's), null for everyone else
         created_at: When the login (or request) was made
         photo: Their photo (DjGuestPhoto), None until they upload one
     """
@@ -186,14 +193,20 @@ class DjGuest(Base):
     stream_password = Column(String(STREAM_PASSWORD_COLUMN_LENGTH), nullable=True)
     is_active = Column(Boolean, default=True, nullable=False)
     approved_at = Column(DateTime, nullable=True)
+    user_id = Column(Integer, ForeignKey("users.id"), unique=True, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
     photo = relationship("DjGuestPhoto", uselist=False, cascade="all, delete-orphan")
 
     @property
     def handle(self) -> str:
-        """their handle: what their profile page is found by. it's their mount."""
+        """their handle: what their profile page is found by. it's their mount column."""
         return self.mount
+
+    @property
+    def is_admin_dj(self) -> bool:
+        """whether it's the admin's (tyler's) own profile, which streams to /live and logs in as the admin."""
+        return self.user_id is not None
 
     @property
     def tailscale_invite_url(self) -> str | None:
@@ -351,7 +364,7 @@ class DjRoomPhoto(Base):
 
     Uploaded from the room's way in while a set's live (routers/dj_room.py) and owned by
     the uploading browser's key, so only that browser can come in as it. The admin can
-    remove one from the DJ tab, which takes it off whoever's using it and out of replays.
+    remove one from the DJ admin page, which takes it off whoever's using it and out of replays.
     Files live under DJ_SETS_DIR/room-photos. Rows are never reused, since the site caches
     a photo by its id for good.
 

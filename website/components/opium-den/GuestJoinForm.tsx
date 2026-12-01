@@ -9,7 +9,7 @@ import {
   DJ_GUEST_NAME_MAX_LENGTH,
   DJ_GUEST_NOTE_MAX_LENGTH,
   DJ_GUEST_PASSWORD_MIN_LENGTH,
-  GUEST_GUIDE_PATH,
+  BOOTH_GUIDE_PATH,
   signUpAsGuestDj,
   type DjGuestSignup,
 } from "@/app/opium-den/djApi";
@@ -118,7 +118,7 @@ export default function GuestJoinForm({
         </p>
         <p className="mt-4 font-den-mono text-[11px] uppercase">
           <Link
-            href={GUEST_GUIDE_PATH}
+            href={BOOTH_GUIDE_PATH}
             className="border-b border-den-accent transition-colors hover:text-den-accent-soft"
           >
             Read the setup guide meanwhile &rarr;

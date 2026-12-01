@@ -22,18 +22,18 @@ Four kinds of credential. Every token below is a JWT signed with `JWT_SECRET`, s
 
 | Credential | How you get it | Claims | Works on |
 |---|---|---|---|
-| Admin (Tyler) | `POST /auth/login`, form fields `username` (the email) and `password` | no `scope` | everything |
+| Admin (Tyler) | `POST /auth/login`, form fields `username` (the email) and `password` | no `scope` | everything; on the DJ endpoints it's also Tyler's own DJ profile (the one linked to the admin account) |
 | Kiln editor (Jude) | `POST /kiln/auth/login` | `scope: kiln`, `sub: kiln-editor:<username>` | the kiln journal's write endpoints, and reads that include private notes and photos |
-| Guest DJ | `POST /dj/guests/login`, once Tyler's approved their request | `scope: dj`, `sub: dj-guest:<id>` | their own profile, their own sets, live alerts while they're on air |
+| DJ | `POST /dj/guests/login`, once Tyler's approved their request | `scope: dj`, `sub: dj-guest:<id>` | their own profile, their own sets, live alerts while they're on air |
 | Device token | a shared secret in the backend's `.env`, sent in a header (table below) | none | one machine-to-backend endpoint group each |
 
 - There's one admin account and no registration or `/auth/me` endpoint. Make or reset it with
   `scripts/create_admin.py`.
 - Admin-only endpoints (`require_admin`) answer a scoped token (kiln, dj) with `403`, and a
   missing, bad or expired one with `401`.
-- Kiln editor and guest DJ tokens are checked against their login on every request. Removing
-  a kiln login (`scripts/create_kiln_editor.py --remove`) or turning a guest off (the admin
-  page's DJ tab, or `scripts/create_dj_guest.py --disable`) kills their tokens straight away. Admin tokens are
+- Kiln editor and DJ tokens are checked against their login on every request. Removing
+  a kiln login (`scripts/create_kiln_editor.py --remove`) or turning a DJ off (the DJ admin
+  page, or `scripts/create_dj_guest.py --disable`) kills their tokens straight away. Admin tokens are
   checked against the secret only. Resetting a password doesn't log anyone out.
 - Public endpoints that show more to some logins (`is_admin`, `is_kiln_editor`) treat a bad
   or expired token as no token, so a stale login never breaks a public page. Hidden things
@@ -79,11 +79,11 @@ One row per file in `app/routers/`. Every router is included in `app/main.py`.
 | `entrance` | `/entrance` | plays the entrance song through the speaker agent | admin page | admin |
 | `presence` | `/presence` | who's home, pushed by the presence agent | admin page, presence agent | admin, and `X-Presence-Token` |
 | `fly_kills` | `/fly-kills` | the house fly kill counter | `/flies` | none (rate limited) |
-| `dj` | `/dj` | on-air status, live relay, recorded sets, set covers | `/opium-den/live`, admin, guest booth, site-wide player | reads public, edits admin or guest DJ |
-| `dj_guests` | `/dj/guests` | guest DJ sign-ups, approval, login, profile, links, photo, passwords, public pages, icecast's stream password check | guest booth, join page, DJ pages, admin, icecast | signup, public pages and stream check public; profile guest DJ; approving admin |
+| `dj` | `/dj` | on-air status, live relay, recorded sets, set covers | `/opium-den/live`, admin, DJ booth, site-wide player | reads public, edits admin or DJ |
+| `dj_guests` | `/dj/guests` | DJ sign-ups, approval, login, profile, links, photo, passwords, public pages, icecast's stream password check | DJ booth, join page, DJ pages, admin, icecast | signup, public pages and stream check public; profile DJ; approving admin |
 | `dj_chat` | `/dj/chat` | live room chat | live room | read and send public, delete admin |
 | `dj_room` | `/dj/room` | who's in the live room, room pictures | live room, admin | public, picture list and delete admin |
-| `dj_alerts` | `/dj/alerts` | "it's live" emails | live alerts page, admin, guest booth | signup public, rest admin or guest DJ |
+| `dj_alerts` | `/dj/alerts` | "it's live" emails | live alerts page, admin, DJ booth | signup public, rest admin or DJ |
 | `monitor` | `/monitor` | each machine's storage, memory, cpu, temperature | `/monitor`, display kiosk, monitor agents | reads public, report `X-Monitor-Token` |
 
 ## Rate limits
@@ -147,7 +147,7 @@ request from another origin fails CORS; add the origin to `.env` and restart the
 
 ### Images
 
-Galleries, recipes, kiln photos, set covers, guest DJ photos and live room pictures all go
+Galleries, recipes, kiln photos, set covers, DJ photos and live room pictures all go
 through `app/image_utils.py`:
 
 - Validity is checked by decoding the bytes, not by trusting `Content-Type` (some clients send
@@ -160,9 +160,9 @@ through `app/image_utils.py`:
 - Thumbnails are made on upload, 400x400 max, aspect ratio kept, JPEG quality 85
   (`THUMBNAIL_*` in `app/config.py`). If making one fails, the photo is kept and the thumbnail
   path is null, and clients fall back to the full image.
-- Size caps (`413` over them): recipe photos, kiln photos, set covers and guest DJ photos
+- Size caps (`413` over them): recipe photos, kiln photos, set covers and DJ photos
   40 MB, live room pictures 15 MB. Gallery photo uploads have no byte cap, only the pixel cap.
-- `?thumbnail=true` on a file endpoint returns the thumbnail. Set covers, guest DJ photos and
+- `?thumbnail=true` on a file endpoint returns the thumbnail. Set covers, DJ photos and
   room pictures are served `immutable` for a year, since ids are never reused and the site
   puts the id in the url (`?v=<id>`).
 - Stored under `PHOTOS_DIR`, `RECIPE_PHOTOS_DIR`, `KILN_PHOTOS_DIR` and `DJ_SETS_DIR` (all on
@@ -344,28 +344,28 @@ numbers are from its last report. `volumes[].kind` is `filesystem`, `swap`, `unm
 
 ### DJ stream
 
-butt on the DJ laptop sends to icecast on fart-pi (Tyler to `/live`, each guest DJ to their
+butt on the DJ laptop sends to icecast on fart-pi (Tyler to `/live`, each DJ to their
 own mount). The backend watches icecast, records each session into `dj_sets` (mp3s in
 `DJ_SETS_DIR`), and relays the stream publicly. Sets under 2 minutes are thrown away. All
 times are naive UTC. Operations side: `pi/docs/services/dj-stream.md`; the page:
 `website/docs/OPIUM_DEN.md`.
 
-**Who can change a set.** The admin (any set) and a guest DJ (their own). A guest gets `403`
+**Who can change a set.** The admin (any set) and a DJ (their own). A DJ gets `403`
 on someone else's set.
 
-**Private sets.** A guest DJ can make one of their finished sets private (`PATCH /dj/sets/{id}`
-with `{"is_private": true}`, `false` to undo). Tyler's own sets can't be (`409`). A private
-set is left out of `GET /dj/sets` and the guest's public page, and every read of it
+**Private sets.** A DJ can make one of their finished sets private (`PATCH /dj/sets/{id}`
+with `{"is_private": true}`, `false` to undo). A set with no DJ can't be (`409`). A private
+set is left out of `GET /dj/sets` and the DJ's public page, and every read of it
 (`GET /dj/sets/{id}`, `/audio`, `/waveform`, `/chat`, `/people`, `/image`) is `404`, as if
 it didn't exist, unless the request comes from:
-- its guest DJ or the admin, logged in (an optional `Authorization` header on those reads;
+- its DJ or the admin, logged in (an optional `Authorization` header on those reads;
   a bad or expired token just means the public view), or
 - `?key=<access_key>`, for an `<audio>` or `<img>` that can't send a login. `access_key` is
   an HMAC-SHA256 of the set's id with `JWT_SECRET` (`dj_set_access_key` in
   `app/models/dj.py`), so it can't be guessed and changes if the secret does. It's on a set
-  (null when public) only in answers to the guest or the admin.
+  (null when public) only in answers to the DJ or the admin.
 
-`GET /dj/sets` with the guest's login lists the public sets plus their own private ones; with
+`GET /dj/sets` with the DJ's login lists the public sets plus their own private ones; with
 the admin's, every set. A set still recording is live for everyone, so private only counts
 once it ends. A private set's cover is sent `Cache-Control: private, no-store` so Cloudflare
 never keeps it.
@@ -373,7 +373,8 @@ never keeps it.
 **Status and live relay.**
 - `GET /dj/status` is refreshed every 3 s from icecast, so it's cheap to poll. `started_at` is
   when butt connected. `set_id` and `image_id` are the set being recorded and its cover (null
-  when nothing's recording). `dj` is the guest on air, null for Tyler.
+  when nothing's recording). `dj` is the DJ on air (Tyler's profile for `/live`), null if the
+  set has none.
 - `GET /dj/live` is the endless `audio/mpeg` stream from whichever mount is live. `503` when
   off air, when 25 people are already listening, or when icecast won't serve it.
 - `GET /dj/live/trace` is the live set's loudness so far, one 0 to 1 level a second, squeezed to
@@ -408,10 +409,18 @@ table, since startup creates new tables but never adds columns), files in
 upload gets a new, never reused image id, which is why the site's `?v=<image_id>` urls can be
 cached forever. `PUT` replaces any cover, old files and all. `DELETE` is `204` even with none.
 
-**Guest DJs** (`app/routers/dj_guests.py`, `app/dependencies.py`). Friends who stream from
-their own laptops, in `dj_guests`. Each streams to their own icecast mount, their handle, so
-the watcher knows whose set it is from which mount is live and links the set in
-`dj_set_guests`. How it's set up end to end: `pi/docs/services/dj-stream.md#guest-djs`.
+**DJs** (`app/routers/dj_guests.py`, `app/dependencies.py`). Everyone who plays, in
+`dj_guests`. Each streams to their own icecast mount, their handle, so the watcher knows
+whose set it is from which mount is live and links the set in `dj_set_guests`. Tyler's
+profile is the exception: it's linked to the admin account (`user_id`), he streams to
+`/live`, which is credited to it, and it has no DJ login or stream password. How it's set
+up end to end: `pi/docs/services/dj-stream.md#djs`.
+
+- **Tyler's profile.** An admin token is a `DjActor` with `is_admin` and his profile as
+  `guest`, so the `/dj/guests/me` endpoints work with the admin login (`403` until the
+  profile's made with `scripts/create_dj_guest.py --admin`). `POST /me/stream-password` is
+  `409` for it, `GET /dj/guests` (the admin's list) leaves it out, and `/me` has
+  `is_admin_dj: true`.
 
 - **Asking to join.** `POST /dj/guests/signup` (public, `204`) with `name` (1 to 40, one
   line), `handle` (2 to 30, lowercase letters, digits and dashes, no dash at either end; it's
@@ -422,9 +431,9 @@ the watcher knows whose set it is from which mount is live and links the set in
 - **Approving** (admin). `GET /dj/guests` lists everyone (`DjGuestAdminRead`: email, note,
   on or off, `approved_at`, `has_stream_password`, and the shared `tailscale_invite_url`),
   waiting requests first. `POST /dj/guests/{id}/approve` (no body) turns the login on,
-  sets `approved_at`, makes a stream password (32 hex characters) and emails the guest; `409`
+  sets `approved_at`, makes a stream password (32 hex characters) and emails the DJ; `409`
   if already approved. `DELETE /dj/guests/{id}` turns a waiting request down (deletes it);
-  `409` for an approved guest, whose sets point at them. `PATCH /dj/guests/{id}` sets
+  `409` for an approved DJ, whose sets point at them. `PATCH /dj/guests/{id}` sets
   `is_active` (`409` turning on a waiting request).
   `POST /dj/guests/{id}/password` gives them a new random login password and returns it once.
 - **Logging in.** `POST /dj/guests/login`: username isn't case sensitive. `401` for a wrong
@@ -433,7 +442,7 @@ the watcher knows whose set it is from which mount is live and links the set in
   site can show a waiting request where it stands.
 - **Their profile.** `/dj/guests/me` is the public shape plus `username`, `mount`, `email`,
   `links`, `stream_password` and `tailscale_invite_url` (the one reusable fart-pi invite every
-  guest gets, `DJ_GUEST_TAILSCALE_INVITE_URL` in the backend's `.env`; null while it isn't
+  DJ gets, `DJ_GUEST_TAILSCALE_INVITE_URL` in the backend's `.env`; null while it isn't
   set). `403` for the admin, who has no
   profile. `PATCH` changes only what's sent: name (max 40, not blank), bio (max 1000, line
   breaks kept), email (null clears), links (up to 6 `{label, url}`, label max 40, url max 500
@@ -445,14 +454,14 @@ the watcher knows whose set it is from which mount is live and links the set in
 - `PUT /dj/guests/me/photo` replaces their photo (max 40 MB); the site shows it on their page
   and in place of a cover on their sets that have none. Every upload gets a new, never reused
   `photo_id`.
-- **Public pages.** `GET /dj/guests/profiles` lists approved guests who are on, by name.
-  `GET /dj/guests/profiles/{handle}` is one guest's page (`DjGuestProfile`: the public shape
+- **Public pages.** `GET /dj/guests/profiles` lists approved DJs who are on, by name.
+  `GET /dj/guests/profiles/{handle}` is one DJ's page (`DjGuestProfile`: the public shape
   plus `links` and their finished `sets`, newest first), still there once they're turned off;
   `404` for a waiting request or no such handle. The public shape (`DjGuestPublic`, also on
   sets and `/dj/status`) is `id`, `name`, `handle`, `bio`, `photo_id`.
 - **Stream password check** (icecast's url auth). `POST /dj/guests/stream-auth`, form fields
   `mount` and `pass` (icecast also sends `action`, `user`, `ip`, `server`, `port`). Always
-  `200`; it carries `icecast-auth-user: 1` only when the mount is an active guest's and the
+  `200`; it carries `icecast-auth-user: 1` only when the mount is an active DJ's and the
   password is their stream password. Public on purpose: the passwords are random 128-bit
   values, so asking it is no better than guessing. `/live` never comes here.
 
@@ -496,10 +505,10 @@ until everyone's next check-in, and it empties when a set ends. Each stay is als
 live, to `dj_alert_subscribers`. Setup: `pi/docs/services/dj-stream.md#live-alerts`.
 - Signup is immediate with no confirmation email, and always answers the same `202` whether the
   address is new or already there, so the form can't be used to check who's signed up. The
-  admin removes anyone who shouldn't be there. Guests only ever see the count
+  admin removes anyone who shouldn't be there. DJs only ever see the count
   (`GET /dj/alerts/audience`), never who.
-- Nothing sends automatically. `POST /dj/alerts/send` (admin or guest DJ) emails every
-  subscriber. A guest can only send while their own set is recording and once per set
+- Nothing sends automatically. `POST /dj/alerts/send` (admin or DJ) emails every
+  subscriber. A DJ can only send while their own set is recording and once per set
   (`dj_set_guests.alert_sent_at`, marked as the send starts and cleared if the mail server
   can't be reached).
 - Subject is optional, max 120, one line; blank means "Tyler's live in the den" or
@@ -513,7 +522,7 @@ live, to `dj_alert_subscribers`. Setup: `pi/docs/services/dj-stream.md#live-aler
 - The unsubscribe link goes to `/opium-den/live/alerts?unsubscribe=<token>` and that page makes
   the `POST /dj/alerts/unsubscribe?token=` call, so a mail scanner opening the link doesn't
   unsubscribe anyone. The POST is `204` whether or not the token matched.
-- Statuses: `409` with nobody signed up or a guest who isn't on air or already sent one,
+- Statuses: `409` with nobody signed up or a DJ who isn't on air or already sent one,
   `502` mail server unreachable or login refused (nothing sent), `503` when `SMTP_HOST` or
-  `MAIL_FROM` is empty. The response lists `failed` addresses for the admin only (a guest gets
+  `MAIL_FROM` is empty. The response lists `failed` addresses for the admin only (a DJ gets
   `failed_count`).

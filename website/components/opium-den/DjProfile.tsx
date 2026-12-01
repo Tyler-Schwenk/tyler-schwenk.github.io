@@ -32,7 +32,7 @@ function ProfileHeader({ profile }: { profile: DjGuestProfile }) {
     <header className="mt-10 grid gap-6 sm:mt-12 sm:grid-cols-[11rem_minmax(0,1fr)] sm:items-end sm:gap-8">
       <SetArt src={photo} alt={profile.name} className="aspect-square h-auto w-40 sm:w-44" />
       <div className="min-w-0">
-        <p className="font-den-mono text-[11px] uppercase text-den-muted">guest dj</p>
+        <p className="font-den-mono text-[11px] uppercase text-den-muted">dj</p>
         <h1 className="mt-1 break-words text-[3.25rem] font-extrabold leading-[0.88] tracking-[-0.055em] sm:text-7xl">
           {profile.name}
           <span className="text-den-accent">.</span>

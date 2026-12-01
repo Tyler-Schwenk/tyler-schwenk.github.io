@@ -7,7 +7,7 @@ from app.migrations import discover_migrations, run_migrations, schema_version
 from app.migrations.helpers import column_exists
 from sqlalchemy import create_engine, select, text
 
-EXPECTED_VERSIONS = [1, 2, 3, 4, 5, 6]
+EXPECTED_VERSIONS = [1, 2, 3, 4, 5, 6, 7]
 
 
 def versions_applied(engine) -> list[int]:
@@ -72,6 +72,7 @@ def test_old_database_gets_upgraded(tmp_path):
         orders = dict(conn.execute(text("SELECT slug, display_order FROM galleries")).all())
         subscribers = conn.execute(text("SELECT email FROM dj_alert_subscribers")).scalars().all()
         assert column_exists(conn, "dj_guests", "stream_password")
+        assert column_exists(conn, "dj_guests", "user_id")
         approved = conn.execute(text("SELECT approved_at FROM dj_guests WHERE username = 'tommy'")).scalar()
         set_privacy = conn.execute(text("SELECT is_private FROM dj_sets")).scalars().all()
     assert orders == {"instinct": 150, "unknown": 0}
