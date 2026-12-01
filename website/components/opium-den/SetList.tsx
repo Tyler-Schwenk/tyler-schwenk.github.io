@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { formatDate, formatDuration, plural } from "@/app/admin/format";
-import { djSetPagePath, djSetThumbUrl, djSetTitle, djSetTrackId, type DjSet } from "@/app/opium-den/djApi";
+import { djSetPagePath, djSetThumbUrl, djSetTitle, djSetTrackId, type DjGuest, type DjSet } from "@/app/opium-den/djApi";
 import type { DjSetTrace } from "@/components/opium-den/useDjSetTraces";
 import DjLink from "./DjLink";
 import EqBars from "./EqBars";
@@ -21,6 +21,83 @@ const TRACE_SCALE = "[--den-trace-scale:78%] md:[--den-trace-scale:88%]";
 // past about this many characters (or with a line break) a description won't fit its two lines, so it gets a "more"
 const DESCRIPTION_CLAMP_CHARS = 110;
 const S_PER_H = 3600;
+
+/** one dj's button in the filter, with how many of the sets are theirs. */
+type DjOption = { dj: DjGuest; count: number };
+
+/**
+ * every dj who's played one of these sets, with how many each, most sets first (then by
+ * name). sets with no dj (tyler's from before he had a profile) aren't anyone's, so they
+ * only show under "all".
+ *
+ * @param {DjSet[]} sets - the sets.
+ * @returns {DjOption[]} the djs to filter by.
+ */
+function djOptions(sets: DjSet[]): DjOption[] {
+  const byId = new Map<number, DjOption>();
+  for (const set of sets) {
+    if (!set.dj) continue;
+    const option = byId.get(set.dj.id) ?? { dj: set.dj, count: 0 };
+    byId.set(set.dj.id, { ...option, count: option.count + 1 });
+  }
+  return [...byId.values()].sort((a, b) => b.count - a.count || a.dj.name.localeCompare(b.dj.name));
+}
+
+/**
+ * one pill in the dj filter, pressed while it's the one showing.
+ *
+ * @param {object} props
+ * @param {boolean} props.active - it's the filter in use.
+ * @param {() => void} props.onClick - picks it.
+ * @param {string} props.label - who it is ("all" for everyone).
+ * @param {number} props.count - how many sets it shows.
+ * @returns {JSX.Element} the button.
+ */
+function FilterPill({ active, onClick, label, count }: { active: boolean; onClick: () => void; label: string; count: number }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={`rounded-full border px-3 py-1.5 font-den-mono text-[11px] uppercase transition-colors ${
+        active ? "border-den-ink bg-den-ink text-den-bg" : "border-den-line text-den-muted hover:border-den-ink hover:text-den-ink"
+      }`}
+    >
+      {label} <span className={active ? "text-den-bg/60" : "text-den-faint"}>{count}</span>
+    </button>
+  );
+}
+
+/**
+ * the row of djs to filter the sets by: all of them, then each dj who's played one.
+ *
+ * @param {object} props
+ * @param {DjOption[]} props.options - the djs, from djOptions.
+ * @param {number} props.total - how many sets there are in all.
+ * @param {number | null} props.selected - the dj id showing, null for everyone.
+ * @param {(djId: number | null) => void} props.onSelect - picks one, or null for all.
+ * @returns {JSX.Element} the filter.
+ */
+function DjFilter({
+  options,
+  total,
+  selected,
+  onSelect,
+}: {
+  options: DjOption[];
+  total: number;
+  selected: number | null;
+  onSelect: (djId: number | null) => void;
+}) {
+  return (
+    <div role="group" aria-label="Show sets by" className="flex flex-wrap gap-2">
+      <FilterPill active={selected === null} onClick={() => onSelect(null)} label="All" count={total} />
+      {options.map(({ dj, count }) => (
+        <FilterPill key={dj.id} active={selected === dj.id} onClick={() => onSelect(dj.id)} label={dj.name} count={count} />
+      ))}
+    </div>
+  );
+}
 
 /**
  * the stat cells under the heading: how many sets, how many hours, how many chat
@@ -225,7 +302,9 @@ function SetRow({
  * newest first, each drawn to scale as its waveform: the longest set runs nearly the
  * width of the row and the rest are cut to match, so you can see at a glance which went
  * long, and the chat ticks above each show where people were talking. a half-hour ruler
- * runs along the top on desktop.
+ * runs along the top on desktop. with showDj and more than one dj, a row of pills filters
+ * it to one dj's sets (the stats follow; the scale stays the whole list's, so rows don't
+ * jump when it changes).
  *
  * @param {object} props
  * @param {DjSet[]} props.sets - the sets.
@@ -263,13 +342,23 @@ export default function SetList({
   heading?: string;
   showDj?: boolean;
 }) {
+  const [picked, setPicked] = useState<number | null>(null);
   const longestS = Math.max(0, ...sets.map((set) => set.duration_s));
+  const options = showDj ? djOptions(sets) : [];
+  // a dj whose last set went (deleted, made private) drops the filter back to everyone
+  const selected = options.some((option) => option.dj.id === picked) ? picked : null;
+  const shown = selected === null ? sets : sets.filter((set) => set.dj?.id === selected);
 
   return (
     <section className={`mt-20 ${TRACE_SCALE}`}>
       <h2 className="text-[2.5rem] font-extrabold leading-none tracking-[-0.045em] sm:text-[2.75rem]">{heading}</h2>
+      {options.length > 1 && (
+        <div className="mt-5">
+          <DjFilter options={options} total={sets.length} selected={selected} onSelect={setPicked} />
+        </div>
+      )}
       <div className="mt-5">
-        <Stats sets={sets} traces={traces} />
+        <Stats sets={shown} traces={traces} />
       </div>
       {/* the ruler lines up over the traces, past the meta column */}
       <div className={`mt-8 grid gap-7 border-b border-den-ink pb-1 ${META_COLUMN}`}>
@@ -282,7 +371,7 @@ export default function SetList({
         </p>
       ) : (
         <ol>
-          {sets.map((set) => {
+          {shown.map((set) => {
             const current = currentId === djSetTrackId(set.id);
             return (
               <SetRow

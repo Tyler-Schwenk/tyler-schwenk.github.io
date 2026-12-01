@@ -21,6 +21,9 @@ MIN_DJ_GUEST_PASSWORD_LENGTH = 8
 
 MAX_DJ_GUEST_PASSWORD_LENGTH = 128
 
+# a reset link's token is a short jwt, a few hundred characters; this just stops junk
+MAX_RESET_TOKEN_LENGTH = 1000
+
 
 # a handle is their login, their profile's address and their icecast mount, so it has to
 # be safe in all three: lowercase letters, digits and dashes, not starting or ending in one
@@ -242,3 +245,14 @@ class DjGuestAdminUpdate(BaseModel):
 class DjGuestPasswordReset(BaseModel):
     """A new login password the admin made for a guest who forgot theirs. Shown once."""
     password: str
+
+
+class DjGuestResetRequest(BaseModel):
+    """A dj who forgot their password asking for a reset link: their handle or their email."""
+    login: str = Field(..., min_length=1, max_length=MAX_EMAIL_LENGTH)
+
+
+class DjGuestResetConfirm(BaseModel):
+    """Setting a new password from a reset link: the link's token and the new password."""
+    token: str = Field(..., min_length=1, max_length=MAX_RESET_TOKEN_LENGTH)
+    new_password: str = Field(..., min_length=MIN_DJ_GUEST_PASSWORD_LENGTH, max_length=MAX_DJ_GUEST_PASSWORD_LENGTH)

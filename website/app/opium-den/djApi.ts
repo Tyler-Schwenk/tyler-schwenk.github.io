@@ -335,6 +335,8 @@ export function djSetImageUrl(setId: number, imageId: number, thumbnail = false,
 export const BOOTH_PATH = `${LIVE_SECTION_PATH}/booth`;
 export const BOOTH_JOIN_PARAM = "join";
 export const BOOTH_JOIN_PATH = `${BOOTH_PATH}?${BOOTH_JOIN_PARAM}`;
+/** a password reset email's link lands on the booth with its token here (app/dj_password_reset.py's RESET_QUERY_PARAM). */
+export const BOOTH_RESET_PARAM = "reset";
 export const BOOTH_GUIDE_PATH = `${BOOTH_PATH}/guide`;
 
 /** a dj's public page, found by ?name=<handle>. */
@@ -580,6 +582,49 @@ export async function signUpAsGuestDj(signup: DjGuestSignup): Promise<void> {
       fallback: "that didn't go through. check each field (the email especially) and try again.",
     }
   );
+}
+
+const RESET_MESSAGES = {
+  unreachable: "couldn't reach the pi. check your connection and try again.",
+  rateLimited: "too many tries from here. wait a while and try again, or message Tyler.",
+};
+
+/**
+ * asks for a password reset link, by handle or email. the backend answers the same whether
+ * or not anyone matched, so this resolving doesn't mean an email went out.
+ *
+ * @param {string} login - their handle (an @ in front is fine) or their email.
+ * @returns {Promise<void>} resolves once it's asked.
+ * @throws {ApiError} when the pi can't be reached or it's rate limited.
+ */
+export async function requestDjPasswordReset(login: string): Promise<void> {
+  await submitRequest(
+    `${API_BASE}${DJ_GUESTS_PATH}/password-reset`,
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ login }) },
+    { ...RESET_MESSAGES, fallback: "that didn't go through. try again in a bit." }
+  );
+}
+
+/**
+ * sets a new password from a reset link's token. that spends the link, and logs them in.
+ *
+ * @param {string} token - the token from the link's ?reset=.
+ * @param {string} newPassword - the new password.
+ * @returns {Promise<string>} a login token, like the login's.
+ * @throws {ApiError} with the backend's reason (an expired or used link, a short password).
+ */
+export async function confirmDjPasswordReset(token: string, newPassword: string): Promise<string> {
+  const res = await submitRequest(
+    `${API_BASE}${DJ_GUESTS_PATH}/password-reset/confirm`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token, new_password: newPassword }),
+    },
+    { ...RESET_MESSAGES, fallback: "couldn't set your new password. ask for a new link and try again." }
+  );
+  const body: { access_token: string } = await res.json();
+  return body.access_token;
 }
 
 /**

@@ -96,6 +96,7 @@ low-traffic site. Tighten them only if abuse shows up.
 |---|---|
 | Any password login (`/auth/login`, `/kiln/auth/login`, `/dj/guests/login`, `PUT /dj/guests/me/password`) | 5/minute (`LOGIN_RATE_LIMIT`, `app/rate_limit.py`) |
 | `POST /dj/guests/signup` | 5/hour (`SIGNUP_RATE_LIMIT`), and at most 20 requests waiting at once (`429` past that) |
+| `POST /dj/guests/password-reset` | 5/hour (`RESET_REQUEST_RATE_LIMIT`); its `/confirm` is a password login, 5/minute |
 | `POST /public-square/posts` | 5/hour |
 | `POST /public-square/posts/{id}/comments` | 20/hour |
 | Votes on a post or comment | 60/minute |
@@ -454,6 +455,16 @@ up end to end: `pi/docs/services/dj-stream.md#djs`.
   handle or password (it doesn't say which). `403` while their request is waiting, or if the
   login is turned off; its `detail` is `{"state": "waiting" | "off", "message": ...}`, so the
   site can show a waiting request where it stands.
+- **Forgotten password.** `POST /dj/guests/password-reset` (public, `204`) with `login`
+  (their handle, an `@` in front is fine, or their email; any case) emails a link to the
+  booth with `?reset=<token>`. It answers `204` whether or not anyone matched, and only
+  approved DJs who are on and have an email get one (never Tyler's own profile). Needs mail
+  set up; otherwise it's logged and skipped. `POST /dj/guests/password-reset/confirm` with
+  `token` and `new_password` (8 to 128) sets it and logs them in (`access_token` and
+  `token_type`, like the login). `400` for a bad, expired or used link. The token is a JWT
+  with its own scope (`dj-password-reset`), so it's never a login; it lasts an hour and
+  carries a fingerprint of the password hash, so changing the password, this way or any
+  other, spends it (`app/dj_password_reset.py`).
 - **Their profile.** `/dj/guests/me` is the public shape plus `username`, `mount`, `email`,
   `links`, `stream_password` and `tailscale_invite_url` (the one reusable fart-pi invite every
   DJ gets, `DJ_GUEST_TAILSCALE_INVITE_URL` in the backend's `.env`; null while it isn't

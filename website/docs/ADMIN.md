@@ -62,7 +62,7 @@ Dark slate with an orange accent, matching the gallery pages.
 | `website/app/admin/UploadTab.tsx` | Photo and video upload |
 | `website/app/admin/RsvpsTab.tsx` | RSVPs |
 | `website/app/admin/PublicSquareTab.tsx` | Public Square moderation |
-| `website/app/admin/DjSetsTab.tsx` | DJ admin page: the on-air set's cover, live alerts, chat moderation, the live room's uploaded pictures, then sets (cover, title and description, play, delete). Covers are picked or dropped like gallery photos and upload straight away. Types and urls come from `website/app/opium-den/djApi.ts`. Exports `OnAirCard`, `DjSetList` and `useDjSets` for the DJ booth, which passes a DJ's id to show only theirs |
+| `website/app/admin/DjSetsTab.tsx` | DJ admin page: the on-air set's cover, live alerts, chat moderation, the live room's uploaded pictures, then sets (cover, title and description, play, private or public, delete). Covers upload straight away. Types and urls come from `website/app/opium-den/djApi.ts`. Exports `OnAirCard`, `DjSetList` and `useDjSets` for the DJ booth, which passes a DJ's id to show only theirs |
 | `website/app/admin/DjAlertsPanel.tsx` | The DJ admin page's live alerts: subject (blank for the default), message, send (asks first, then says how many it reached and any it couldn't), and the signup list with remove. Sent while a set's recording, the subject and message also become its title and description. `GuestAlertsPanel` is the DJ booth's: the same form, only the count of who's signed up, usable only while they're on air |
 | `website/app/admin/DjGuestsPanel.tsx` | The DJ admin page's DJs (below) |
 | `website/app/admin/RoomPhotosPanel.tsx` | The DJ admin page's room pictures: every picture uploaded to stand in the live room as, newest first, with Remove (takes it off whoever's using it and out of replays) |
@@ -76,9 +76,20 @@ with these pages' cards drawn in the den's look (`UiLookProvider`): while the st
 the set being recorded its cover image. Live alerts: write an email and send it to everyone
 who signed up, and the list of who has (remove anyone). DJs (below). The live room's
 recent chat, with delete on each message, and its uploaded pictures. Then every set the live
-DJ stream recorded, DJs' marked with their name: add, replace or remove its cover, give
-it a title and description, play it, make a DJ's private or public, delete it
-(`pi/docs/services/dj-stream.md`).
+DJ stream recorded, DJs' marked with their name (`pi/docs/services/dj-stream.md`). Each
+set's card, which the DJ booth's "Your sets" shares:
+
+- along the top, the cover as a tile (`CoverPicker`): tap it, or drop an image on it, to
+  add or replace it, and Remove under it once there's one. Then beside it the date (and
+  for the admin, the DJ and its size), the title, and a red play button with the set's
+  length. Play goes through the site's one player, so the bar and lock screen show it too,
+  and once it's the one loaded the length turns into a seek bar with elapsed and total.
+- the description under them. Save and Discard show up once the title or description's
+  changed.
+- along the bottom on one line: who can see it ("Make private" or "Make public", a DJ's
+  only; Tyler's are always public) and Delete, which asks in place before it goes.
+
+Cover errors from any card show above the list; the on air card shows its own.
 
 It's on the same login as `/admin` (`ADMIN_TOKEN_STORAGE_KEY` in `adminApi.ts`), so signed
 in to one is signed in to both. Signed out it shows the login form (`LoginScreen` with

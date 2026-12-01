@@ -10,6 +10,7 @@ import { Card, Muted, UiLookProvider } from "@/app/admin/ui";
 import {
   BOOTH_GUIDE_PATH,
   BOOTH_PATH,
+  BOOTH_RESET_PARAM,
   DJ_ADMIN_PATH,
   DJ_GUEST_LOGIN_PATH,
   DJ_GUESTS_PATH,
@@ -331,7 +332,8 @@ function Booth({ onLogout, asAdmin }: { onLogout: () => void; asAdmin: boolean }
  * /admin login), it's tyler's own booth, his dj profile being the admin account's. tyler
  * approves requests from the DJ admin page. the on air card, alerts and set list are the
  * DJ admin page's pieces, which send this page's login. a login that runs out mid-visit
- * lands back on the way in, saying so. see website/docs/OPIUM_DEN.md and
+ * lands back on the way in, saying so. a password reset link (?reset=) opens the way in on
+ * setting a new password, logged in or not. see website/docs/OPIUM_DEN.md and
  * pi/docs/services/dj-stream.md#djs.
  *
  * @returns {JSX.Element} the booth page.
@@ -340,6 +342,8 @@ export default function GuestBooth() {
   const dj = useAdminAuth(GUEST_TOKEN_STORAGE_KEY, DJ_GUEST_LOGIN_PATH);
   const admin = useAdminAuth(ADMIN_TOKEN_STORAGE_KEY);
   const [notice, setNotice] = useState<string | null>(null);
+  // a reset email's link shows setting a new password even in a browser that's logged in
+  const resetting = useSearchParams().has(BOOTH_RESET_PARAM);
   // the admin's login wins: tyler's booth is his admin account's dj profile
   const active = admin.token ? admin : dj;
   const { token, logout } = active;
@@ -357,12 +361,12 @@ export default function GuestBooth() {
   return (
     <UiLookProvider value="den">
       <main className="mx-auto w-full max-w-5xl px-4 pb-16 pt-24 sm:px-8 sm:pt-28">
-        {ready && !adminFetch && (
+        {ready && (!adminFetch || resetting) && (
           <BoothHeader>
             <GuestEntry onToken={logIn} notice={notice} />
           </BoothHeader>
         )}
-        {ready && adminFetch && (
+        {ready && adminFetch && !resetting && (
           <AdminFetchContext.Provider value={adminFetch}>
             <Booth onLogout={logout} asAdmin={Boolean(admin.token)} />
           </AdminFetchContext.Provider>

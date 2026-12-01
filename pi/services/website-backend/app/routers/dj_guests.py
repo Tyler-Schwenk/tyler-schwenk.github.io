@@ -17,7 +17,8 @@ How someone becomes a dj (pi/docs/services/dj-stream.md, "DJs"):
 
 Who can do what:
 
-- anyone: ask to join, see guest djs' public pages and photos
+- anyone: ask to join, ask for a password reset link (and use one), see guest djs'
+  public pages and photos
 - icecast: check a stream password (it holds nothing secret: the passwords are random
   and long, so asking it is no better than guessing)
 - the dj (JWT with the "dj" scope, from POST /login): their own profile, links,
@@ -37,7 +38,8 @@ from pathlib import Path
 from app.config import settings
 from app.database import get_db
 from app.dependencies import DJ_GUEST_SCOPE, dj_guest_subject, require_admin, require_dj_guest
-from app.dj_guest_email import approved_notice, request_notice, send_quietly
+from app.dj_guest_email import approved_notice, request_notice, reset_notice, send_quietly
+from app.dj_password_reset import can_reset, guest_for_reset_token
 from app.image_utils import delete_photo_files, store_photo
 from app.models import DjGuest, DjGuestPhoto, DjSet, DjSetGuest
 from app.rate_limit import LOGIN_RATE_LIMIT, limiter
@@ -50,6 +52,8 @@ from app.schemas import (
     DjGuestPasswordReset,
     DjGuestProfile,
     DjGuestPublic,
+    DjGuestResetConfirm,
+    DjGuestResetRequest,
     DjGuestSignup,
     DjGuestUpdate,
     DjSetRead,
@@ -68,7 +72,7 @@ from fastapi import (
 )
 from fastapi.responses import FileResponse
 from fastapi.security import OAuth2PasswordRequestForm
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -88,6 +92,8 @@ GUEST_PHOTO_CACHE_CONTROL = "public, max-age=31536000, immutable"
 # asking to join: a few tries an hour per visitor is plenty for typos, and a cap on how
 # many can wait at once stops a script filling the table
 SIGNUP_RATE_LIMIT = "5/hour"
+# reset emails: a few tries an hour per visitor, so nobody can fill a dj's inbox
+RESET_REQUEST_RATE_LIMIT = "5/hour"
 MAX_WAITING_REQUESTS = 20
 # 16 bytes is 32 hex characters: hex because butt and icecast's config both take it
 # without escaping, long enough that guessing it through /stream-auth is hopeless
@@ -302,6 +308,72 @@ def login(
             detail={"state": LOGIN_STATE_OFF, "message": "this dj login's been turned off -- ask Tyler if that's a mistake"},
         )
     logger.info(f"dj guests: {guest.username} logged in")
+    token = create_access_token(dj_guest_subject(guest.id), scope=DJ_GUEST_SCOPE)
+    return {"access_token": token, "token_type": "bearer"}
+
+
+@router.post("/password-reset", status_code=status.HTTP_204_NO_CONTENT)
+@limiter.limit(RESET_REQUEST_RATE_LIMIT)
+def request_password_reset(
+    request: Request,
+    reset: DjGuestResetRequest,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+) -> None:
+    """
+    Emails a reset link to a dj who forgot their password, found by their handle or their
+    email. It answers the same whether or not anyone matched, so it can't be used to find
+    out who's a dj. Only approved djs who are on and have an email get one (not Tyler's
+    own profile: his password's the admin login's). See app/dj_password_reset.py.
+
+    Args:
+        request: Incoming request, used by the rate limiter.
+        reset: Their handle (with or without an @) or their email.
+        background_tasks: Where the email is queued.
+        db: Database session.
+
+    Side effects:
+        Emails a reset link to each matching dj, when mail's set up.
+    """
+    login = reset.login.strip().removeprefix("@").lower()
+    guests = db.query(DjGuest).filter(or_(DjGuest.username == login, func.lower(DjGuest.email) == login)).all()
+    resettable = [guest for guest in guests if can_reset(guest)]
+    if not resettable:
+        logger.info("dj guests: a reset was asked for, nobody matched who can reset")
+        return
+    for guest in resettable:
+        logger.info(f"dj guests: sending {guest.username} a password reset link")
+        background_tasks.add_task(send_quietly, reset_notice(guest))
+
+
+@router.post("/password-reset/confirm")
+@limiter.limit(LOGIN_RATE_LIMIT)
+def confirm_password_reset(request: Request, confirm: DjGuestResetConfirm, db: Session = Depends(get_db)) -> dict:
+    """
+    Sets a new password from a reset link, and logs them straight in. Changing the
+    password spends the link.
+
+    Args:
+        request: Incoming request, used by the rate limiter.
+        confirm: The link's token and the new password.
+        db: Database session.
+
+    Returns:
+        dict: access_token and token_type, like POST /login.
+
+    Raises:
+        HTTPException: 400 if the link's bad, expired or already used. 422 if the new
+            password's too short.
+    """
+    guest = guest_for_reset_token(db, confirm.token)
+    if guest is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="this reset link's expired or already been used -- ask for a new one from the booth's log in",
+        )
+    guest.hashed_password = hash_password(confirm.new_password)
+    db.commit()
+    logger.info(f"dj guests: {guest.username} set a new password from a reset link")
     token = create_access_token(dj_guest_subject(guest.id), scope=DJ_GUEST_SCOPE)
     return {"access_token": token, "token_type": "bearer"}
 
