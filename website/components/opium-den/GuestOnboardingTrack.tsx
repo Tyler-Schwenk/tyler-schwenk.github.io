@@ -5,7 +5,7 @@ import { BOOTH_GUIDE_PATH } from "@/app/opium-den/djApi";
 /** who a stage is waiting on. */
 type StageOwner = "you" | "Tyler";
 
-/** one stage of becoming a guest dj. */
+/** one stage of becoming a dj. */
 interface OnboardingStage {
   title: string;
   owner: StageOwner;
@@ -108,21 +108,44 @@ function stageState(index: number, current: number | undefined): StageState {
   return index === current ? "current" : "todo";
 }
 
+// the track's layout classes: always down a column, or across from sm up
+const LAYOUT_CLASS = {
+  vertical: { list: "flex flex-col", stop: "", line: "" },
+  responsive: {
+    list: "flex flex-col sm:flex-row",
+    stop: "sm:flex-1 sm:flex-col sm:pb-0 sm:pr-4",
+    line: "sm:bottom-auto sm:left-8 sm:right-0 sm:top-[15px] sm:h-px sm:w-auto",
+  },
+};
+
 /**
- * the guest dj onboarding track: every stage from asking to join to a first set, as
- * numbered stops on a line (across on wider screens, down on phones), marked done, where
- * they are, or still to come, each saying whose turn it is and linking to the guide.
- * leave out `current` for a plain overview of the whole way in.
+ * the dj onboarding track: every stage from asking to join to a first set, as numbered
+ * stops on a line (across on wider screens, down on phones, or always down when it's a
+ * sidebar), marked done, where they are, or still to come, each saying whose turn it is
+ * and linking to the guide. leave out `current` for a plain overview of the whole way in.
  *
  * @param {object} props
  * @param {number} [props.current] - index into ONBOARDING_STAGES of the stage they're on.
  * @param {ReactNode} [props.note] - a line under the track about where they stand.
+ * @param {boolean} [props.vertical] - always one column, for beside a form.
+ * @param {string} [props.className] - extra classes on the panel (spacing).
  * @returns {JSX.Element} the track.
  */
-export default function GuestOnboardingTrack({ current, note }: { current?: number; note?: ReactNode }) {
+export default function GuestOnboardingTrack({
+  current,
+  note,
+  vertical = false,
+  className = "mt-8",
+}: {
+  current?: number;
+  note?: ReactNode;
+  vertical?: boolean;
+  className?: string;
+}) {
+  const layout = LAYOUT_CLASS[vertical ? "vertical" : "responsive"];
   return (
-    <section aria-label="Becoming a guest DJ" className="mt-8 border border-den-ink bg-den-raised p-5">
-      <ol className="flex flex-col sm:flex-row">
+    <section aria-label="Becoming a DJ" className={`border border-den-ink bg-den-raised p-5 ${className}`}>
+      <ol className={layout.list}>
         {ONBOARDING_STAGES.map((stage, index) => {
           const state = stageState(index, current);
           const last = index === ONBOARDING_STAGES.length - 1;
@@ -130,12 +153,12 @@ export default function GuestOnboardingTrack({ current, note }: { current?: numb
             <li
               key={stage.title}
               aria-current={state === "current" ? "step" : undefined}
-              className="relative flex gap-3 pb-6 last:pb-0 sm:flex-1 sm:flex-col sm:pb-0 sm:pr-4"
+              className={`relative flex gap-3 pb-6 last:pb-0 ${layout.stop}`}
             >
               {!last && (
                 <span
                   aria-hidden="true"
-                  className={`absolute bottom-0 left-[15px] top-8 w-px sm:bottom-auto sm:left-8 sm:right-0 sm:top-[15px] sm:h-px sm:w-auto ${
+                  className={`absolute bottom-0 left-[15px] top-8 w-px ${layout.line} ${
                     state === "done" ? "bg-den-ink" : "bg-den-line"
                   }`}
                 />
