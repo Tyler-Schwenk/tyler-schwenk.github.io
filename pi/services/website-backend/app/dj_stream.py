@@ -37,7 +37,7 @@ from app.dj_waveform import prepare_waveform
 from app.image_utils import delete_photo_files
 from app.kiln_firings import utc_now_naive
 from app.models import DjGuest, DjSet, DjSetGuest, DjSetImage
-from app.schemas import DjLiveStream, DjStreamStatus
+from app.schemas import DjLiveStream
 from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
@@ -474,20 +474,6 @@ class DjStreamWatcher:
             LiveStream | None: The stream, or None when that room's off air.
         """
         return self.streams.get(room)
-
-    def status(self) -> DjStreamStatus:
-        """
-        What /dj/status reports, less each stream's cover image and dj (the router looks those up).
-
-        Returns:
-            DjStreamStatus: whether anyone's live, how many are listening in all, and each
-                live stream, the earliest first.
-        """
-        return DjStreamStatus(
-            live=self.live,
-            listeners=self.listeners,
-            streams=[stream.status() for stream in self.streams.values()],
-        )
 
     async def run(self) -> None:
         """

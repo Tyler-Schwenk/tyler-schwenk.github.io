@@ -1,13 +1,14 @@
 """
-DJ chat router -- the chat in the opium den's live room.
+DJ chat router -- the chat in each of the opium den's live rooms.
 
-Anonymous like the public square: chatters pick a nickname, nothing else. During a live
-session, a nickname belongs to the browser that first sends with it (its random
-owner_key, kept in localStorage), so two people can't chat as the same name at once. The
-next session starts with every name free again. Anyone can read
-the recent messages; sending only works while the stream's live, so the chat is a room
+Every dj on air has their own room (named for their mount, app/dj_stream.py), and each
+room has its own chat. Anonymous like the public square: chatters pick a nickname, nothing
+else. During a live session, a nickname belongs to the browser that first sends with it in
+that room (its random owner_key, kept in localStorage), so two people can't chat as the
+same name at once. The next session starts with every name free again. Anyone can read a
+room's recent messages; sending only works while its stream's live, so the chat is a room
 that opens with the set instead of an always-on board for spam to collect in. The page
-polls GET /dj/chat for the whole recent room (it's small), so a message the admin
+polls GET /dj/chat?room= for the whole recent room (it's small), so a message the admin
 deletes disappears for everyone on the next poll.
 """
 
@@ -17,11 +18,11 @@ from datetime import UTC, datetime, timedelta
 
 from app.database import get_db
 from app.dependencies import require_admin
-from app.dj_stream import watcher
+from app.dj_stream import LiveStream, watcher
 from app.models import DjChatMessage, DjChatName
 from app.rate_limit import limiter
-from app.schemas import DjChatMessageCreate, DjChatMessageRead
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from app.schemas import MAX_DJ_ROOM_NAME_LENGTH, DjChatMessageCreate, DjChatMessageRead
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
@@ -47,6 +48,38 @@ def utc_now() -> datetime:
     return datetime.now(UTC).replace(tzinfo=None)
 
 
+def off_air_detail(room: str) -> str:
+    """
+    What to tell someone using a live room that's closed.
+
+    Args:
+        room: The room's name.
+
+    Returns:
+        str: The reason, with what to do.
+    """
+    return f"the {room} room's closed while nobody's on air there -- it opens when they're next on"
+
+
+def require_live_stream(room: str) -> LiveStream:
+    """
+    A live room's stream, for requests that only work while it's on air.
+
+    Args:
+        room: The room's name.
+
+    Returns:
+        LiveStream: The stream.
+
+    Raises:
+        HTTPException: 409 while that room's off air.
+    """
+    stream = watcher.stream(room)
+    if stream is None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=off_air_detail(room))
+    return stream
+
+
 def hash_owner_key(owner_key: str) -> str:
     """
     Hashes a browser's owner key for storing, so the table never holds a usable key.
@@ -60,43 +93,47 @@ def hash_owner_key(owner_key: str) -> str:
     return hashlib.sha256(owner_key.encode()).hexdigest()
 
 
-def claim_nickname(db: Session, nickname: str, owner_key: str) -> None:
+def claim_nickname(db: Session, stream: LiveStream, nickname: str, owner_key: str) -> None:
     """
-    Makes sure this browser may chat as this name in the current live session, claiming
-    it if nobody has yet this session (see claim_nickname_hashed).
+    Makes sure this browser may chat as this name in a room's current live session,
+    claiming it if nobody has yet this session (see claim_nickname_hashed).
 
     Args:
         db: Database session.
+        stream: The live room's stream.
         nickname: The name, already trimmed.
         owner_key: The sending browser's secret key.
 
     Raises:
         HTTPException: 403 if another browser holds the name this session (ignoring case).
     """
-    claim_nickname_hashed(db, nickname, hash_owner_key(owner_key))
+    claim_nickname_hashed(db, stream, nickname, hash_owner_key(owner_key))
 
 
-def claim_nickname_hashed(db: Session, nickname: str, key_hash: str) -> None:
+def claim_nickname_hashed(db: Session, stream: LiveStream, nickname: str, key_hash: str) -> None:
     """
     claim_nickname for a caller that only has the hashed owner key, like the live stream
-    checking its listener in from their listener id. Claims from earlier sessions are
+    checking its listener in from their listener id. A session is a stream's start time,
+    so each live room holds its own names. Claims from sessions no longer on air are
     cleared out along the way. Changes are added to the db session and saved with the
     caller's commit.
 
     Args:
         db: Database session.
+        stream: The live room's stream.
         nickname: The name, already trimmed.
         key_hash: The browser's hashed owner key (hash_owner_key).
 
     Raises:
         HTTPException: 403 if another browser holds the name this session (ignoring case).
     """
-    session_started_at = watcher.started_at
+    session_started_at = stream.started_at
     if session_started_at is None:
         # icecast gave no readable start time, so there's no session to hold names in
-        logger.warning("dj chat: no session start time from icecast, not checking chat names")
+        logger.warning(f"dj chat: no session start time from icecast for {stream.room}, not checking chat names")
         return
-    db.query(DjChatName).filter(DjChatName.session_started_at != session_started_at).delete()
+    live_sessions = [live.started_at for live in watcher.streams.values() if live.started_at is not None]
+    db.query(DjChatName).filter(DjChatName.session_started_at.not_in(live_sessions)).delete()
     name_key = nickname.lower()
     claim = (
         db.query(DjChatName)
@@ -114,19 +151,23 @@ def claim_nickname_hashed(db: Session, nickname: str, key_hash: str) -> None:
 
 
 @router.get("", response_model=list[DjChatMessageRead])
-def list_messages(db: Session = Depends(get_db)) -> list[DjChatMessage]:
+def list_messages(
+    room: str = Query(..., max_length=MAX_DJ_ROOM_NAME_LENGTH),
+    db: Session = Depends(get_db),
+) -> list[DjChatMessage]:
     """
-    The room's recent chat, oldest first. Cheap enough to poll every few seconds.
+    A live room's recent chat, oldest first, on air or not. Cheap enough to poll every few seconds.
 
     Args:
+        room: The room's name.
         db: Database session.
 
     Returns:
-        list[DjChatMessage]: The latest MAX_CHAT_MESSAGES from the last CHAT_HISTORY_WINDOW.
+        list[DjChatMessage]: The room's latest MAX_CHAT_MESSAGES from the last CHAT_HISTORY_WINDOW.
     """
     latest = (
         db.query(DjChatMessage)
-        .filter(DjChatMessage.created_at >= utc_now() - CHAT_HISTORY_WINDOW)
+        .filter(DjChatMessage.room == room, DjChatMessage.created_at >= utc_now() - CHAT_HISTORY_WINDOW)
         .order_by(DjChatMessage.id.desc())
         .limit(MAX_CHAT_MESSAGES)
         .all()
@@ -138,27 +179,23 @@ def list_messages(db: Session = Depends(get_db)) -> list[DjChatMessage]:
 @limiter.limit(CHAT_SEND_RATE_LIMIT)
 def send_message(request: Request, message: DjChatMessageCreate, db: Session = Depends(get_db)) -> DjChatMessage:
     """
-    Sends a chat message to the room. Only while the stream's live.
+    Sends a chat message to a live room. Only while its stream's on.
 
     Args:
         request: Incoming request (the rate limiter keys on its IP).
-        message: Nickname and message, already trimmed onto one line.
+        message: Nickname and message, already trimmed onto one line, and the room.
         db: Database session.
 
     Returns:
         DjChatMessage: The stored message, with its id and time.
 
     Raises:
-        HTTPException: 409 when the stream's off air, 403 when the name belongs to another
+        HTTPException: 409 when the room's off air, 403 when the name belongs to another
             browser, 429 past the rate limit.
     """
-    if not watcher.live:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="the chat's closed while the stream's off air -- it opens when the next set starts",
-        )
-    claim_nickname(db, message.nickname, message.owner_key)
-    row = DjChatMessage(nickname=message.nickname, content=message.content, created_at=utc_now())
+    stream = require_live_stream(message.room)
+    claim_nickname(db, stream, message.nickname, message.owner_key)
+    row = DjChatMessage(nickname=message.nickname, content=message.content, room=stream.room, created_at=utc_now())
     db.add(row)
     db.commit()
     db.refresh(row)

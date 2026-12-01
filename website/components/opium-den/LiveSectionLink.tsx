@@ -31,7 +31,7 @@ export default function LiveSectionLink() {
           Live from the den
         </span>
         <span className="mt-0.5 block text-sm text-den-muted">dj sets, live and recorded, with their chat</span>
-        <LiveStatus status={status} className="mt-2 text-[11px]" />
+        <LiveStatus streams={status?.streams ?? []} className="mt-2 text-[11px]" />
       </div>
       <span className="shrink-0 text-xl text-den-accent transition-transform group-hover:translate-x-1" aria-hidden="true">
         &rarr;

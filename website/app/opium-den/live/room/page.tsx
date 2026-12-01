@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import LiveRoom from "@/components/opium-den/LiveRoom";
 import { DEFAULT_PREVIEW_IMAGE, pageMetadata } from "@/lib/siteMetadata";
 
@@ -9,11 +10,17 @@ export const metadata = pageMetadata({
 });
 
 /**
- * the opium den's live room: the stream and its chat, the live stream's full view. the
- * frame comes from app/opium-den/layout.tsx, the player from the root layout.
+ * the opium den's live rooms: a stream and its chat, the live stream's full view, picked
+ * by ?room= (a static page that reads the query on the client). the frame comes from
+ * app/opium-den/layout.tsx, the player from the root layout.
  *
  * @returns {JSX.Element} the live room page.
  */
 export default function LiveRoomPage() {
-  return <LiveRoom />;
+  // useSearchParams needs a suspense boundary in a static export
+  return (
+    <Suspense>
+      <LiveRoom />
+    </Suspense>
+  );
 }

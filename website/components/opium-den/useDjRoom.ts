@@ -22,44 +22,46 @@ export type DjRoomPresence = {
 };
 
 /**
- * keeps you in the live room while you're in it: checks in with your chat name and look
+ * keeps you in a live room while you're in it: checks in with your chat name and look
  * right away and every 15 s while the tab's visible (straight away again when it comes
  * back), and leaves when you stop being in (or the page closes). while the tab's hidden
  * (a locked phone) it doesn't check in; the stream itself keeps you in on the pi while it
  * plays (djLiveTrack). each check-in is saved on the pi for the set's replay. if the pi won't take you
  * as you are, it stops and says why, until the name or look changes.
  *
+ * @param {string | null} room - the room's name, null for none (you're in no room).
  * @param {string} nickname - your chat name.
  * @param {DjRoomLook} look - the character or photo you picked.
- * @param {boolean} active - you're in: the room's open on screen, or you're listening live. needs a name too.
+ * @param {boolean} active - you're in: the room's open on screen, or you're listening to it. needs a name too.
  * @returns {DjRoomPresence} who's in the room, the last error, and why you were turned away if you were.
  *
  * Side effects: posts check-ins to the pi, and a leave when you stop being in and when the page hides.
  */
-export function useDjRoom(nickname: string, look: DjRoomLook, active: boolean): DjRoomPresence {
-  const [people, setPeople] = useState<DjRoomPerson[] | null>(null);
+export function useDjRoom(room: string | null, nickname: string, look: DjRoomLook, active: boolean): DjRoomPresence {
+  // tagged with their room, so going to another room never shows the last one's crowd
+  const [people, setPeople] = useState<{ room: string; people: DjRoomPerson[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [turnedAway, setTurnedAway] = useState<{ as: string; reason: string } | null>(null);
-  const checkingIn = active && Boolean(nickname);
+  const checkingIn = active && Boolean(nickname) && room !== null;
   // the look as a string, so a new object with the same pick doesn't restart the check-ins
   const lookKey = JSON.stringify(look);
-  const asKey = `${nickname}|${lookKey}`;
+  const asKey = `${room}|${nickname}|${lookKey}`;
 
   useEffect(() => {
-    if (!checkingIn) return;
+    if (!checkingIn || room === null) return;
     const lookNow = JSON.parse(lookKey) as DjRoomLook;
     let stopped = false;
     const checkIn = async () => {
       try {
-        const room = await checkInDjRoom(nickname, chatOwnerKey(), lookNow);
+        const inRoom = await checkInDjRoom(room, nickname, chatOwnerKey(), lookNow);
         if (stopped) return;
-        setPeople(room);
+        setPeople({ room, people: inRoom });
         setError(null);
       } catch (err) {
         if (stopped) return;
         if (err instanceof ChatNameTakenError) {
           stopped = true;
-          setTurnedAway({ as: `${nickname}|${lookKey}`, reason: err.message });
+          setTurnedAway({ as: `${room}|${nickname}|${lookKey}`, reason: err.message });
           return;
         }
         setError((err as Error).message);
@@ -76,21 +78,22 @@ export function useDjRoom(nickname: string, look: DjRoomLook, active: boolean): 
       clearInterval(timer);
       document.removeEventListener("visibilitychange", checkInIfVisible);
     };
-  }, [checkingIn, nickname, lookKey]);
+  }, [checkingIn, room, nickname, lookKey]);
 
-  // leaving only when you stop being in, not on a name or look change, so a leave can't land after the new check-in
+  // leaving only when you stop being in (or go to another room), not on a name or look
+  // change, so a leave can't land after the new check-in
   useEffect(() => {
-    if (!checkingIn) return;
-    const leave = () => leaveDjRoom(chatOwnerKey());
+    if (!checkingIn || room === null) return;
+    const leave = () => leaveDjRoom(room, chatOwnerKey());
     window.addEventListener("pagehide", leave);
     return () => {
       window.removeEventListener("pagehide", leave);
       leave();
     };
-  }, [checkingIn]);
+  }, [checkingIn, room]);
 
   return {
-    people: checkingIn ? people : null,
+    people: checkingIn && people?.room === room ? people.people : null,
     error: checkingIn ? error : null,
     turnedAway: turnedAway?.as === asKey ? turnedAway.reason : null,
   };

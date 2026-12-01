@@ -1,7 +1,8 @@
 """
-Who's in the opium den's live room right now, kept in memory.
+Who's in each of the opium den's live rooms right now, kept in memory.
 
-The room's only open while the stream's live. Each browser is keyed by its hashed owner
+Every dj on air has their own room (app/dj_stream.py's LiveStream holds it as `people`),
+and a room's only open while its stream's live. Each browser is keyed by its hashed owner
 key (the secret key the chat uses, see routers/dj_chat.py), which is also its listener
 id. It comes in with its chat name and look, either from the room's page (a check-in) or
 from its stream starting (the /dj/live relay checks it in from the name and look on the
@@ -10,8 +11,8 @@ keeps playing: the relay touches it every few seconds while the audio flows, so 
 listening with their phone locked or on another page is still in. Anyone heard from
 neither way for PRESENCE_TIMEOUT_S has stepped out. Someone who stepped out is remembered
 for FORGET_AFTER_S, so their stream starting up again (play on the lock screen, say)
-brings them back as they were. The room empties when the set ends, and a backend restart
-empties it too (everyone reappears on their next check-in or stream touch).
+brings them back as they were. A room empties when its set ends, and a backend restart
+empties them all too (everyone reappears on their next check-in or stream touch).
 
 Each person has an avatar number, unique in the room. Numbers below ROOM_CHARACTER_COUNT
 are the site's dancing characters: someone can ask for a free one, or gets the lowest
@@ -117,7 +118,7 @@ def hash_key(owner_key: str) -> str:
 
 
 class LiveRoom:
-    """The people in the live room, and those who stepped out a little while ago, by hashed owner key."""
+    """The people in one live room, and those who stepped out a little while ago, by hashed owner key."""
 
     def __init__(self) -> None:
         """Starts empty."""
@@ -346,7 +347,3 @@ class LiveRoom:
         self._sweep(now)
         here = [person for person in self._people.values() if person.is_here(now)]
         return sorted(here, key=lambda person: person.joined_seq)
-
-
-# the one room, shared by every request
-live_room = LiveRoom()

@@ -8,10 +8,12 @@ The opium den is the music section. It has two parts sharing one layout and look
   and share, still to come), a link over to the live section, and a list of outside radio
   and sets worth listening to.
 - **The live section**, everything DJ, under `/opium-den/live`:
-  - `/opium-den/live`: the section's front page. The live monitor (the way into the room, with
-    the live alerts signup) and every past set.
-  - `/opium-den/live/room`: the live room, the live stream's full view. The stream, how
-    long it's been on, who's listening, and a chat.
+  - `/opium-den/live`: the section's front page. A live monitor for each DJ on air (the
+    way into their room, with the live alerts signup) and every past set.
+  - `/opium-den/live/room?room=<room>`: a live room, a live stream's full view. The
+    stream, how long it's been on, who's listening, and a chat. Several DJs can be on at
+    once, each in their own room (`room` is their mount: `live` for Tyler, their handle for
+    anyone else). Without `?room=` it's the only room on air, or a list to pick from.
   - `/opium-den/live/set?id=<set id>`: a past set's full view, with its waveform and its
     chat replaying as it plays.
   - `/opium-den/live/alerts`: signing up for an email when we go live (any DJ), and where
@@ -82,12 +84,13 @@ and every session is recorded and shows up here as a past set once it ends. The 
 (rekordbox, butt, icecast, recording) is in `pi/docs/services/dj-stream.md`.
 
 **DJs**: the den is where it's live from, and everyone who plays is a DJ, Tyler included,
-one at a time (DJs below). Whoever's on (`dj` on the status and the set, `DjGuest` in
+and several can be on at once, each in their own live room (DJs below). Whoever's on (`dj` on the status and the set, `DjGuest` in
 `djApi.ts`) is named wherever they show, and where there's room the name links to their page
 (`DjLink`). Only sets from before Tyler had a DJ profile can have no DJ, and those show no
 name:
 
-- the status line (`LiveStatus`): "Live now · Tracepoint on the decks · on air for ..."
+- the status line (`LiveStatus`): "Live now · Tracepoint on the decks · on air for ...",
+  or with several on, "Live now · 2 rooms live: Tracepoint, Tyler · 4 listening"
 - the live monitor's readout: "dj Tracepoint", linked
 - set rows and the set page's header line, first and linked: "Tracepoint · Nov 18, ..."
   (not on a DJ's own page, where every set is theirs)
@@ -102,16 +105,17 @@ linking to their page, with the way in for new ones: "Ask to join or log in" (th
 and the setup guide.
 
 - **Header**: an "Opium Den" back link, "Live from the den." and a line on what it is.
-- **Live monitor** (`LiveHero`): the way into the room.
+- **Live monitors** (`LiveHero`, one per DJ on air, stacked, from `status.streams`; one
+  off-air monitor when nobody is): each the way into its room.
   A header reads out the stream in mono: "On air" with a blinking dot, when it started,
   how long it's been going (ticking every second, `useNow`), and how many are listening
   (only once someone is), with the set's cover once one's uploaded. Then a red **Listen**
-  button and **Enter the room**, which goes to `/opium-den/live/room`. Only people in the
+  button and **Enter the room**, which goes to that stream's room (`liveRoomPath`). Only people in the
   room can listen (Live Room below). With a name and look saved in this browser, Listen
   plays right there and that's you in the room; without one, it takes you to the room's
   way in, and coming in starts it. Under that, chart paper (`LiveTrace`) with the set so far traced
   from the left edge to the pen, which is "now": its sound, measured by the Pi as it
-  streams (`GET /dj/live/trace`, polled every 10 s), drawn with the same mirrored bars as a
+  streams (`GET /dj/live/trace?room=`, polled every 10 s), drawn with the same mirrored bars as a
   finished set (`WaveBars`) and as far across as the levels cover. A tick along the top
   marks each chat message, and the latest three are pinned on where they were said, each
   in its own lane (one on phones). The room's chat is polled every 15 s. Both are only
@@ -168,9 +172,17 @@ room ("Enter the room" while live, "The room" off air).
 
 ## Live Room
 
-`/opium-den/live/room`, laid out like a stream page: the live stream's full view. It's a
-link of its own, so it can be sent around when Tyler goes live, and it's where the live
-alert emails point.
+`/opium-den/live/room?room=<room>`, laid out like a stream page: a live stream's full view.
+It's a link of its own, so it can be sent around when someone goes live, and it's where
+the live alert emails point (the sender's room).
+
+- **Which room** (`pickRoom` in `LiveRoom`): `?room=`, or without it, the only room on air.
+  With several on and none picked, the page is "Live rooms" and a list to pick from
+  (`LiveRoomList`: each room's cover, DJ and status line, the whole row a link). With
+  nobody on and none picked, it's the off-air paper with the alerts signup. Inside a
+  room, any other rooms on air are listed under "Also live", above the stage. Everything
+  below is per room: its stream, stage, people and chat (`useRoomPoll` fetches per room and
+  never shows one room's answer in another).
 
 - **Layout**: built around the people in it and the chat. The room is exactly one screen tall (less the player
   bar when a past set's playing, via the `--den-bar-clearance` variable `PlayerBar` sets on
@@ -222,12 +234,13 @@ alert emails point.
     lane on a stem, and newer bubbles draw over older ones. Bubbles near the stage's edges
     hang to the inside. The layer doesn't take clicks.
   - **Coming and going** (`useDjRoom`, run by `DenPlayerProvider` so it outlives the
-    page): you're in while the room's open on screen during a set, and while you're
-    listening live from anywhere on the site, so minimizing the room or browsing elsewhere
-    keeps you on the stage. While you're in it checks in with the Pi (`POST /dj/room`)
+    page): you're in one room at a time: the room open on screen during its set, or else
+    the room whose stream you're listening to from anywhere on the site (the track's
+    `liveRoom`), so minimizing the room or browsing elsewhere keeps you on its stage. Going
+    to another room leaves the first. While you're in it checks in with the Pi (`POST /dj/room`)
     with your name, look and the chat's browser key every 15 s while the tab's visible, and
     straight away when it's shown again, and gets everyone back.
-  - **The stream brings you in** (`djLiveTrack`, `useListenerId`): its url carries your
+  - **The stream brings you in** (`djLiveTrack`, `useListenerId`): its url carries its room, your
     listener id (the sha256 of the chat's browser key, worked out as the site loads, the
     same as the Pi's, so the key itself never goes in a url) and your name and look. The
     Pi checks you in from those as it starts and keeps you in for as long as the audio
@@ -238,11 +251,11 @@ alert emails point.
     it won't play, and the site takes you to the room's way in to pick another.
   - Stopping being in (closing the room without listening, pausing or closing the player
     elsewhere, closing the page) sends a leave (`POST /dj/room/leave`, `keepalive`);
-    otherwise the Pi drops anyone it hasn't heard from either way in 40 s. The room
-    empties when the set ends. Every stay is saved on the Pi for the set's replay. Backend
+    otherwise the Pi drops anyone it hasn't heard from either way in 40 s. A room
+    empties when its set ends. Every stay is saved on the Pi for the set's replay. Backend
     side: `pi/docs/api.md#dj-stream`.
-- **Chat** (`LiveChat`): anyone can read it: the last few hours of messages, so the last
-  set's chat stays up for a while. It follows new messages unless you've scrolled up to
+- **Chat** (`LiveChat`): each room's own. Anyone can read it: the room's last few hours of
+  messages, so its last set's chat stays up for a while. It follows new messages unless you've scrolled up to
   read, and scrolling it doesn't drag the page. Sending only works while the stream's live;
   off air the message box is swapped for the live alerts signup, the header says it opens
   with the next set, and an empty room points to the past sets.
@@ -338,8 +351,8 @@ The pages:
   first tab without one). All four stay mounted while hidden, so an unsaved edit on one
   survives flipping to another. The cards are the DJ admin page's, in the den's look
   (`UiLookProvider value="den"`, see `website/docs/ADMIN.md`):
-  - **Go live**: whether they're on air, someone else is (one DJ at a time, so they wait),
-    or nobody is; while they're on air the "On air now" card for the live set's cover; live
+  - **Go live**: whether they're on air (with a link to their own room), others are (they
+    can go on too, in a room of their own), or nobody is; while they're on air the "On air now" card for the live set's cover; live
     alerts (`GuestAlertsPanel`: how many it'll go to, and the form, usable only while
     they're on air, once per set, which the backend enforces), shown once they've played;
     and "Your stream setup" (`GuestStreamCard`): the shared Tailscale invite (or that it's
@@ -464,7 +477,8 @@ along the bottom of every other page.
   again reconnects at the live edge. A full page reload stops it.
 - **Tracks** (`PlayerTrack`, built by `djSetTrack` and `djLiveTrack` in `djApi.ts`) carry
   their full view's link (`href`) and cover thumbnail (`artSrc`) along with the title and
-  audio url. The stream is always the one track id (`LIVE_TRACK_ID`), whatever set's on.
+  audio url. A live room's stream is always the one track id (`djLiveTrackId(room)`),
+  whatever set's on, and carries its room (`liveRoom`, null for a set).
 - **Lock screen**: it sets the media session, so phones show the title, the cover (the
   site's icon without one), play/pause, skip back/forward and a scrubber (position state).
   Recorded sets only; the stream gets play/pause.
@@ -512,7 +526,7 @@ along the bottom of every other page.
 | `website/components/opium-den/DenPlayerProvider.tsx` | The site's shared player (`useDenPlayer`), the player bar, `useCoverPlayerBar` and `useMinimizePlayer` for full views, and your place in the live room (`useDenRoom`, `listenLive`, `useOpenRoom`) |
 | `website/components/opium-den/LiveSectionLink.tsx` | The den's link over to the live section, with the live status |
 | `website/components/opium-den/DjBooth.tsx` | The live section: the stats, and wires the live monitor and set list to the shared player |
-| `website/components/opium-den/LiveHero.tsx` | The section's live monitor, the way into the room: the on air readout, buttons and time axis |
+| `website/components/opium-den/LiveHero.tsx` | A live monitor on the section (one per DJ on air), the way into their room: the on air readout, buttons and time axis |
 | `website/components/opium-den/LiveTrace.tsx` | The monitor's chart paper: the set so far traced with the room's chat, the latest messages pinned on; and the live room's stage (`LiveRoomStage`) |
 | `website/components/opium-den/RoomEntry.tsx` | The live room's way in: name, character picker, picture upload |
 | `website/components/opium-den/RoomAvatar.tsx` | How someone looks in the room: their character or their picture |
@@ -520,8 +534,10 @@ along the bottom of every other page.
 | `website/components/opium-den/useRoomLook.ts` | Remembers the character or picture you picked, in this browser |
 | `website/app/admin/RoomPhotosPanel.tsx` | The DJ admin page's list of uploaded room pictures, with Remove |
 | `website/components/opium-den/RoomPeople.tsx` | The live room's people, live and replayed: characters, name tags, chat bubbles, who was in at a point in a set |
-| `website/components/opium-den/LiveStatus.tsx` | The "Live now / Off air" line, shared by the den's link and the room |
-| `website/components/opium-den/LiveRoom.tsx` | The live room: header and chat |
+| `website/components/opium-den/LiveStatus.tsx` | The "Live now / Off air" line for one stream or several, shared by the den's link, the room and the room list |
+| `website/components/opium-den/LiveRoom.tsx` | A live room: which room, header, stage and chat |
+| `website/components/opium-den/LiveRoomList.tsx` | Live rooms to go into: the picker when several are on, and "Also live" |
+| `website/components/opium-den/useRoomPoll.ts` | Polls something per live room (chat, trace, who's in), never mixing rooms |
 | `website/components/opium-den/LiveChat.tsx` | The room's chat panel: messages, message box, name change |
 | `website/components/opium-den/SetList.tsx` | Every past set, to scale, with the half-hour ruler |
 | `website/components/opium-den/SetTrace.tsx` | One set's waveform drawn to scale in the list, with its chat ticks; a seek bar |
@@ -544,8 +560,8 @@ along the bottom of every other page.
 | `website/lib/useScrub.ts` | Holds a slider's drag position and commits it on release |
 | `website/lib/usePoll.ts` | Fetch now and every so often while the tab's visible; used by the hooks below and the room's status |
 | `website/components/opium-den/useDjStream.ts` | Polls `/dj/status` and `/dj/sets` for the live section |
-| `website/components/opium-den/useDjChat.ts` | Polls `/dj/chat`, sends messages, remembers the nickname and the browser's key |
-| `website/components/opium-den/useDjRoom.ts` | Keeps you in the live room (check-ins to `/dj/room`) while you're in, and gets who's in it |
+| `website/components/opium-den/useDjChat.ts` | Polls a room's `/dj/chat`, sends messages, remembers the nickname and the browser's key |
+| `website/components/opium-den/useDjRoom.ts` | Keeps you in a live room (check-ins to `/dj/room`) while you're in, and gets who's in it |
 | `website/components/opium-den/useListenerId.ts` | This browser's listener id for the live stream's url (the sha256 of its chat key) |
 | `website/components/opium-den/AlertSignup.tsx` | The live alerts signup: a link that opens an email box |
 | `website/components/opium-den/AlertsLanding.tsx` | The alerts page: unsubscribes from an email's link, or the signup |

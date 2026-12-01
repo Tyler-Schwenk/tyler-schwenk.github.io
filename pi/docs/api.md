@@ -344,9 +344,12 @@ numbers are from its last report. `volumes[].kind` is `filesystem`, `swap`, `unm
 
 ### DJ stream
 
-butt on the DJ laptop sends to icecast on fart-pi (Tyler to `/live`, each DJ to their
-own mount). The backend watches icecast, records each session into `dj_sets` (mp3s in
-`DJ_SETS_DIR`), and relays the stream publicly. Sets under 2 minutes are thrown away. All
+butt on a DJ's laptop sends to icecast on fart-pi (Tyler to `/live`, each DJ to their
+own mount). Several DJs can be on air at once, each in their own **live room**, named for
+their mount without the slash (`live`, `tracepoint`). The backend watches icecast, records
+each session into `dj_sets` (mp3s in `DJ_SETS_DIR`, named `<start time>_<room>.mp3`, the set's
+`room` kept on its row), and relays each room's stream publicly. Every live endpoint below
+takes the room it's about (`room`), and only works while that room's on air. Sets under 2 minutes are thrown away. All
 times are naive UTC. Operations side: `pi/docs/services/dj-stream.md`; the page:
 `website/docs/OPIUM_DEN.md`.
 
@@ -371,22 +374,24 @@ once it ends. A private set's cover is sent `Cache-Control: private, no-store` s
 never keeps it.
 
 **Status and live relay.**
-- `GET /dj/status` is refreshed every 3 s from icecast, so it's cheap to poll. `started_at` is
-  when butt connected. `set_id` and `image_id` are the set being recorded and its cover (null
-  when nothing's recording). `dj` is the DJ on air (Tyler's profile for `/live`), null if the
-  set has none.
-- `GET /dj/live?listener=<id>&name=<name>&avatar=<n>` (or `&photo=<id>` for a picture) is the
-  endless `audio/mpeg` stream from whichever mount is live. Only for someone in the live room,
-  and the url is what brings them in: `listener` is the sha256 hex of the browser's chat
+- `GET /dj/status` is refreshed every 3 s from icecast, so it's cheap to poll: `live` (anyone's
+  on), `listeners` (every room together), and `streams`, one per live room, the earliest to go
+  live first. Each has `room`; `started_at`, when butt connected; `listeners`; `set_id` and
+  `image_id`, the set being recorded and its cover (null for the moment before it starts
+  recording); and `dj`, the DJ on air (Tyler's profile for `/live`), null without one.
+- `GET /dj/live?room=<room>&listener=<id>&name=<name>&avatar=<n>` (or `&photo=<id>` for a
+  picture) is the endless `audio/mpeg` stream of that room's mount. Only for someone in that
+  room, and the url is what brings them in: `listener` is the sha256 hex of the browser's chat
   `owner_key` (the site works it out, so the secret key never goes in a url), and `name` and
   `avatar`/`photo` are the name and look they picked. It checks them in as it starts and keeps
   them in while it plays (Live room people below). `403` with no listener, name or look, or
-  when someone else has the name this set (the detail says which); `503` when off air, when 25
-  people are already listening, or when icecast won't serve it.
-- `GET /dj/live/trace` is the live set's loudness so far, one 0 to 1 level a second, squeezed to
+  when someone else has the name this set (the detail says which); `503` when the room's off
+  air, when 25 people are already listening (across every room: it's the Pi's upload that's
+  shared), or when icecast won't serve it.
+- `GET /dj/live/trace?room=<room>` is that room's set's loudness so far, one 0 to 1 level a second, squeezed to
   at most 600 bars (`MAX_TRACE_BARS`) once the set is longer, so `interval_s` grows with it.
-  Measured by a second ffmpeg on the stream (`app/dj_live_meter.py`). Off air it's
-  `{live: false, interval_s: 0, peaks: []}`.
+  Measured by a second ffmpeg on the stream (`app/dj_live_meter.py`), one per live room. Off
+  air it's `{live: false, interval_s: 0, peaks: []}`.
 
 **Recorded sets.**
 - `GET /dj/sets` lists finished sets only, newest first (public ones only, unless logged in;
@@ -400,11 +405,14 @@ never keeps it.
   `500` if ffmpeg can't read the mp3 (`app/dj_waveform.py`).
 - Deleting a set removes its mp3, waveform and cover. Its chat stays in `dj_chat_messages`.
 
-**Replaying chat and people.** There's no stored link between a message and a set. A set's chat
-is every message sent between its `started_at` and `ended_at` plus `LISTENER_LAG_S` (8 s),
+**Replaying chat and people.** Messages and stays carry their live room, not their set. A set's
+chat is every message sent in its room between its `started_at` and `ended_at` plus
+`LISTENER_LAG_S` (8 s),
 because listeners hear the stream a few seconds behind the decks. `offset_s` is the send time
 less the set's start less that lag, kept between 0 and `duration_s`. `GET /dj/sets/{id}/people`
-uses the `dj_room_visits` rows overlapping the set, placed on the timeline the same way. A
+uses the `dj_room_visits` rows in its room overlapping the set, placed on the timeline the same
+way. Rows from when there was one room have no room and count for any set, and sets from then
+(no room) take every room's. A
 stay's end is pushed 15 s past its last check-in (`ROOM_CHECK_IN_INTERVAL_S`). Someone who left
 and came back, or changed name or look, has one stay each. Sets recorded before stays were
 saved get one stay per person who chatted instead (names matched ignoring case).
@@ -471,25 +479,29 @@ up end to end: `pi/docs/services/dj-stream.md#djs`.
   password is their stream password. Public on purpose: the passwords are random 128-bit
   values, so asking it is no better than guessing. `/live` never comes here.
 
-**Live room chat** (`app/routers/dj_chat.py`). Anonymous like the Public Square: a nickname, no
-account, no IP stored. The room polls `GET /dj/chat` every 3 s and gets the latest 100
-messages from the last 6 hours (`MAX_CHAT_MESSAGES`, `CHAT_HISTORY_WINDOW`), readable off air
-too. Older ones are only reachable per set. Sending (`POST /dj/chat`) only works while live
-(`409` off air).
+**Live room chat** (`app/routers/dj_chat.py`). Each live room has its own. Anonymous like the
+Public Square: a nickname, no account, no IP stored. The room polls `GET /dj/chat?room=<room>`
+every 3 s and gets its latest 100 messages from the last 6 hours (`MAX_CHAT_MESSAGES`,
+`CHAT_HISTORY_WINDOW`), readable off air too. Older ones are only reachable per set. Sending
+(`POST /dj/chat`, with `room` in the body) only works while that room's live (`409` off air).
 - Nickname and message are squashed onto one line and trimmed, then the nickname must be 1 to
   24 characters and the message 1 to 280.
 - **One person per name per set.** `owner_key` is a random secret the browser makes once and
   keeps (16 to 128 characters). The first message under a name during a live session claims it
   for that key in `dj_chat_names` (session start time, lowercased name, sha256 of the key,
   never the key). Anyone else sending that name this session gets `403`. A session is the
-  watcher's `started_at`, so the next set (or a butt reconnect) starts with every name free,
-  and the first claim in it deletes the previous session's. If icecast gives no readable start
+  room's stream's `started_at`, so each live room holds its own names, the next set (or a butt
+  reconnect) starts with every name free, and claims from sessions no longer on air are
+  deleted along the way. If icecast gives no readable start
   time, names aren't checked at all, and that's logged as a warning.
 
-**Live room people** (`app/routers/dj_room.py`, `app/dj_room.py`). Who's standing on the
-stage, only while the stream is live. The current list is in memory, so a restart empties it
-until everyone's next check-in, and it empties when a set ends. Each stay is also saved in
-`dj_room_visits` (and `dj_room_visit_photos` for people standing in as a picture).
+**Live room people** (`app/routers/dj_room.py`, `app/dj_room.py`). Who's standing on each live
+room's stage, only while its stream is live. Every request names its room (`?room=` on
+`GET /dj/room`, `room` in the body of `POST /dj/room` and `/leave`); someone's in one room at a
+time as far as the site goes, but each room's list is its own. A room's list is in memory
+(on its stream, `LiveStream.people`), so a restart empties it until everyone's next check-in,
+and it empties when its set ends. Each stay is also saved in `dj_room_visits` with its room
+(and `dj_room_visit_photos` for people standing in as a picture).
 - The room is keyed by the hashed `owner_key`, which is also the stream's listener id. Someone
   comes in either from the room's page (`POST /dj/room`, every 15 s while it's visible) or from
   their stream starting (`GET /dj/live`, from the name and look on its url), and stays in while
@@ -515,10 +527,10 @@ until everyone's next check-in, and it empties when a set ends. Each stay is als
 - Names are one per person in the room ignoring case, and a check-in also claims the name for
   the set like a first chat message, so `403` also covers a name used in this set's chat.
   Coming in or changing name or look starts a new stay.
-- `POST /dj/room/leave` ends the stay right away (sent when they stop being in, or the page
-  closes), `204` either way. They're still remembered, so a stream that's somehow still
+- `POST /dj/room/leave` ends the stay in that room right away (sent when they stop being in,
+  go to another room, or the page closes), `204` either way. They're still remembered, so a stream that's somehow still
   playing brings them back.
-- Pictures (`POST /dj/room/photos`, only while live, max 15 MB) belong to the browser's
+- Pictures (`POST /dj/room/photos`, only while someone's live, max 15 MB) belong to the browser's
   `owner_key`: only that browser can come in as one. Admin lists the latest 200 and deletes one:
   it drops off whoever's standing in as it (their next check-in gets `403`), out of every
   replay (those stays show their character number), and off the disk.
@@ -533,9 +545,11 @@ live, to `dj_alert_subscribers`. Setup: `pi/docs/services/dj-stream.md#live-aler
   the ones they follow. The admin's list (`GET /dj/alerts/subscribers`) has `all_djs` and
   `followed_dj_ids`, and removes anyone who shouldn't be there. DJs only ever see the count
   (`GET /dj/alerts/audience`), never who.
-- Who an alert's for: the DJ on air, or before anyone is, the sender's own DJ profile. It
-  goes to everyone on for all DJs plus that DJ's followers, and the audience count is the
-  same set.
+- What an alert's about: the sender's own live set if they're on air, or for the admin when
+  he isn't, the earliest set on air; with nobody on, the sender's own DJ profile. It goes to
+  everyone on for all DJs plus that set's DJ's followers (the audience count is the same set),
+  and its "Join the room" link is that set's live room (`/opium-den/live/room?room=<room>`;
+  the plain room page with nobody on).
 - Nothing sends automatically. `POST /dj/alerts/send` (admin or DJ) emails those
   subscribers. A DJ can only send while their own set is recording and once per set
   (`dj_set_guests.alert_sent_at`, marked as the send starts and cleared if the mail server
@@ -546,7 +560,7 @@ live, to `dj_alert_subscribers`. Setup: `pi/docs/services/dj-stream.md#live-aler
   their own `multipart/alternative` copy (`app/dj_alert_email.py`) with `List-Unsubscribe` and
   `List-Unsubscribe-Post` headers. Sent one at a time over one connection, 0.6 s apart
   (`SEND_INTERVAL_S`), and the request waits for all of them.
-- If a set is recording, the subject and body first become its title and description (a blank
+- If the set it's about is recording, the subject and body first become its title and description (a blank
   subject leaves the title alone), whatever happens to the emails afterwards.
 - The unsubscribe link goes to `/opium-den/live/alerts?unsubscribe=<token>` and that page makes
   the `POST /dj/alerts/unsubscribe?token=` call, so a mail scanner opening the link doesn't

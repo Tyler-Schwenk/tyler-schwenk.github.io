@@ -6,6 +6,7 @@ there as a past set. Streaming starts by itself when there's sound and stops aft
 silence, so practicing is all it takes to go live. The den is where it's live from, and
 everyone who plays is a DJ there, Tyler included: anyone else asks to join on the site,
 Tyler approves them, and they get their own login, stream and page (see DJs below).
+Several DJs can be on air at once, each in their own live room (see Live rooms below).
 
 ## How it fits together
 
@@ -14,12 +15,12 @@ rekordbox (DDJ-400 master, also sent to the laptop's own output by PC MASTER OUT
   -> butt on the laptop: captures that output, mp3 320 kbps, auto start/stop on signal
   -> icecast on fart-pi (dj-stream-icecast, host port 8010, LAN + tailnet only)
      tyler sends to /live (his password, in icecast's config), each dj to their own
-     mount (icecast asks the backend whether their password's right); one at a time
-  -> website backend (website-backend-api):
-       - polls icecast's status every 3 s -> GET /dj/status (and whose mount is live)
-       - while live, ffmpeg copies the stream to /mnt/ssd/dj-sets/<start time>.mp3
-       - while live, a second ffmpeg (the meter) measures its loudness -> GET /dj/live/trace
-       - relays the stream to listeners, bringing each into the live room -> GET /dj/live?listener=&name=&avatar= (through the existing tunnel)
+     mount (icecast asks the backend whether their password's right); up to 4 at once
+  -> website backend (website-backend-api), for each mount that's live (its live room):
+       - polls icecast's status every 3 s -> GET /dj/status (every live room, whose it is)
+       - ffmpeg copies the stream to /mnt/ssd/dj-sets/<start time>_<room>.mp3
+       - a second ffmpeg (the meter) measures its loudness -> GET /dj/live/trace?room=
+       - relays the stream to listeners, bringing each into its live room -> GET /dj/live?room=&listener=&name=&avatar= (through the existing tunnel)
        - serves finished sets -> GET /dj/sets, GET /dj/sets/{id}/audio
        - works out each finished set's waveform (ffmpeg) -> GET /dj/sets/{id}/waveform
        - keeps the room's chat, replayed per set -> GET /dj/sets/{id}/chat
@@ -27,8 +28,8 @@ rekordbox (DDJ-400 master, also sent to the laptop's own output by PC MASTER OUT
        - keeps each set's cover image -> PUT/GET /dj/sets/{id}/image
        - keeps the live alerts list, and emails it when the admin (or a dj) sends one -> /dj/alerts
        - djs: sign-ups, approval, logins, profiles, photos, stream passwords -> /dj/guests
-  -> the live section (/opium-den/live): past sets, and the way into the live room
-     (/opium-den/live/room), which has the stream, a character for everyone in the
+  -> the live section (/opium-den/live): past sets, and a way into each live room
+     (/opium-den/live/room?room=<room>), which has the stream, a character for everyone in the
      room (POST /dj/room) and a chat (GET/POST /dj/chat). each past set has its own page (/opium-den/live/set?id=)
      with its waveform and its chat replaying, each dj their own (/opium-den/live/dj?name=),
      and djs have their booth (/opium-den/live/booth)
@@ -49,16 +50,16 @@ problem, the fallback is moving icecast to a small VPS and having the laptop sen
 |---|---|
 | `pi/services/dj-stream/docker-compose.yml` | The icecast container, on the backend's docker network |
 | `pi/services/dj-stream/Dockerfile` | Debian's `icecast2` package, run as the `icecast2` user |
-| `pi/services/dj-stream/icecast.xml.template` | Icecast config: `/live` with Tyler's password, every other mount checked with the backend; passwords filled in at start |
+| `pi/services/dj-stream/icecast.xml.template` | Icecast config: up to 4 sources at once, `/live` with Tyler's password, every other mount checked with the backend; passwords filled in at start |
 | `pi/services/dj-stream/entrypoint.sh` | Checks the passwords are hex, writes the config to `/tmp`, starts icecast |
 | `pi/services/dj-stream/.env` | `ICECAST_SOURCE_PASSWORD`, `ICECAST_ADMIN_PASSWORD` (not in git) |
-| `pi/services/website-backend/app/dj_stream.py` | The watcher: live state (and whose mount), recording, listener count |
+| `pi/services/website-backend/app/dj_stream.py` | The watcher: a `LiveStream` per live mount, each with its recording, meter, room and listener count |
 | `pi/services/website-backend/app/routers/dj.py` | The `/dj` endpoints (see `pi/docs/api.md#dj-stream`) |
 | `pi/services/website-backend/app/dj_waveform.py` | Works out and caches each set's waveform with ffmpeg |
 | `pi/services/website-backend/app/dj_live_meter.py` | The live meter: the set's loudness while it's on, for the live trace |
-| `pi/services/website-backend/app/routers/dj_chat.py` | The live room chat, `/dj/chat` (open only while live, admin can delete) |
-| `pi/services/website-backend/app/routers/dj_room.py` | Who's in the live room, `/dj/room` (check-ins and leaving, saved as visits; uploaded pictures under `DJ_SETS_DIR/room-photos`) |
-| `pi/services/website-backend/app/dj_room.py` | The live room's people, in memory: timeouts, names, characters and pictures |
+| `pi/services/website-backend/app/routers/dj_chat.py` | Each live room's chat, `/dj/chat` (open only while that room's live, admin can delete) |
+| `pi/services/website-backend/app/routers/dj_room.py` | Who's in each live room, `/dj/room` (check-ins and leaving, saved as visits; uploaded pictures under `DJ_SETS_DIR/room-photos`) |
+| `pi/services/website-backend/app/dj_room.py` | A live room's people, in memory: timeouts, names, characters and pictures |
 | `pi/services/website-backend/app/routers/dj_alerts.py` | Live alerts, `/dj/alerts`: signup, unsubscribe, and the admin's list and send |
 | `pi/services/website-backend/app/dj_alert_email.py` | What an alert email looks like, html and plain text |
 | `pi/services/website-backend/app/mailer.py` | Sends email over SMTP, one message per recipient |
@@ -73,8 +74,9 @@ problem, the fallback is moving icecast to a small VPS and having the laptop sen
 
 ## Recording
 
-- The watcher starts ffmpeg (`-c copy`, no re-encode) the first poll the mount is live, and
-  adds a `dj_sets` row with no `ended_at`.
+- The watcher starts ffmpeg (`-c copy`, no re-encode) the first poll a mount is live, and
+  adds a `dj_sets` row with no `ended_at` and the mount's room. Each live mount has its own
+  recorder, so two DJs on at once make two sets side by side.
 - When butt disconnects, icecast ends the stream, ffmpeg exits, and the row gets
   `ended_at`, `duration_s` and `size_bytes`. If icecast says it's off air while ffmpeg is
   still going, the watcher stops ffmpeg itself.
@@ -92,7 +94,7 @@ problem, the fallback is moving icecast to a small VPS and having the laptop sen
 - An mp3 at 320 kbps is about 145 MB an hour, on the SSD at `/mnt/ssd/dj-sets`.
 - Once a set's kept, the watcher works out its waveform in the background (ffmpeg decodes
   it to low-rate mono and measures each slice's loudness, a few seconds for a long set)
-  and saves it next to the mp3 as `<start time>.waveform.json`. If that fails, or the set
+  and saves it next to the mp3 as `<start time>_<room>.waveform.json`. If that fails, or the set
   is older than this, it's done on the first request for it instead.
 - While a set's on, a second ffmpeg, the live meter, listens to icecast too and prints the
   stream's loudness every second, measured the same way as the waveform (same filter,
@@ -103,12 +105,36 @@ problem, the fallback is moving icecast to a small VPS and having the laptop sen
   every 30 s, `METER_RETRY_S`), and each level is placed by its stream time plus when that
   ffmpeg started, so a restart leaves a gap instead of shifting what came after. When the
   set ends the levels are dropped: the recording's own waveform takes over.
-- The live room's chat is never thrown away. A set's chat is whatever was sent while it was
-  on air, matched by time, so the set page can replay it (see
+- The live rooms' chat is never thrown away. A set's chat is whatever was sent in its room
+  while it was on air, matched by room and time, so the set page can replay it (see
   `pi/docs/api.md#dj-stream`).
 
 Listeners hear the stream roughly 5-15 s behind the decks (butt's buffer, icecast's
-burst, the browser's buffer). The relay caps listeners at 25 (`MAX_LIVE_LISTENERS`).
+burst, the browser's buffer). The relay caps listeners at 25 (`MAX_LIVE_LISTENERS`),
+every room together, since they all share the Pi's upload.
+
+## Live rooms
+
+Every mount on air gets its own live room, named for the mount without the slash: Tyler's
+is `live`, Tommy's `tracepoint`. A room is its stream, its recording and live trace, its
+listeners, the people on its stage and its chat, all separate from any other room. On the
+site:
+
+- **The live section** (`/opium-den/live`) shows a monitor for each DJ on air (one off-air
+  monitor when nobody is), each with its own listen button and way into its room.
+- **A room's page** is `/opium-den/live/room?room=<room>`. Without `?room=` it's the only
+  room on air, a list to pick from when several are, or off air. Inside a room, any others
+  live are listed under "Also live".
+- **Listening** to one room's stream puts you in that room. Someone's in one room at a time
+  on the site: the room on screen, or else the one they're listening to.
+- **Names** are held per room per set, so the same name can be in two rooms at once.
+- **Alerts** link to the sender's own room. A DJ's alert is about their own set.
+- **Limits**: icecast takes 4 sources (`<sources>` in `icecast.xml.template`). Each one
+  uses 2 of icecast's 40 clients (the recorder and the meter); the relay's 25 listeners
+  are the rest. A fifth DJ's butt gets "too many sources connected" and keeps retrying.
+  Each room costs the Pi one more recording and one more meter ffmpeg (both light: the
+  recorder copies, the meter decodes to low-rate mono). Raising `<sources>` means
+  checking `<clients>` still covers 2 per source plus 25.
 
 ## DJs
 
@@ -179,14 +205,13 @@ Nothing about a DJ touches `dj-stream/.env` or needs a container rebuilt.
   `/live` has Tyler's password in icecast's config, so it works with the backend down, and no
   DJ password works on it. The stream password is kept as is (their booth shows it), not
   hashed; it's only good for streaming.
-- **Knowing who's on**: the watcher matches the live mount against active DJs' mounts (and
-  `/live` to Tyler's profile) and tags the set (`dj_set_guests`).
-- **One at a time**: icecast takes one source (`<sources>1</sources>`). If someone's on, the
-  other DJ's butt gets "too many sources connected" and keeps retrying, so they go on the
-  moment the first one stops. Their booth says who's on meanwhile. A hand-over between two
-  polls still makes two sets.
-- **Their booth** (`/opium-den/live/booth`), in four tabs: Go live (on air or not, or who
-  is; the live set's cover and alert; their stream setup: Tailscale invite, butt settings,
+- **Knowing who's on**: the watcher matches each live mount against active DJs' mounts (and
+  `/live` to Tyler's profile) and tags its set (`dj_set_guests`).
+- **Several at once**: someone else being on doesn't stop a DJ going live: they get their
+  own room next to the other one (Live rooms above). Their booth says who else is on. If
+  butt drops and reconnects between two polls, that's two sets in the same room.
+- **Their booth** (`/opium-den/live/booth`), in four tabs: Go live (on air or not, and who
+  else is; the live set's cover and alert; their stream setup: Tailscale invite, butt settings,
   show or renew the stream password), their sets to title, describe, cover, make private or
   delete, their page (name, bio, photo, links), and their account (email, login password).
   Website side: `website/docs/OPIUM_DEN.md#djs`. The middle part is the DJ admin
@@ -400,10 +425,12 @@ If UFW is enabled on fart-pi, let the laptop reach 8010 from the LAN:
 ## Troubleshooting
 
 **Site says off air while butt says connected**
-- `docker logs website-backend-api | grep "dj stream"`. "can't read icecast status" means
+- `docker logs website-backend-api | grep "dj stream"`. "<mount> is live, recording to"
+  says the watcher saw it. "can't read icecast status" means
   the backend can't see icecast: is `dj-stream-icecast` up, and on `website-backend_default`
   (`docker network inspect website-backend_default`)?
-- Check butt's mountpoint is exactly `live`.
+- Check butt's mountpoint is exactly `live` (or the DJ's handle). A mount that isn't an
+  active DJ's is ignored.
 
 **butt can't connect**
 - Wrong password gives a 401 in butt's log. The source password is in
@@ -412,8 +439,8 @@ If UFW is enabled on fart-pi, let the laptop reach 8010 from the LAN:
 - Icecast's own logs: `docker exec dj-stream-icecast cat /var/log/icecast2/error.log`.
 
 **A DJ's butt can't connect**
-- "too many sources connected" in butt's log: someone else is on air. It keeps retrying
-  and gets on once they stop.
+- "too many sources connected" in butt's log: 4 DJs are already on air (icecast's
+  `<sources>`). It keeps retrying and gets on once one of them stops.
 - A 401: their stream password or mountpoint is wrong (the mountpoint is just their handle,
   no slash; the password is the stream one from their booth, not their login), or their
   login's turned off. `docker logs website-backend-api | grep "dj DJs"` says "turned away

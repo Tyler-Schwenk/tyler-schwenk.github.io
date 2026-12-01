@@ -12,11 +12,12 @@
     <admin>admin@localhost</admin>
 
     <limits>
-        <!-- the backend's recorder and live meter, plus its relay, which caps listeners itself -->
+        <!-- the backend's recorder and live meter for each source (2 x 4), plus its relay,
+             which caps listeners at 25 across every room itself -->
         <clients>40</clients>
-        <!-- one dj on air at a time. a second butt gets "too many sources connected"
-             and keeps retrying, so it goes on as soon as the first one's done -->
-        <sources>1</sources>
+        <!-- djs on air at once, each in their own live room. a fifth butt gets "too many
+             sources connected" and keeps retrying, so it goes on as soon as a slot frees -->
+        <sources>4</sources>
         <queue-size>524288</queue-size>
         <client-timeout>30</client-timeout>
         <header-timeout>15</header-timeout>

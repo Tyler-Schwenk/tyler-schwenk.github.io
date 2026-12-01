@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { djLiveTrack, LIVE_ROOM_PATH, LIVE_TRACK_ID, type DjRoomLook, type DjStreamStatus } from "@/app/opium-den/djApi";
+import { djLiveTrack, liveRoomPath, type DjLiveStream, type DjRoomLook } from "@/app/opium-den/djApi";
 import { useAudioPlayer, type AudioPlayer } from "@/components/opium-den/useAudioPlayer";
 import { useChatNickname } from "@/components/opium-den/useDjChat";
 import { useDjRoom, type DjRoomPresence } from "@/components/opium-den/useDjRoom";
@@ -13,15 +13,15 @@ import PlayerBar from "./PlayerBar";
 /** a name and look to listen as, for the moment they're picked (before they're saved and read back). */
 export type ListenAs = { nickname: string; look: NonNullable<DjRoomLook> };
 
-/** the live room as the site sees it: you in it (or not), and the way to start listening. */
+/** the live room you're in as the site sees it: you in it (or not), and the way to start listening. */
 export type DenRoom = DjRoomPresence & {
   /**
-   * starts the live stream as you (your saved name and look, or `as`), straight from the
-   * tap: the stream's url brings you into the room. with no name or look yet, or one the
-   * pi turned away, it takes you to the room's way in instead, which starts it once
+   * starts a live room's stream as you (your saved name and look, or `as`), straight from
+   * the tap: the stream's url brings you into that room. with no name or look yet, or one
+   * the pi turned away, it takes you to that room's way in instead, which starts it once
    * you're in.
    */
-  listenLive: (status: DjStreamStatus | null, as?: ListenAs) => void;
+  listenLive: (stream: DjLiveStream, as?: ListenAs) => void;
 };
 
 /**
@@ -33,7 +33,7 @@ type DenPlayerContextValue = {
   setCoveredTrackId: (trackId: string | null) => void;
   hasEarlierPage: () => boolean;
   room: DenRoom;
-  setRoomOpen: (open: boolean) => void;
+  setOpenRoom: (room: string | null) => void;
 };
 
 const DenPlayerContext = createContext<DenPlayerContextValue | null>(null);
@@ -47,11 +47,12 @@ const BAR_HIDDEN_PATH_PREFIXES = ["/display", "/admin"];
  * bar along the bottom) whenever something's loaded, except while that track's own full
  * view is open (its set page, or the live room), which has the controls already.
  *
- * it also keeps you in the live room (useDjRoom) for as long as you're in it: while the
- * room's open on screen during a set, and while you're listening live from anywhere on
- * the site, so you're still on the stage with the room minimized. you need a name and a
- * look to be in, and only someone in can listen (listenLive). if the pi turns your name
- * away once you're listening (someone else has it this set), it takes you to the room to
+ * it also keeps you in a live room (useDjRoom) for as long as you're in it: while a
+ * room's open on screen during its set, or else the room whose stream you're listening to
+ * from anywhere on the site, so you're still on its stage with it minimized. several djs
+ * can be on at once, each in their own room; you're in one at a time. you need a name and
+ * a look to be in, and only someone in can listen (listenLive). if the pi turns your name
+ * away once you're listening (someone else has it this set), it takes you to that room to
  * pick another.
  *
  * @param {object} props
@@ -67,31 +68,33 @@ export default function DenPlayerProvider({ children }: { children: ReactNode })
   const router = useRouter();
   const { play } = player;
 
-  const [roomOpen, setRoomOpen] = useState(false);
+  // the live room open on screen, null when none is
+  const [openRoom, setOpenRoom] = useState<string | null>(null);
   const [nickname] = useChatNickname();
   const [look] = useRoomLook();
   const listenerId = useListenerId();
-  const liveLoaded = player.track?.id === LIVE_TRACK_ID;
-  const presence = useDjRoom(nickname, look, look !== null && (roomOpen || (liveLoaded && player.playing)));
+  const loadedRoom = player.track?.liveRoom ?? null;
+  const listeningRoom = player.playing ? loadedRoom : null;
+  const presenceRoom = openRoom ?? listeningRoom;
+  const presence = useDjRoom(presenceRoom, nickname, look, look !== null && presenceRoom !== null);
   const { turnedAway } = presence;
-  const onRoomPage = pathname.startsWith(LIVE_ROOM_PATH);
 
   const listenLive = useCallback(
-    (status: DjStreamStatus | null, as?: ListenAs) => {
+    (stream: DjLiveStream, as?: ListenAs) => {
       const listenAs = as ?? (nickname && look && turnedAway === null ? { nickname, look } : null);
       if (listenerId && listenAs) {
-        play(djLiveTrack(status, { id: listenerId, ...listenAs }));
+        play(djLiveTrack(stream, { id: listenerId, ...listenAs }));
         return;
       }
-      if (!onRoomPage) router.push(LIVE_ROOM_PATH);
+      if (openRoom !== stream.room) router.push(liveRoomPath(stream.room));
     },
-    [nickname, look, turnedAway, listenerId, play, onRoomPage, router]
+    [nickname, look, turnedAway, listenerId, play, openRoom, router]
   );
 
   // the stream won't play under a name someone else has, so send them where they can pick another
   useEffect(() => {
-    if (turnedAway !== null && liveLoaded && !onRoomPage) router.push(LIVE_ROOM_PATH);
-  }, [turnedAway, liveLoaded, onRoomPage, router]);
+    if (turnedAway !== null && openRoom === null && listeningRoom !== null) router.push(liveRoomPath(listeningRoom));
+  }, [turnedAway, openRoom, listeningRoom, router]);
 
   // once the path's changed at least once, going back stays on the site
   const firstPathRef = useRef(pathname);
@@ -102,7 +105,7 @@ export default function DenPlayerProvider({ children }: { children: ReactNode })
   const hasEarlierPage = useCallback(() => navigatedRef.current, []);
 
   return (
-    <DenPlayerContext.Provider value={{ player, setCoveredTrackId, hasEarlierPage, room: { ...presence, listenLive }, setRoomOpen }}>
+    <DenPlayerContext.Provider value={{ player, setCoveredTrackId, hasEarlierPage, room: { ...presence, listenLive }, setOpenRoom }}>
       {children}
       {!hiddenHere && !covered && <PlayerBar player={player} />}
     </DenPlayerContext.Provider>
@@ -147,7 +150,7 @@ export function useCoverPlayerBar(trackId: string | null): void {
 }
 
 /**
- * the live room: who's in it with you, and listenLive to start the stream.
+ * the live room you're in: who's in it with you, and listenLive to start a stream.
  *
  * @returns {DenRoom} the room.
  */
@@ -156,19 +159,19 @@ export function useDenRoom(): DenRoom {
 }
 
 /**
- * for the live room's page: while it's on screen and the set's on, you're in the room
+ * for a live room's page: while it's on screen and its set's on, you're in that room
  * (given a name and a look), whether or not you're listening.
  *
- * @param {boolean} open - the set's on, so the room's open.
+ * @param {string | null} room - the room on screen while its set's on, null when it's closed.
  *
- * Side effects: sets and clears the provider's room-open flag as the page mounts and unmounts.
+ * Side effects: sets and clears the provider's open room as the page mounts and unmounts.
  */
-export function useOpenRoom(open: boolean): void {
-  const { setRoomOpen } = useDenPlayerContext();
+export function useOpenRoom(room: string | null): void {
+  const { setOpenRoom } = useDenPlayerContext();
   useEffect(() => {
-    setRoomOpen(open);
-    return () => setRoomOpen(false);
-  }, [open, setRoomOpen]);
+    setOpenRoom(room);
+    return () => setOpenRoom(null);
+  }, [room, setOpenRoom]);
 }
 
 /**

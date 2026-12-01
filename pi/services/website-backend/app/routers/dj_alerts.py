@@ -3,8 +3,9 @@ DJ alerts router -- emails telling people the dj stream's live.
 
 Anyone can sign up from the live room with just an email address, and they're on the
 list straight away, no confirmation email. They pick every dj (the default) or only one;
-an alert goes to everyone on for all, plus whoever follows the dj it's about (the one on
-air, or before anyone is, the sender's own dj profile). The admin can see everyone on the DJ admin page
+an alert goes to everyone on for all, plus whoever follows the dj it's about (the
+sender's own live set's, or the earliest one on air when the admin isn't on, or before
+anyone is, the sender's own dj profile), and links to that set's live room. The admin can see everyone on the DJ admin page
 and take off anyone who shouldn't be there. Alerts never go out on their own: the admin writes one on the DJ admin page and sends it, or a dj
 does from their booth (/opium-den/live/booth), once per set and only while they're on air. DJs never
 see who's on the list. Sending one while a set's recording also makes its subject and
@@ -16,12 +17,13 @@ later like any set). Every email is html styled like the den with a plain text f
 
 import logging
 import secrets
+from urllib.parse import urlencode
 
 from app.config import settings
 from app.database import get_db
 from app.dependencies import DjActor, require_admin, require_dj_or_admin
 from app.dj_alert_email import alert_html, alert_text
-from app.dj_stream import watcher
+from app.dj_stream import LiveStream, watcher
 from app.kiln_firings import utc_now_naive
 from app.mailer import (
     MailNotConfiguredError,
@@ -56,6 +58,8 @@ TOKEN_BYTES = 32
 
 ALERTS_PAGE_PATH = "/opium-den/live/alerts"
 LIVE_ROOM_PATH = "/opium-den/live/room"
+# which room the room page opens, like ?room=tracepoint
+LIVE_ROOM_PARAM = "room"
 # the default subject when nobody with a dj profile is on air
 DEFAULT_ALERT_SUBJECT = "Live in the den"
 # the default subject with the dj who's on air in it
@@ -95,7 +99,22 @@ def unsubscribe_headers(token: str) -> dict[str, str]:
     return {"List-Unsubscribe": f"<{api_url}>", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"}
 
 
-def alert_email(subscriber: DjAlertSubscriber, subject: str, heading: str, body: str) -> OutgoingEmail:
+def live_room_url(room: str | None) -> str:
+    """
+    The site's live room an alert links to.
+
+    Args:
+        room: The live room's name, or None before anyone's on air (the room page then
+            shows whoever's live by the time they click).
+
+    Returns:
+        str: Like https://tyler-schwenk.com/opium-den/live/room?room=tracepoint.
+    """
+    url = f"{settings.SITE_URL}{LIVE_ROOM_PATH}"
+    return f"{url}?{urlencode({LIVE_ROOM_PARAM: room})}" if room is not None else url
+
+
+def alert_email(subscriber: DjAlertSubscriber, subject: str, heading: str, body: str, room: str | None) -> OutgoingEmail:
     """
     One subscriber's copy of an alert: the dj's words, the room link, and their own
     unsubscribe link and headers, as html with a plain text fallback.
@@ -105,11 +124,12 @@ def alert_email(subscriber: DjAlertSubscriber, subject: str, heading: str, body:
         subject: The subject line.
         heading: The html's big heading (the set's title, without the subject's prefix).
         body: What the dj wrote.
+        room: The live room it's about, None before anyone's on air.
 
     Returns:
         OutgoingEmail: The alert.
     """
-    room_url = f"{settings.SITE_URL}{LIVE_ROOM_PATH}"
+    room_url = live_room_url(room)
     unsubscribe_url = unsubscribe_page_url(subscriber.token)
     return OutgoingEmail(
         to=subscriber.email,
@@ -261,24 +281,47 @@ def delete_subscriber(subscriber_id: int, db: Session = Depends(get_db)) -> None
     logger.info(f"dj alerts: admin removed {subscriber.email}")
 
 
-def recording_set(db: Session) -> DjSet | None:
+def alert_stream(actor: DjActor) -> LiveStream | None:
     """
-    The set that's recording right now.
+    The live stream an alert's about: the sender's own if they're on air, or for the
+    admin when he isn't, the earliest one on air.
+
+    Args:
+        actor: Who's sending.
+
+    Returns:
+        LiveStream | None: The stream, or None when it's about nobody on air.
+    """
+    streams = list(watcher.streams.values())
+    own_guest_id = actor.guest.id if actor.guest is not None else None
+    own = [stream for stream in streams if own_guest_id is not None and stream.guest_id == own_guest_id]
+    if own:
+        return own[0]
+    if actor.is_admin and streams:
+        return streams[0]
+    return None
+
+
+def alert_set(db: Session, actor: DjActor) -> DjSet | None:
+    """
+    The set that's recording on the stream an alert's about (alert_stream).
 
     Args:
         db: Database session.
+        actor: Who's sending.
 
     Returns:
-        DjSet | None: The set, or None when nothing's recording.
+        DjSet | None: The set, or None when it's about nothing that's recording.
     """
-    set_id = watcher.recording_set_id
+    stream = alert_stream(actor)
+    set_id = stream.recording_set_id if stream is not None else None
     return db.get(DjSet, set_id) if set_id is not None else None
 
 
 def default_alert_subject(db: Session, actor: DjActor) -> str:
     """
-    The subject an alert gets without one written: whoever's on air by name, or the
-    sender's own name before anyone is (the admin can send then), or a plain one.
+    The subject an alert gets without one written: the dj it's about by name (alert_dj),
+    or a plain one.
 
     Args:
         db: Database session.
@@ -293,8 +336,8 @@ def default_alert_subject(db: Session, actor: DjActor) -> str:
 
 def alert_dj(db: Session, actor: DjActor) -> DjGuest | None:
     """
-    The dj an alert's about: whoever's on air, or before anyone is, the sender's own dj
-    profile (the admin can send then).
+    The dj an alert's about: the one on its set (alert_set), or with no set, the sender's
+    own dj profile (the admin can send before anyone's on).
 
     Args:
         db: Database session.
@@ -303,7 +346,7 @@ def alert_dj(db: Session, actor: DjActor) -> DjGuest | None:
     Returns:
         DjGuest | None: The dj, or None when it's about nobody in particular.
     """
-    on_air = recording_set(db)
+    on_air = alert_set(db, actor)
     if on_air is not None and on_air.dj is not None:
         return on_air.dj
     return actor.guest
@@ -323,7 +366,7 @@ def guest_alert_set(db: Session, actor: DjActor) -> DjSet:
     Raises:
         HTTPException: 409 if they're not on air, or already sent one for this set.
     """
-    dj_set = recording_set(db)
+    dj_set = alert_set(db, actor)
     if dj_set is None or dj_set.dj is None or dj_set.dj.id != actor.guest.id:
         raise HTTPException(
             status_code=409,
@@ -334,20 +377,21 @@ def guest_alert_set(db: Session, actor: DjActor) -> DjSet:
     return dj_set
 
 
-def label_live_set(db: Session, alert: DjAlertSend) -> int | None:
+def label_live_set(db: Session, alert: DjAlertSend, actor: DjActor) -> int | None:
     """
-    Makes an alert's subject and message the title and description of the set that's
-    recording, if there is one. A blank subject leaves the title alone (the default
-    subject isn't much of a title). Commits.
+    Makes an alert's subject and message the title and description of the set it's
+    about (alert_set), if there is one. A blank subject leaves the title alone (the
+    default subject isn't much of a title). Commits.
 
     Args:
         db: Database session.
         alert: The alert being sent.
+        actor: Who's sending.
 
     Returns:
-        int | None: The set's id, or None when nothing's recording.
+        int | None: The set's id, or None when it's about nothing that's recording.
     """
-    dj_set = recording_set(db)
+    dj_set = alert_set(db, actor)
     if dj_set is None:
         return None
     if alert.subject:
@@ -417,7 +461,7 @@ def _prepare_send(db: Session, alert: DjAlertSend, actor: DjActor) -> tuple[list
             sent one this set.
     """
     guest_set = None if actor.is_admin else guest_alert_set(db, actor)
-    labelled_set_id = label_live_set(db, alert)
+    labelled_set_id = label_live_set(db, alert, actor)
     subscribers = alert_recipients(db, alert_dj(db, actor))
     if not subscribers:
         raise HTTPException(status_code=409, detail="nobody's signed up for this dj yet, so there's no one to send to")
@@ -430,7 +474,9 @@ def _prepare_send(db: Session, alert: DjAlertSend, actor: DjActor) -> tuple[list
         db.commit()
     # built after the commit on purpose: that expires the subscribers, and reading them here
     # reloads them on this thread instead of on the event loop
-    emails = [alert_email(subscriber, subject, heading, alert.body) for subscriber in subscribers]
+    stream = alert_stream(actor)
+    room = stream.room if stream is not None else None
+    emails = [alert_email(subscriber, subject, heading, alert.body, room) for subscriber in subscribers]
     sender = "admin" if actor.is_admin else actor.guest.username
     return emails, labelled_set_id, f"{sender} sent {subject!r}", guest_set
 
