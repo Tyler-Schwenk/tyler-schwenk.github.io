@@ -9,7 +9,7 @@ import LiveStatus from "./LiveStatus";
 const STATUS_POLL_INTERVAL_MS = 15000;
 
 /**
- * the den's way over to the live section, where the dj sets live: one panel with the live
+ * the den's way over to the live section, where everyone's dj sets live: one panel with the live
  * status, with a red edge while the stream's on. the whole panel's the link.
  *
  * @returns {JSX.Element} the link.
@@ -30,7 +30,7 @@ export default function LiveSectionLink() {
         <span className="block text-2xl font-extrabold tracking-[-0.04em] text-den-ink transition-colors group-hover:text-den-accent-soft">
           Live from the den
         </span>
-        <span className="mt-0.5 block text-sm text-den-muted">my dj sets, live and recorded, with their chat</span>
+        <span className="mt-0.5 block text-sm text-den-muted">dj sets, live and recorded, with their chat</span>
         <LiveStatus status={status} className="mt-2 text-[11px]" />
       </div>
       <span className="shrink-0 text-xl text-den-accent transition-transform group-hover:translate-x-1" aria-hidden="true">

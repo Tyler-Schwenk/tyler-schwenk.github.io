@@ -1,0 +1,60 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo } from "react";
+import { ADMIN_TOKEN_STORAGE_KEY, AdminFetchContext, createAdminFetch } from "@/app/admin/adminApi";
+import DjSetsTab from "@/app/admin/DjSetsTab";
+import LoginScreen from "@/app/admin/LoginScreen";
+import { BOOTH_PATH, LIVE_SECTION_PATH } from "@/app/opium-den/djApi";
+import { useAdminAuth } from "@/lib/useAdminAuth";
+
+/**
+ * tyler's dj admin (/opium-den/live/admin): the set on air, live alerts, djs, the
+ * room's chat and pictures, and every recorded set, as the admin's dark console inside
+ * the den. it's on the admin's own login (the same one as /admin), so signed in there
+ * means signed in here; anyone else gets the login form, and the backend turns away
+ * anything but the admin's token anyway. see website/docs/OPIUM_DEN.md.
+ *
+ * @returns {JSX.Element} the page's content.
+ */
+export default function DjAdmin() {
+  const { token, ready, login, logout } = useAdminAuth(ADMIN_TOKEN_STORAGE_KEY);
+  const adminFetch = useMemo(() => (token ? createAdminFetch(token, logout) : null), [token, logout]);
+
+  return (
+    <main className="mx-auto w-full max-w-5xl px-4 pb-16 pt-24 sm:px-8 sm:pt-28">
+      <div className="flex justify-between border-b border-den-ink pb-2.5 font-den-mono text-[11px] uppercase">
+        <Link href={LIVE_SECTION_PATH} className="transition-colors hover:text-den-accent-soft">
+          &larr; Live from the den
+        </Link>
+        <Link href={BOOTH_PATH} className="transition-colors hover:text-den-accent-soft">
+          Your booth &rarr;
+        </Link>
+      </div>
+      <h1 className="mt-10 text-[2.5rem] font-extrabold leading-none tracking-[-0.045em] sm:text-6xl">
+        DJ admin<span className="text-den-accent">.</span>
+      </h1>
+      {adminFetch && (
+        <button
+          type="button"
+          onClick={logout}
+          className="mt-4 font-den-mono text-[11px] uppercase text-den-muted transition-colors hover:text-den-accent-soft"
+        >
+          Log out
+        </button>
+      )}
+
+      {ready && (
+        <div className="mt-8 rounded-2xl bg-slate-950 p-3 text-slate-100 sm:p-5">
+          {adminFetch ? (
+            <AdminFetchContext.Provider value={adminFetch}>
+              <DjSetsTab />
+            </AdminFetchContext.Provider>
+          ) : (
+            <LoginScreen login={login} title="DJ admin" fullScreen={false} />
+          )}
+        </div>
+      )}
+    </main>
+  );
+}

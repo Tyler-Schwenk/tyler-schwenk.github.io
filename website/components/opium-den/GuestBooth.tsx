@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import {
+  ADMIN_TOKEN_STORAGE_KEY,
   adminRequest,
   AdminFetchContext,
   createAdminFetch,
@@ -20,7 +21,8 @@ import {
   DJ_GUESTS_PATH,
   djProfilePath,
   fetchDjStatus,
-  GUEST_GUIDE_PATH,
+  BOOTH_GUIDE_PATH,
+  DJ_ADMIN_PATH,
   LIVE_ROOM_PATH,
   LIVE_SECTION_PATH,
   type DjGuestMe,
@@ -33,7 +35,7 @@ import GuestOnboardingTrack from "./GuestOnboardingTrack";
 import GuestProfileCard from "./GuestProfileCard";
 import GuestStreamCard from "./GuestStreamCard";
 
-// its own key, so a guest login and the admin login on one browser don't trip over each other
+// its own key, so a dj login and the admin login on one browser don't trip over each other
 const GUEST_TOKEN_STORAGE_KEY = "djGuestToken";
 const ME_PATH = `${DJ_GUESTS_PATH}/me`;
 const PASSWORD_PATH = `${ME_PATH}/password`;
@@ -58,7 +60,7 @@ function BoothHeader({ children }: { children?: ReactNode }) {
         <Link href={LIVE_SECTION_PATH} className="transition-colors hover:text-den-accent-soft">
           &larr; Live from the den
         </Link>
-        <Link href={GUEST_GUIDE_PATH} className="transition-colors hover:text-den-accent-soft">
+        <Link href={BOOTH_GUIDE_PATH} className="transition-colors hover:text-den-accent-soft">
           Setup guide &rarr;
         </Link>
       </div>
@@ -97,7 +99,7 @@ function StatusCard({ status, me }: { status: DjStreamStatus | null; me: DjGuest
   }
 
   if (status.live) {
-    const who = status.dj?.name ?? "Tyler";
+    const who = status.dj?.name ?? "Someone";
     return (
       <Card className="mb-4 p-3 text-sm">
         <p className="font-semibold text-slate-100">{who}&apos;s on air right now.</p>
@@ -128,7 +130,8 @@ function StatusCard({ status, me }: { status: DjStreamStatus | null; me: DjGuest
  * @returns {JSX.Element | null} the track, or nothing once they've played.
  */
 function BoothOnboarding({ me, played }: { me: DjGuestMe; played: boolean }) {
-  if (played) return null;
+  // tyler's streams from the den itself, so there's no setup to walk him through
+  if (played || me.is_admin_dj) return null;
   if (!me.tailscale_invite_url) {
     return (
       <GuestOnboardingTrack
@@ -150,7 +153,7 @@ function BoothOnboarding({ me, played }: { me: DjGuestMe; played: boolean }) {
         <>
           Your invite&apos;s ready. Accept it, set up butt with the settings under &quot;Your stream&quot;, and play
           something: this goes away once your first set&apos;s in. The{" "}
-          <Link href={GUEST_GUIDE_PATH} className="border-b border-den-accent text-den-ink transition-colors hover:text-den-accent-soft">
+          <Link href={BOOTH_GUIDE_PATH} className="border-b border-den-accent text-den-ink transition-colors hover:text-den-accent-soft">
             setup guide
           </Link>{" "}
           walks through it.
@@ -162,7 +165,7 @@ function BoothOnboarding({ me, played }: { me: DjGuestMe; played: boolean }) {
 
 /**
  * changing their login password: the current one, then the new one twice. a forgotten
- * one gets reset by tyler from the admin page instead.
+ * one gets reset by tyler from the DJ admin page instead.
  *
  * @returns {JSX.Element} the card.
  */
@@ -256,14 +259,16 @@ function PasswordCard() {
 
 /**
  * everything once they're logged in: the den's header with their name, then the console
- * (the admin page's dark cards): on air or not, their stream setup, the live set's cover
- * and alert, their page, their password, and their sets.
+ * (the DJ admin page's dark cards): on air or not, their stream setup, the live set's cover
+ * and alert, their page, their password, and their sets. for tyler (the admin login) it's
+ * the same, plus a link to the dj admin, and without the password card: his is the admin's.
  *
  * @param {object} props
  * @param {() => void} props.onLogout - logs out.
+ * @param {boolean} props.asAdmin - it's tyler, on the admin login.
  * @returns {JSX.Element} the booth.
  */
-function Booth({ onLogout }: { onLogout: () => void }) {
+function Booth({ onLogout, asAdmin }: { onLogout: () => void; asAdmin: boolean }) {
   const profile = useAdminData<DjGuestMe>(ME_PATH, "couldn't load your profile");
   const sets = useDjSets();
   const { data: status } = usePoll(fetchDjStatus, STATUS_POLL_INTERVAL_MS);
@@ -279,6 +284,11 @@ function Booth({ onLogout }: { onLogout: () => void }) {
           {me && (
             <Link href={djProfilePath(me.handle)} className="border-b border-den-accent transition-colors hover:text-den-accent-soft">
               {me.name}&apos;s page &rarr;
+            </Link>
+          )}
+          {asAdmin && (
+            <Link href={DJ_ADMIN_PATH} className="border-b border-den-accent transition-colors hover:text-den-accent-soft">
+              DJ admin &rarr;
             </Link>
           )}
           <button type="button" onClick={onLogout} className="text-den-muted transition-colors hover:text-den-accent-soft">
@@ -298,7 +308,7 @@ function Booth({ onLogout }: { onLogout: () => void }) {
             <OnAirCard guestId={me.id} />
             <GuestAlertsPanel name={me.name} onAir={onAir} onLabelledSet={sets.reload} />
             <GuestProfileCard me={me} onChange={replaceMe} />
-            <PasswordCard />
+            {!asAdmin && <PasswordCard />}
             <h2 className="mb-2 text-sm font-semibold text-slate-100">Your sets</h2>
             <DjSetList sets={sets} guestId={me.id} />
           </>
@@ -309,28 +319,34 @@ function Booth({ onLogout }: { onLogout: () => void }) {
 }
 
 /**
- * the guest dj page (/opium-den/live/guest): the way in (log in, ask to join, or where a
- * waiting request stands; GuestEntry), then their booth. tyler approves requests from the
- * admin page's DJ tab. the on air card, alerts and set list are the admin page's DJ tab pieces, which
- * send this page's login instead of the admin's. see website/docs/OPIUM_DEN.md and
- * pi/docs/services/dj-stream.md#guest-djs.
+ * the dj booth (/opium-den/live/booth): the way in (log in, ask to join, or where a
+ * waiting request stands; GuestEntry), then their booth. signed in as the admin (the
+ * /admin login), it's tyler's own booth, his dj profile being the admin account's. tyler
+ * approves requests from the DJ admin page. the on air card, alerts and set list are the
+ * DJ admin page's pieces, which send this page's login. see website/docs/OPIUM_DEN.md and
+ * pi/docs/services/dj-stream.md#djs.
  *
  * @returns {JSX.Element} the booth page.
  */
 export default function GuestBooth() {
-  const { token, ready, storeToken, logout } = useAdminAuth(GUEST_TOKEN_STORAGE_KEY, DJ_GUEST_LOGIN_PATH);
+  const dj = useAdminAuth(GUEST_TOKEN_STORAGE_KEY, DJ_GUEST_LOGIN_PATH);
+  const admin = useAdminAuth(ADMIN_TOKEN_STORAGE_KEY);
+  // the admin's login wins: tyler's booth is his admin account's dj profile
+  const active = admin.token ? admin : dj;
+  const { token, logout } = active;
   const adminFetch = useMemo(() => (token ? createAdminFetch(token, logout) : null), [token, logout]);
+  const ready = dj.ready && admin.ready;
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 pb-16 pt-24 sm:px-8 sm:pt-28">
       {ready && !adminFetch && (
         <BoothHeader>
-          <GuestEntry onToken={storeToken} />
+          <GuestEntry onToken={dj.storeToken} />
         </BoothHeader>
       )}
-      {adminFetch && (
+      {ready && adminFetch && (
         <AdminFetchContext.Provider value={adminFetch}>
-          <Booth onLogout={logout} />
+          <Booth onLogout={logout} asAdmin={Boolean(admin.token)} />
         </AdminFetchContext.Provider>
       )}
     </main>

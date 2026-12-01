@@ -7,7 +7,8 @@ from datetime import datetime, timedelta
 
 from app.config import settings
 from app.database import SessionLocal
-from app.models import DjGuest, DjSet, DjSetGuest
+from app.dj_stream import known_mounts
+from app.models import DjGuest, DjSet, DjSetGuest, User
 from app.routers.dj_guests import (
     ICECAST_AUTH_ACCEPT,
     ICECAST_AUTH_HEADER,
@@ -220,3 +221,40 @@ def test_tylers_sets_cannot_be_private(client, admin_headers):
     response = client.patch(f"/dj/sets/{set_id}", json={"is_private": True}, headers=admin_headers)
     assert response.status_code == 409
     assert [dj_set["id"] for dj_set in client.get("/dj/sets").json()] == [set_id]
+
+
+def make_admin_dj() -> int:
+    """Gives the admin account its own dj profile, handle "tyler", the way create_dj_guest.py --admin does, and returns its id."""
+    with SessionLocal() as db:
+        admin = db.query(User).filter(User.is_superuser.is_(True)).one()
+        dj = DjGuest(username="tyler", mount="tyler", hashed_password="unusable", name="Tyler", user_id=admin.id, approved_at=datetime(2026, 1, 1))
+        db.add(dj)
+        db.commit()
+        return dj.id
+
+
+def test_the_admin_login_opens_tylers_own_booth(client, admin_headers):
+    assert client.get("/dj/guests/me", headers=admin_headers).status_code == 403
+    make_admin_dj()
+
+    me = client.get("/dj/guests/me", headers=admin_headers).json()
+    assert me["handle"] == "tyler" and me["is_admin_dj"] and me["stream_password"] is None
+    response = client.patch("/dj/guests/me", json={"bio": "the house"}, headers=admin_headers)
+    assert response.status_code == 200, response.text
+    assert client.get("/dj/guests/profiles/tyler").json()["bio"] == "the house"
+    # no stream password of his own (he's on /live), and not one to approve or turn off
+    assert client.post("/dj/guests/me/stream-password", headers=admin_headers).status_code == 409
+    assert client.get("/dj/guests", headers=admin_headers).json() == []
+
+
+def test_live_is_credited_to_the_admins_dj_profile(client, admin_headers):
+    approve(client, admin_headers)
+    assert known_mounts()[settings.DJ_STREAM_MOUNT] is None
+    dj_id = make_admin_dj()
+
+    mounts = known_mounts()
+
+    assert mounts[settings.DJ_STREAM_MOUNT] == dj_id
+    # his handle isn't a mount anyone streams to
+    assert "/tyler" not in mounts
+    assert "/tracepoint" in mounts

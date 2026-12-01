@@ -5,8 +5,8 @@ import {
   djGuestPhotoUrl,
   djProfilePath,
   fetchDjProfiles,
-  GUEST_AREA_PATH,
-  GUEST_GUIDE_PATH,
+  BOOTH_PATH,
+  BOOTH_GUIDE_PATH,
 } from "@/app/opium-den/djApi";
 import { usePoll } from "@/lib/usePoll";
 import SetArt from "./SetArt";
@@ -16,9 +16,9 @@ const GUEST_LIST_POLL_INTERVAL_MS = 300000;
 const LINK_CLASS = "border-b border-den-accent transition-colors hover:text-den-accent-soft";
 
 /**
- * the live section's guest djs: everyone who's played here (each linking to their page),
- * and the way in for djs: the guest dj page (ask to join or log in), and the setup guide.
- * the list hides until there's someone on it; the links are always there.
+ * the live section's djs: everyone who plays here, tyler included (each linking to their
+ * page), and the way in for new ones: the booth (ask to join or log in), and the setup
+ * guide. the list hides until there's someone on it; the links are always there.
  *
  * @returns {JSX.Element} the section.
  */
@@ -27,7 +27,7 @@ export default function GuestDjsSection() {
 
   return (
     <section className="mt-20">
-      <h2 className="text-[2.5rem] font-extrabold leading-none tracking-[-0.045em] sm:text-[2.75rem]">Guest DJs</h2>
+      <h2 className="text-[2.5rem] font-extrabold leading-none tracking-[-0.045em] sm:text-[2.75rem]">DJs</h2>
       {guests && guests.length > 0 && (
         <ul className="mt-6 flex flex-wrap gap-x-6 gap-y-4">
           {guests.map((guest) => (
@@ -46,13 +46,13 @@ export default function GuestDjsSection() {
         </ul>
       )}
       <p className="mt-6 max-w-xl text-den-muted">
-        DJ? You can stream into the den from your own decks, wherever you are, with your own page for your sets.
+        DJ? Stream into the den from your own decks, wherever you are, with your own page for your sets.
       </p>
       <p className="mt-4 flex flex-wrap gap-x-5 gap-y-2 font-den-mono text-[11px] uppercase">
-        <Link href={GUEST_AREA_PATH} className={LINK_CLASS}>
+        <Link href={BOOTH_PATH} className={LINK_CLASS}>
           Ask to join or log in &rarr;
         </Link>
-        <Link href={GUEST_GUIDE_PATH} className={LINK_CLASS}>
+        <Link href={BOOTH_GUIDE_PATH} className={LINK_CLASS}>
           Setup guide &rarr;
         </Link>
       </p>

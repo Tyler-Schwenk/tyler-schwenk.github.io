@@ -16,7 +16,7 @@ class DjAlertSubscriber(Base):
     """
     DjAlertSubscriber model: someone who wants an email when the dj stream goes live.
 
-    Signing up adds the row straight away, no confirmation email; the admin page lists
+    Signing up adds the row straight away, no confirmation email; the DJ admin page lists
     everyone so the admin can take off anyone who shouldn't be there. Each alert is sent
     by hand (routers/dj_alerts.py), nothing goes out automatically. Unsubscribing deletes
     the row. Times are naive UTC.

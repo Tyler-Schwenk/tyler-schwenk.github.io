@@ -8,7 +8,7 @@ import { formatDate, plural } from "./format";
 import { Badge, Button, Card, FlashMessage, Muted, Toolbar, useFlash } from "./ui";
 
 /**
- * Guest DJs on the DJ tab. Requests from the site's guest dj page wait at the top:
+ * Guest DJs on the DJ admin page. Requests from the site's guest dj page wait at the top:
  * approve one and their login goes on, their stream password's made, and they get an
  * email with the shared Tailscale invite; or turn it down, which deletes it. Below are the
  * approved guests: their login on or off (off stops their stream connecting too), and a
@@ -173,7 +173,7 @@ function GuestRow({
 }
 
 /**
- * The Guest DJs card on the DJ tab.
+ * The Guest DJs card on the DJ admin page.
  */
 export default function DjGuestsPanel() {
   const guests = useAdminData<DjGuestAdmin[]>(DJ_GUESTS_PATH, "couldn't load the guest djs");
@@ -184,8 +184,8 @@ export default function DjGuestsPanel() {
     guests.setData((current) => current?.map((guest) => (guest.id === updated.id ? updated : guest)) ?? null);
   const drop = (id: number) => guests.setData((current) => current?.filter((guest) => guest.id !== id) ?? null);
   const summary = guests.data
-    ? `Guest DJs: ${plural(approved.length, "guest")}${waiting.length ? `, ${plural(waiting.length, "request")} waiting` : ""}`
-    : "Guest DJs";
+    ? `DJs: ${plural(approved.length, "dj")}${waiting.length ? `, ${plural(waiting.length, "request")} waiting` : ""}`
+    : "DJs";
 
   return (
     <Card className="mb-4 p-3">
@@ -198,7 +198,7 @@ export default function DjGuestsPanel() {
       {!guests.data && <Muted>{guests.error ?? "Loading..."}</Muted>}
       {guests.data && guests.data.length > 0 && guests.data[0].tailscale_invite_url === null && (
         <p className="mb-2 rounded border border-orange-500/40 p-2 text-xs text-orange-300">
-          No Tailscale invite set, so approved guests can&apos;t reach the stream yet. In the Tailscale console, share
+          No Tailscale invite set, so approved djs can&apos;t reach the stream yet. In the Tailscale console, share
           fart-pi with a reusable invite link and put it in the backend&apos;s .env as DJ_GUEST_TAILSCALE_INVITE_URL.
         </p>
       )}
@@ -212,7 +212,7 @@ export default function DjGuestsPanel() {
           </ul>
         </>
       )}
-      {guests.data && approved.length === 0 && <Muted>No guest djs yet.</Muted>}
+      {guests.data && approved.length === 0 && <Muted>No djs yet.</Muted>}
       {approved.length > 0 && (
         <ul>
           {approved.map((guest) => (

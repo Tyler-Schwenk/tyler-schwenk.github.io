@@ -9,12 +9,12 @@ Each set also has its chat: the live room's messages from while it was
 recording, placed on its timeline so the set page can replay them, and the people who were
 in the room (the room's saved visits, or for sets from before visits were saved, whoever
 chatted), and can have a cover
-image, uploaded while it's still recording or any time after. A guest dj's sets (and the
+image, uploaded while it's still recording or any time after. A dj's sets (and the
 live status while they're on) say who played them. Reads are public; renaming, deleting,
-setting cover images and making a set private are for the admin, or a guest dj on their
+setting cover images and making a set private are for the admin, or a dj on their
 own sets.
 
-A guest dj can make one of their finished sets private: then it's left out of every
+A dj can make one of their finished sets private: then it's left out of every
 public list and its reads 404 for anyone but them and the admin. Those two get it with
 their login, plus its access_key, which opens its audio and cover as ?key= (an <audio>
 or <img> can't send a login).
@@ -204,7 +204,7 @@ def get_finished_set(db: Session, set_id: int) -> DjSet:
 
 def check_can_edit(actor: DjActor, dj_set: DjSet) -> None:
     """
-    Makes sure whoever's asking can change a set: the admin can change any, a guest dj
+    Makes sure whoever's asking can change a set: the admin can change any, a dj
     only their own.
 
     Args:
@@ -247,12 +247,12 @@ def get_any_set(db: Session, set_id: int) -> DjSet:
 def can_see(dj_set: DjSet, actor: DjActor | None, key: str | None) -> bool:
     """
     Whether someone can see a set. Public ones and one still recording (it's live for
-    everyone) anybody can; a private one only its guest dj, the admin, or whoever has its
+    everyone) anybody can; a private one only its dj, the admin, or whoever has its
     access key.
 
     Args:
         dj_set: The set.
-        actor: The admin or a guest dj, None for the public.
+        actor: The admin or a dj, None for the public.
         key: The ?key= sent, if any.
 
     Returns:
@@ -273,7 +273,7 @@ def check_can_see(dj_set: DjSet, actor: DjActor | None, key: str | None) -> None
 
     Args:
         dj_set: The set.
-        actor: The admin or a guest dj, None for the public.
+        actor: The admin or a dj, None for the public.
         key: The ?key= sent, if any.
 
     Raises:
@@ -290,7 +290,7 @@ def get_visible_set(db: Session, set_id: int, actor: DjActor | None, key: str | 
     Args:
         db: Database session.
         set_id: The set's id.
-        actor: The admin or a guest dj, None for the public.
+        actor: The admin or a dj, None for the public.
         key: The ?key= sent, if any.
 
     Returns:
@@ -314,7 +314,7 @@ def get_stream_status(db: Session = Depends(get_db)) -> DjStreamStatus:
 
     Returns:
         DjStreamStatus: live, since when, how many are listening through /dj/live, the
-            set being recorded with its cover image's id, and the guest dj on (null for Tyler).
+            set being recorded with its cover image's id, and the dj on (null if it has none).
     """
     stream_status = watcher.status()
     if stream_status.set_id is None:
@@ -402,10 +402,10 @@ async def listen_live() -> StreamingResponse:
 def list_sets(actor: DjActor | None = Depends(optional_dj_actor), db: Session = Depends(get_db)) -> list[DjSet]:
     """
     Every finished set, newest first. One still recording isn't listed until it's done.
-    Private sets are left out, except for the admin (all of them) and a guest dj (their own).
+    Private sets are left out, except for the admin (all of them) and a dj (their own).
 
     Args:
-        actor: The admin or a guest dj, from an optional login; None for the public.
+        actor: The admin or a dj, from an optional login; None for the public.
         db: Database session.
 
     Returns:
@@ -436,7 +436,7 @@ def get_set_audio(
         set_id: The set's id.
         request: Incoming request (for its Range header).
         key: A private set's access key, for an <audio> that can't send a login.
-        actor: The admin or a guest dj, from an optional login.
+        actor: The admin or a dj, from an optional login.
         db: Database session.
 
     Returns:
@@ -463,7 +463,7 @@ def get_set(
     Args:
         set_id: The set's id.
         key: A private set's access key.
-        actor: The admin or a guest dj, from an optional login.
+        actor: The admin or a dj, from an optional login.
         db: Database session.
 
     Returns:
@@ -491,7 +491,7 @@ def get_set_chat(
     Args:
         set_id: The set's id.
         key: A private set's access key.
-        actor: The admin or a guest dj, from an optional login.
+        actor: The admin or a dj, from an optional login.
         db: Database session.
 
     Returns:
@@ -520,7 +520,7 @@ def get_set_people(
     Args:
         set_id: The set's id.
         key: A private set's access key.
-        actor: The admin or a guest dj, from an optional login.
+        actor: The admin or a dj, from an optional login.
         db: Database session.
 
     Returns:
@@ -562,7 +562,7 @@ def _waveform_source(db: Session, set_id: int, actor: DjActor | None, key: str |
     Args:
         db: Database session.
         set_id: The set's id.
-        actor: The admin or a guest dj, None for the public.
+        actor: The admin or a dj, None for the public.
         key: A private set's access key, if sent.
 
     Returns:
@@ -589,7 +589,7 @@ async def get_set_waveform(
     Args:
         set_id: The set's id.
         key: A private set's access key.
-        actor: The admin or a guest dj, from an optional login.
+        actor: The admin or a dj, from an optional login.
         db: Database session.
 
     Returns:
@@ -613,20 +613,21 @@ async def get_set_waveform(
 
 def set_private(dj_set: DjSet, is_private: bool) -> None:
     """
-    Makes a set private or public again. Only a guest dj's sets can be private: Tyler's
-    are his den's, and there'd be nobody but the admin to see them.
+    Makes a set private or public again. Only a set with a dj can be private, since
+    there'd be nobody but the admin to see one without (sets from before Tyler had a dj
+    profile, until scripts/create_dj_guest.py --admin claims them).
 
     Args:
         dj_set: The set.
         is_private: Whether it should be private.
 
     Raises:
-        HTTPException: 409 if it's Tyler's set being made private.
+        HTTPException: 409 if it's a set with no dj being made private.
     """
     if is_private and dj_set.dj is None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail=f"dj set {dj_set.id} is Tyler's -- only a guest dj's sets can be private, delete it instead",
+            detail=f"dj set {dj_set.id} has no dj, so there's nobody to keep it private for -- delete it instead",
         )
     dj_set.is_private = is_private
     logger.info(f"dj sets: set {dj_set.id} is now {'private' if is_private else 'public'}")
@@ -640,7 +641,7 @@ def update_set(
     db: Session = Depends(get_db),
 ) -> DjSet:
     """
-    Edits a set's title, description and whether it's private (the admin, or a guest dj
+    Edits a set's title, description and whether it's private (the admin, or a dj
     on their own set). Only the fields sent change.
 
     Args:
@@ -655,7 +656,7 @@ def update_set(
 
     Raises:
         HTTPException: 401 without a valid token, 403 if it's not their set, 404 if
-            there's no such finished set, 409 if it's Tyler's set being made private.
+            there's no such finished set, 409 if it's a set with no dj being made private.
     """
     dj_set = get_finished_set(db, set_id)
     check_can_edit(actor, dj_set)
@@ -677,7 +678,7 @@ def delete_set(
     db: Session = Depends(get_db),
 ) -> None:
     """
-    Deletes a set and its recording (the admin, or a guest dj on their own set).
+    Deletes a set and its recording (the admin, or a dj on their own set).
 
     Args:
         set_id: The set's id.
@@ -711,7 +712,7 @@ def upload_set_image(
     db: Session = Depends(get_db),
 ) -> DjSetImage:
     """
-    Sets a set's cover image (the admin, or a guest dj on their own set), replacing any
+    Sets a set's cover image (the admin, or a dj on their own set), replacing any
     it had. Works while the set's still recording too. HEIC and sideways phone photos get
     converted like gallery uploads.
 
@@ -764,7 +765,7 @@ def delete_set_image(
     db: Session = Depends(get_db),
 ) -> None:
     """
-    Takes a set's cover image off (the admin, or a guest dj on their own set). Does
+    Takes a set's cover image off (the admin, or a dj on their own set). Does
     nothing if it hasn't got one.
 
     Args:
@@ -806,7 +807,7 @@ def get_set_image(
         set_id: The set's id.
         thumbnail: Serve the thumbnail (about 400 px) instead, if there is one.
         key: A private set's access key, for an <img> that can't send a login.
-        actor: The admin or a guest dj, from an optional login.
+        actor: The admin or a dj, from an optional login.
         db: Database session.
 
     Returns:
@@ -827,7 +828,7 @@ def get_set_image(
         logger.error(f"dj sets: set {set_id}'s cover image is missing at {path}")
         raise HTTPException(
             status_code=404,
-            detail=f"dj set {set_id}'s cover image is missing on the pi -- upload it again from the admin page",
+            detail=f"dj set {set_id}'s cover image is missing on the pi -- upload it again from the DJ admin page",
         )
     cache_control = PRIVATE_SET_IMAGE_CACHE_CONTROL if dj_set.is_private else SET_IMAGE_CACHE_CONTROL
     return FileResponse(path, media_type=image.mime_type, headers={"Cache-Control": cache_control})

@@ -2,9 +2,9 @@
 DJ alerts router -- emails telling people the dj stream's live.
 
 Anyone can sign up from the live room with just an email address, and they're on the
-list straight away, no confirmation email. The admin can see everyone on the admin page
-and take off anyone who shouldn't be there. Alerts never go out on their own: the admin writes one on the admin page's DJ tab and sends it, or a guest dj
-does from their booth (/opium-den/live/guest), once per set and only while they're on air. Guests never
+list straight away, no confirmation email. The admin can see everyone on the DJ admin page
+and take off anyone who shouldn't be there. Alerts never go out on their own: the admin writes one on the DJ admin page and sends it, or a dj
+does from their booth (/opium-den/live/booth), once per set and only while they're on air. DJs never
 see who's on the list. Sending one while a set's recording also makes its subject and
 message that set's title and description, since they're usually the same thing (editable
 later like any set). Every email is html styled like the den with a plain text fallback
@@ -53,9 +53,10 @@ TOKEN_BYTES = 32
 
 ALERTS_PAGE_PATH = "/opium-den/live/alerts"
 LIVE_ROOM_PATH = "/opium-den/live/room"
-DEFAULT_ALERT_SUBJECT = "Tyler's live in the den"
-# a guest dj's default subject, with their name in it
-GUEST_ALERT_SUBJECT = "{name}'s live in the den"
+# the default subject when nobody with a dj profile is on air
+DEFAULT_ALERT_SUBJECT = "Live in the den"
+# the default subject with the dj who's on air in it
+DJ_ALERT_SUBJECT = "{name}'s live in the den"
 # goes in front of a written subject (the set's title) on the email's subject line. the
 # defaults above already say they're live, so they go out as they are
 LIVE_SUBJECT_PREFIX = "Live now: "
@@ -242,6 +243,23 @@ def recording_set(db: Session) -> DjSet | None:
     return db.get(DjSet, set_id) if set_id is not None else None
 
 
+def default_alert_subject(db: Session, actor: DjActor) -> str:
+    """
+    The subject an alert gets without one written: whoever's on air by name, or the
+    sender's own name before anyone is (the admin can send then), or a plain one.
+
+    Args:
+        db: Database session.
+        actor: Who's sending.
+
+    Returns:
+        str: Like "Tracepoint's live in the den".
+    """
+    on_air = recording_set(db)
+    dj = on_air.dj if on_air is not None and on_air.dj is not None else actor.guest
+    return DJ_ALERT_SUBJECT.format(name=dj.name) if dj is not None else DEFAULT_ALERT_SUBJECT
+
+
 def guest_alert_set(db: Session, actor: DjActor) -> DjSet:
     """
     The set a guest dj's alert is for: theirs, on air right now, and not alerted yet.
@@ -347,7 +365,7 @@ def _prepare_send(db: Session, alert: DjAlertSend, actor: DjActor) -> tuple[list
     subscribers = all_subscribers(db)
     if not subscribers:
         raise HTTPException(status_code=409, detail="nobody's signed up yet, so there's no one to send to")
-    default_subject = DEFAULT_ALERT_SUBJECT if actor.is_admin else GUEST_ALERT_SUBJECT.format(name=actor.guest.name)
+    default_subject = default_alert_subject(db, actor)
     heading = alert.subject or default_subject
     subject = f"{LIVE_SUBJECT_PREFIX}{alert.subject}" if alert.subject else default_subject
     # marked before sending, so a guest can't send twice by clicking again while it's going out

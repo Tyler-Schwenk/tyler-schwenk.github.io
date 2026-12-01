@@ -39,8 +39,10 @@ export type DjGuestMe = DjGuest & {
   mount: string;
   email: string | null;
   links: DjGuestLink[];
-  /** what butt sends to their mount, null until tyler approves them. */
+  /** what butt sends to their mount, null until tyler approves them (and always for tyler's own). */
   stream_password: string | null;
+  /** tyler's own profile, on the admin login: he streams to /live with icecast's own password. */
+  is_admin_dj: boolean;
   /** the reusable fart-pi share invite every guest gets, null while tyler hasn't set it. */
   tailscale_invite_url: string | null;
 };
@@ -51,7 +53,7 @@ export type DjGuestProfile = DjGuest & {
   sets: DjSet[];
 };
 
-/** a guest dj, or someone asking to be one, as the admin's DJ tab lists them. */
+/** a guest dj, or someone asking to be one, as the DJ admin page lists them. */
 export type DjGuestAdmin = {
   id: number;
   username: string;
@@ -122,7 +124,7 @@ export type DjStreamStatus = {
 export type DjSet = {
   id: number;
   title: string | null;
-  /** notes added from the admin page, plain text with line breaks. */
+  /** notes added from the DJ admin page, plain text with line breaks. */
   description: string | null;
   started_at: string;
   ended_at: string;
@@ -194,6 +196,9 @@ export const LIVE_SECTION_PATH = "/opium-den/live";
 
 /** the live room: the stream's own page, with its chat. */
 export const LIVE_ROOM_PATH = `${LIVE_SECTION_PATH}/room`;
+
+/** tyler's dj admin: sets, alerts, guest djs, chat and room pictures. only works signed in as the admin. */
+export const DJ_ADMIN_PATH = `${LIVE_SECTION_PATH}/admin`;
 
 /** the page that replays one recorded set with its chat, picked by ?id=. */
 export const SET_PAGE_PATH = `${LIVE_SECTION_PATH}/set`;
@@ -279,19 +284,20 @@ export function djSetImageUrl(setId: number, imageId: number, thumbnail = false,
 }
 
 /**
- * the guest dj area: one page for logging in or asking to join (then their booth), and
- * the setup guide. `?join` opens it on asking to join.
+ * the dj booth: one page for logging in or asking to join (then your booth), and the
+ * setup guide. `?join` opens it on asking to join. tyler gets his booth through the
+ * admin login. it used to be /opium-den/live/guest, which forwards here.
  */
-export const GUEST_AREA_PATH = `${LIVE_SECTION_PATH}/guest`;
-export const GUEST_JOIN_PARAM = "join";
-export const GUEST_JOIN_PATH = `${GUEST_AREA_PATH}?${GUEST_JOIN_PARAM}`;
-export const GUEST_GUIDE_PATH = `${GUEST_AREA_PATH}/guide`;
+export const BOOTH_PATH = `${LIVE_SECTION_PATH}/booth`;
+export const BOOTH_JOIN_PARAM = "join";
+export const BOOTH_JOIN_PATH = `${BOOTH_PATH}?${BOOTH_JOIN_PARAM}`;
+export const BOOTH_GUIDE_PATH = `${BOOTH_PATH}/guide`;
 
-/** a guest dj's public page, found by ?name=<handle>. */
+/** a dj's public page, found by ?name=<handle>. */
 export const DJ_PROFILE_PATH = `${LIVE_SECTION_PATH}/dj`;
 
 /**
- * a guest dj's public page.
+ * a dj's public page.
  *
  * @param {string} handle - their handle, like "tracepoint".
  * @returns {string} like "/opium-den/live/dj?name=tracepoint".
@@ -742,24 +748,24 @@ export const DJ_ALERTS_PATH = "/dj/alerts";
 /** the site page that unsubscribes from an email's link, and signs people up otherwise. */
 export const ALERTS_PAGE_PATH = `${LIVE_SECTION_PATH}/alerts`;
 
-// match the backend (MAX_DJ_ALERT_*_LENGTH, MAX_EMAIL_LENGTH in schemas.py, and
-// DEFAULT_ALERT_SUBJECT in routers/dj_alerts.py)
+// match the backend (MAX_DJ_ALERT_*_LENGTH, MAX_EMAIL_LENGTH in schemas.py)
 export const DJ_ALERT_EMAIL_MAX_LENGTH = 254;
 export const DJ_ALERT_SUBJECT_MAX_LENGTH = 120;
 export const DJ_ALERT_BODY_MAX_LENGTH = 2000;
-export const DJ_ALERT_DEFAULT_SUBJECT = "Tyler's live in the den";
+/** the admin's blank subject: the backend fills in whoever's on air (default_alert_subject in routers/dj_alerts.py). */
+export const DJ_ALERT_DEFAULT_SUBJECT = "<whoever's on air>'s live in the den";
 
 /**
- * a guest dj's default alert subject (GUEST_ALERT_SUBJECT in routers/dj_alerts.py).
+ * a dj's default alert subject (DJ_ALERT_SUBJECT in routers/dj_alerts.py).
  *
- * @param {string} name - the guest's name.
+ * @param {string} name - the dj's name.
  * @returns {string} like "Tracepoint's live in the den".
  */
 export function djGuestAlertSubject(name: string): string {
   return `${name}'s live in the den`;
 }
 
-/** someone signed up for live alerts, as the admin page lists them. times are naive UTC. */
+/** someone signed up for live alerts, as the DJ admin page lists them. times are naive UTC. */
 export type DjAlertSubscriber = {
   id: number;
   email: string;

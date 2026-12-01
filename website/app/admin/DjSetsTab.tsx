@@ -21,7 +21,7 @@ import { formatBytes, formatDate, formatDuration, plural } from "./format";
 import { Badge, Button, Card, DropZone, FlashMessage, INPUT_CLASS, Muted, Toolbar, useFlash } from "./ui";
 
 /**
- * The DJ tab: live alerts (write an email to everyone who signed up and send it), the
+ * The DJ admin page: live alerts (write an email to everyone who signed up and send it), the
  * set on air right now (give it a cover while it's going), the live room's recent chat,
  * to delete anything that shouldn't be there, and every set the live stream recorded,
  * which all show in the live section as soon as they end. Name, describe and cover the
@@ -393,7 +393,7 @@ function ChatModeration() {
 }
 
 /**
- * The DJ tab.
+ * The DJ admin page.
  */
 export default function DjSetsTab() {
   const sets = useDjSets();

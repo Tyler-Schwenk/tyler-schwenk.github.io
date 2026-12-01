@@ -10,6 +10,13 @@ import { ensureOk, sendRequest } from "@/lib/http";
  * become errors that say what went wrong, ready to show as-is.
  */
 
+/**
+ * where the admin's login is kept (useAdminAuth). the admin page and the den's dj admin
+ * share it, so signing in to one signs in to both. the same key the old static admin page
+ * used, so existing logins carry over.
+ */
+export const ADMIN_TOKEN_STORAGE_KEY = "adminToken";
+
 /** Sends one request to the backend with the admin token. Throws ApiError, or AdminRequestError once the session expired. */
 export type AdminFetch = (path: string, init?: RequestInit) => Promise<Response>;
 

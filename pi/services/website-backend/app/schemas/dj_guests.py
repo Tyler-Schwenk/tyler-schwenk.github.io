@@ -124,6 +124,7 @@ class DjGuestMe(DjGuestPublic):
     email: str | None = None
     links: list[DjGuestLink] = Field(default_factory=list)
     stream_password: str | None = Field(None, description="what butt sends to their mount; null until one's made")
+    is_admin_dj: bool = Field(False, description="tyler's own profile: streams to /live with icecast's own password, no mount or stream password of its own")
     tailscale_invite_url: str | None = Field(None, description="the shared fart-pi invite, null while it isn't set")
 
     @field_validator("links", mode="before")
@@ -216,7 +217,7 @@ class DjGuestSignup(BaseModel):
 
 
 class DjGuestAdminRead(BaseModel):
-    """A guest dj (or someone asking to be one) as the admin's DJ tab lists them."""
+    """A guest dj (or someone asking to be one) as the DJ admin page lists them."""
     id: int
     username: str
     name: str

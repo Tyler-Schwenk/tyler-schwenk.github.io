@@ -3,9 +3,9 @@
 Whatever's playing out of rekordbox on the DJ laptop streams live to the Opium Den's live
 section (`tyler-schwenk.com/opium-den/live`), and every session gets recorded and listed
 there as a past set. Streaming starts by itself when there's sound and stops after a stretch of
-silence, so practicing is all it takes to go live. Guest DJs can stream from their own
-place too: they ask to join on the site, Tyler approves them, and they get their own login,
-stream and page (see Guest DJs below).
+silence, so practicing is all it takes to go live. The den is where it's live from, and
+everyone who plays is a DJ there, Tyler included: anyone else asks to join on the site,
+Tyler approves them, and they get their own login, stream and page (see DJs below).
 
 ## How it fits together
 
@@ -13,7 +13,7 @@ stream and page (see Guest DJs below).
 rekordbox (DDJ-400 master, also sent to the laptop's own output by PC MASTER OUT)
   -> butt on the laptop: captures that output, mp3 320 kbps, auto start/stop on signal
   -> icecast on fart-pi (dj-stream-icecast, host port 8010, LAN + tailnet only)
-     tyler sends to /live (his password, in icecast's config), each guest dj to their own
+     tyler sends to /live (his password, in icecast's config), each dj to their own
      mount (icecast asks the backend whether their password's right); one at a time
   -> website backend (website-backend-api):
        - polls icecast's status every 3 s -> GET /dj/status (and whose mount is live)
@@ -25,13 +25,13 @@ rekordbox (DDJ-400 master, also sent to the laptop's own output by PC MASTER OUT
        - keeps the room's chat, replayed per set -> GET /dj/sets/{id}/chat
        - keeps who was in the room, replayed per set -> GET /dj/sets/{id}/people
        - keeps each set's cover image -> PUT/GET /dj/sets/{id}/image
-       - keeps the live alerts list, and emails it when the admin (or a guest dj) sends one -> /dj/alerts
-       - guest djs: sign-ups, approval, logins, profiles, photos, stream passwords -> /dj/guests
+       - keeps the live alerts list, and emails it when the admin (or a dj) sends one -> /dj/alerts
+       - djs: sign-ups, approval, logins, profiles, photos, stream passwords -> /dj/guests
   -> the live section (/opium-den/live): past sets, and the way into the live room
      (/opium-den/live/room), which has the stream, a character for everyone in the
      room (POST /dj/room) and a chat (GET/POST /dj/chat). each past set has its own page (/opium-den/live/set?id=)
-     with its waveform and its chat replaying, each guest dj their own (/opium-den/live/dj?name=),
-     and guest djs have their booth (/opium-den/live/guest)
+     with its waveform and its chat replaying, each dj their own (/opium-den/live/dj?name=),
+     and djs have their booth (/opium-den/live/booth)
 ```
 
 Icecast never goes through the Cloudflare tunnel. Listeners only ever reach the backend's
@@ -62,14 +62,14 @@ problem, the fallback is moving icecast to a small VPS and having the laptop sen
 | `pi/services/website-backend/app/routers/dj_alerts.py` | Live alerts, `/dj/alerts`: signup, unsubscribe, and the admin's list and send |
 | `pi/services/website-backend/app/dj_alert_email.py` | What an alert email looks like, html and plain text |
 | `pi/services/website-backend/app/mailer.py` | Sends email over SMTP, one message per recipient |
-| `pi/services/website-backend/app/routers/dj_guests.py` | Guest DJs, `/dj/guests`: sign-ups, approval, login, profile, links, photo, public pages, icecast's stream password check |
-| `pi/services/website-backend/app/dj_guest_email.py` | The two guest DJ emails: a new request (to Tyler) and approved (to them) |
-| `pi/services/website-backend/scripts/create_dj_guest.py` | Makes a guest DJ by hand, resets its password, sets its stream password, turns it off or on |
-| `website/components/opium-den/GuestBooth.tsx` | The guest DJ booth (`/opium-den/live/guest`): login, on air or not, stream setup, alerts, profile, their sets |
-| `website/components/opium-den/GuestEntry.tsx` | The guest DJ page before login: log in, ask to join, or where a waiting request stands |
-| `website/app/opium-den/live/guest/guide` | The setup guide guests follow |
-| `website/components/opium-den/DjProfile.tsx` | A guest DJ's public page (`/opium-den/live/dj?name=`) |
-| `website/app/admin/DjGuestsPanel.tsx` | Approving requests and managing guests, on the admin page's DJ tab |
+| `pi/services/website-backend/app/routers/dj_guests.py` | DJs, `/dj/guests`: sign-ups, approval, login, profile, links, photo, public pages, icecast's stream password check |
+| `pi/services/website-backend/app/dj_guest_email.py` | The two DJ emails: a new request (to Tyler) and approved (to them) |
+| `pi/services/website-backend/scripts/create_dj_guest.py` | Makes a DJ by hand, resets its password, sets its stream password, turns it off or on |
+| `website/components/opium-den/GuestBooth.tsx` | The DJ booth (`/opium-den/live/booth`): login, on air or not, stream setup, alerts, profile, their sets |
+| `website/components/opium-den/GuestEntry.tsx` | The DJ page before login: log in, ask to join, or where a waiting request stands |
+| `website/app/opium-den/live/booth/guide` | The setup guide DJs follow |
+| `website/components/opium-den/DjProfile.tsx` | A DJ's public page (`/opium-den/live/dj?name=`) |
+| `website/app/admin/DjGuestsPanel.tsx` | Approving requests and managing DJs, on the DJ admin page |
 
 ## Recording
 
@@ -84,9 +84,9 @@ problem, the fallback is moving icecast to a small VPS and having the laptop sen
   get finished using the file's last-modified time.
 - If butt drops and reconnects (Wi-Fi blip), that's two sets.
 - Sets are public as soon as they end. Give them a title and description, or delete them,
-  from the admin page's DJ tab. A guest DJ can make any of their own sets private from
-  their booth (Guest DJs below).
-- Covers: the DJ tab can give a set a cover image, while it's still recording ("On air
+  from the DJ admin page. A DJ can make any of their own sets private from
+  their booth (DJs below).
+- Covers: the DJ admin page can give a set a cover image, while it's still recording ("On air
   now") or any time after. They're kept in `/mnt/ssd/dj-sets/images/set_<id>/` with a
   thumbnail, and go when the set does (deleted, or thrown away for being too short).
 - An mp3 at 320 kbps is about 145 MB an hour, on the SSD at `/mnt/ssd/dj-sets`.
@@ -110,79 +110,101 @@ problem, the fallback is moving icecast to a small VPS and having the laptop sen
 Listeners hear the stream roughly 5-15 s behind the decks (butt's buffer, icecast's
 burst, the browser's buffer). The relay caps listeners at 25 (`MAX_LIVE_LISTENERS`).
 
-## Guest DJs
+## DJs
 
-Friends can stream to the den from their own laptop and place, and the site says it's
-them: their name on the stream, the set list, the set page and the player, their photo where
-a set has no cover, and their own page (`/opium-den/live/dj?name=<handle>`) with their bio,
-links and every set they've played. Tommy (Tracepoint) was the first.
+Every set has a DJ, and the site says who: their name on the stream, the set list, the set
+page and the player, their photo where a set has no cover, and their own page
+(`/opium-den/live/dj?name=<handle>`) with their bio, links and every set they've played.
+Friends stream from their own laptop and place; Tommy (Tracepoint) was the first.
+
+### Tyler's own DJ profile
+
+Tyler is a DJ like everyone else, with a booth and a page, but on his admin login:
+
+- **It's linked to the admin account** (`dj_guests.user_id`, added by the `m0007`
+  migration). The admin login opens his booth at `/opium-den/live/booth`, the same booth
+  everyone gets: name, bio, photo, links, his sets (private too), the live set's cover and
+  alert, plus a link to the DJ admin. No separate DJ login or password card.
+- **He streams to `/live`**, as before, with icecast's own password from
+  `dj-stream/.env`. The watcher credits whatever's on `/live` to his profile. His profile has
+  no stream password, so his handle (`tyler`) isn't a mount anyone can stream to, and his
+  booth's "Your stream" says there's nothing to set up.
+- **It's not in the DJ admin's list** of DJs to approve or turn off.
+- **Making it** (once, on the Pi; it also credits every set with no DJ to him, which is
+  all his sets from before, and running it again just credits any new ones):
+
+```bash
+docker exec -it website-backend-api python scripts/create_dj_guest.py --admin --username tyler --name Tyler
+```
+
+  Until it's made, `/live` sets have no DJ, and the admin login's booth says to run it.
 
 ### How someone becomes one
 
-1. **They ask.** There's one link to send a DJ: `/opium-den/live/guest`, also linked from
-   the live section's Guest DJs bit. It's log in or ask to join (`?join` opens on asking; a
+1. **They ask.** There's one link to send a DJ: `/opium-den/live/booth`, also linked from
+   the live section's DJs bit. It's log in or ask to join (`?join` opens on asking; a
    login that doesn't work offers asking with that handle). Asking takes a DJ name, a handle
    (their login, their page's address and their stream's mount), email, password and a
    note. It's a `dj_guests` row that's off and waiting. If `DJ_GUEST_REQUEST_EMAIL` is set in
    the backend's `.env`, Tyler gets an email about it. Logging in while it waits shows them
    where it stands instead of an error.
-2. **Tyler approves.** Admin page, DJ tab, Guest DJs: Approve. Their login goes on, their
+2. **Tyler approves.** DJ admin page (`/opium-den/live/admin`), DJs: Approve. Their login goes on, their
    stream password is made, and they get an email with their booth, the setup guide and the
    Tailscale invite.
 3. **The Tailscale invite is the same for everyone**: one reusable fart-pi share link, set
    once as `DJ_GUEST_TAILSCALE_INVITE_URL` in the backend's `.env` (Tailscale admin console,
    Machines, fart-pi, Share, copy a reusable invite link; then `docker compose up -d`). It's
-   shown in every guest's booth and approval email. While it's unset their booth says it's
-   coming and the admin's Guest DJs card says to set it. Unused invite links expire after
+   shown in every DJ's booth and approval email. While it's unset their booth says it's
+   coming and the admin's DJs card says to set it. Unused invite links expire after
    30 days and a reusable one takes up to 1,000 accepts; make a new one and swap it in when
    it stops working. Port 8010 is open to everyone fart-pi's shared with (the
-   `autogroup:shared` rule, `pi/docs/services/tailscale.md#acls`), so there's no per-guest ACL.
-4. **They follow the guide** (`/opium-den/live/guest/guide`): accept the invite, get their
+   `autogroup:shared` rule, `pi/docs/services/tailscale.md#acls`), so there's no per-DJ ACL.
+4. **They follow the guide** (`/opium-den/live/booth/guide`): accept the invite, get their
    master into butt, and copy butt's settings out of their booth ("Your stream": address,
    port, their mount and stream password). It's Tyler's laptop setup below in other words,
    with Mac steps too.
 5. **They play something.** Their booth flips to "You're on air", the live section says
    they're on the decks, and once they stop for a minute the set's on their page.
 
-Nothing about a guest touches `dj-stream/.env` or needs a container rebuilt.
+Nothing about a DJ touches `dj-stream/.env` or needs a container rebuilt.
 
 ### How it works
 
-- **Getting in**: icecast's port 8010 is LAN and tailnet only, so a guest reaches it over
+- **Getting in**: icecast's port 8010 is LAN and tailnet only, so a DJ reaches it over
   Tailscale, through the fart-pi share. Icecast still never goes through the tunnel.
-- **Their own mount**: each guest streams to their own mount, their handle (`/tracepoint`),
+- **Their own mount**: each DJ streams to their own mount, their handle (`/tracepoint`),
   with their own stream password (random hex, in `dj_guests.stream_password`). Icecast
   checks every mount except `/live` with the backend (`POST /dj/guests/stream-auth`, url auth
-  in `icecast.xml.template`): only an active guest's own password works on their own mount.
+  in `icecast.xml.template`): only an active DJ's own password works on their own mount.
   `/live` has Tyler's password in icecast's config, so it works with the backend down, and no
-  guest password works on it. The stream password is kept as is (their booth shows it), not
+  DJ password works on it. The stream password is kept as is (their booth shows it), not
   hashed; it's only good for streaming.
-- **Knowing who's on**: the watcher matches the live mount against active guests' mounts and
-  tags the set (`dj_set_guests`). Tyler's sets have no DJ on them.
+- **Knowing who's on**: the watcher matches the live mount against active DJs' mounts (and
+  `/live` to Tyler's profile) and tags the set (`dj_set_guests`).
 - **One at a time**: icecast takes one source (`<sources>1</sources>`). If someone's on, the
   other DJ's butt gets "too many sources connected" and keeps retrying, so they go on the
   moment the first one stops. Their booth says who's on meanwhile. A hand-over between two
   polls still makes two sets.
-- **Their booth** (`/opium-den/live/guest`): on air or not (or who is), their stream setup
+- **Their booth** (`/opium-den/live/booth`): on air or not (or who is), their stream setup
   (Tailscale invite, butt settings, show or renew the stream password), the live set's cover
   and alert, their page (name, bio, photo, links, email), their login password, and their own
-  sets to title, describe, cover, make private or delete. The middle part is the admin page's
-  DJ tab pieces, limited to theirs.
+  sets to title, describe, cover, make private or delete. The middle part is the DJ admin
+  page's pieces, limited to theirs.
 - **Private sets**: "Make private" on one of their sets takes it out of the past sets and
   their page, and its page, audio and cover stop working for anyone but them and Tyler
-  (the admin's DJ tab still lists it, marked Private). "Make public" puts it back. It's a
+  (the DJ admin page still lists it, marked Private). "Make public" puts it back. It's a
   flag on the set (`dj_sets.is_private`, added by the `m0006` migration); the file stays
   where it is. Details: `pi/docs/api.md#dj-stream`.
-- **Alerts**: a guest can email the alerts list once per set, only while they're on air.
+- **Alerts**: a DJ can email the alerts list once per set, only while they're on air.
   The default subject is "<name>'s live in the den". They see how many people it goes to,
   never who.
-- **Auto start**: butt going live whenever there's sound means a guest's practice goes
+- **Auto start**: butt going live whenever there's sound means a DJ's practice goes
   public and gets recorded too, just like Tyler's. The guide tells them; afterwards they can
   make the practice set private or delete it, or they start butt by hand.
 
-### Looking after guests
+### Looking after DJs
 
-All from the admin page's DJ tab, Guest DJs:
+All from the DJ admin page (`/opium-den/live/admin`), DJs:
 
 - **Forgotten login password**: Reset password shows a new one once; send it to them. They
   can change it in their booth.
@@ -203,15 +225,15 @@ All from the admin page's DJ tab, Guest DJs:
 doesn't:
 
 ```bash
-# a guest made by hand: approved straight away, prints their stream password
+# a DJ made by hand: approved straight away, prints their stream password
 docker exec -it website-backend-api python scripts/create_dj_guest.py --username tommy --name Tracepoint --mount tracepoint
-# give an existing guest a stream password you type in (32+ hex characters)
+# give an existing DJ a stream password you type in (32+ hex characters)
 docker exec -it website-backend-api python scripts/create_dj_guest.py --username tommy --stream-password
 # off and on again
 docker exec -it website-backend-api python scripts/create_dj_guest.py --username tommy --disable
 ```
 
-Guests made before sign-ups existed (Tommy) were marked approved by the `m0004` migration,
+DJs made before sign-ups existed (Tommy) were marked approved by the `m0004` migration,
 with no stream password. Theirs used to live in `dj-stream/.env` as `ICECAST_GUEST_MOUNTS`;
 copy it over once with `--stream-password`, so their butt settings keep working.
 
@@ -219,15 +241,16 @@ copy it over once with `--stream-password`, so their butt settings keep working.
 
 People can ask for an email when the stream's live. Nothing goes out on its own (butt
 starts the stream for any practice): each alert is written and sent by hand from the
-admin page's DJ tab, or by a guest DJ from their page while they're on air (Guest DJs above).
+DJ admin page, or by a DJ from their page while they're on air (DJs above).
 
 - **Signing up**: in the live room off air (the box sits where the message box goes), the
   "Get an email when we go live" link under the live section's live row, or `/opium-den/live/alerts` on its
   own, which is a link worth sending people. There's no confirmation email: they're on
   the list straight away, and nothing's sent until the next alert. Anyone who shouldn't
   be there gets removed from the admin tab.
-- **Sending**: admin page, DJ tab, "Live alerts" (or a guest's booth). An optional
-  subject (default "Tyler's live in the den", or "<name>'s live in the den" for a guest),
+- **Sending**: DJ admin page, "Live alerts" (or a DJ's booth). An optional
+  subject (default "<name>'s live in the den", named for whoever's on air, or the sender
+  before anyone is; "Live in the den" if neither has a DJ profile),
   the message, Send. A written subject goes out as "Live now: <subject>"; the defaults go
   out as they are. Everyone gets their own copy, as html dressed like the den (cream
   background, the subject without "Live now:" as a big heading ending in a red dot, a small red "Opium Den
@@ -383,12 +406,12 @@ If UFW is enabled on fart-pi, let the laptop reach 8010 from the LAN:
 - From the laptop: `curl http://192.168.1.116:8010/status-json.xsl` should answer.
 - Icecast's own logs: `docker exec dj-stream-icecast cat /var/log/icecast2/error.log`.
 
-**A guest's butt can't connect**
+**A DJ's butt can't connect**
 - "too many sources connected" in butt's log: someone else is on air. It keeps retrying
   and gets on once they stop.
 - A 401: their stream password or mountpoint is wrong (the mountpoint is just their handle,
   no slash; the password is the stream one from their booth, not their login), or their
-  login's turned off. `docker logs website-backend-api | grep "dj guests"` says "turned away
+  login's turned off. `docker logs website-backend-api | grep "dj DJs"` says "turned away
   a stream to ..." for each refusal. No line at all means icecast couldn't reach the
   backend: is `website-backend-api` up, and both containers on `website-backend_default`?
 - Can't reach it at all: their laptop's Tailscale is off, the share wasn't accepted, or our

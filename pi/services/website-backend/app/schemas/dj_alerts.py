@@ -30,7 +30,7 @@ class DjAlertSignupResult(BaseModel):
 
 
 class DjAlertSubscriberRead(BaseModel):
-    """A subscriber as the admin page lists them. Times are naive UTC."""
+    """A subscriber as the DJ admin page lists them. Times are naive UTC."""
     id: int
     email: str
     created_at: datetime
@@ -40,7 +40,7 @@ class DjAlertSubscriberRead(BaseModel):
 
 class DjAlertSend(BaseModel):
     """
-    An alert from the admin page or a guest dj's page. The subject is squashed onto one
+    An alert from the DJ admin page or a guest dj's page. The subject is squashed onto one
     line (an email header can't hold a line break); blank or missing means the default.
     The body keeps its line breaks, trimmed at the ends, and can't be blank.
     """

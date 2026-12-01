@@ -1,5 +1,5 @@
 """
-The two emails guest dj sign-ups send: telling Tyler someone's asked to join, and telling
+The two emails dj sign-ups send: telling Tyler someone's asked to join, and telling
 them they're in. Plain text only, since they go to one person each and aren't
 announcements. Both are sent after the response goes out (FastAPI background tasks), and
 a failure is only logged: the request or the approval already happened either way.
@@ -19,20 +19,21 @@ from app.models import DjGuest
 
 logger = logging.getLogger(__name__)
 
-# the site's guest dj pages (website/app/opium-den/live/guest)
-GUEST_AREA_PATH = "/opium-den/live/guest"
+# the site's dj booth (website/app/opium-den/live/booth)
+GUEST_AREA_PATH = "/opium-den/live/booth"
 GUEST_GUIDE_PATH = f"{GUEST_AREA_PATH}/guide"
-ADMIN_PATH = "/admin"
+# tyler's dj admin in the den (website/app/opium-den/live/admin)
+DJ_ADMIN_PATH = "/opium-den/live/admin"
 
 REQUEST_SUBJECT = "{name} wants to dj in the den"
-REQUEST_TEXT = """{name} ({handle}) asked to be a guest dj.
+REQUEST_TEXT = """{name} ({handle}) asked to dj in the den.
 
 Email: {email}
 Their note: {note}
 
-Approve or turn it down in the admin page's DJ tab: {admin_url}"""
+Approve or turn it down on the DJ admin page: {admin_url}"""
 
-APPROVED_SUBJECT = "You're in: guest dj at the den"
+APPROVED_SUBJECT = "You're in: dj at the den"
 APPROVED_TEXT = """Hey {name},
 
 You're approved to dj in the den. Log in with your handle ({handle}) and the password you picked:
@@ -53,7 +54,7 @@ Tyler will send you an invite to the den's streaming server (over Tailscale) nex
 
 def request_notice(guest: DjGuest) -> OutgoingEmail | None:
     """
-    The email telling Tyler someone's asked to be a guest dj.
+    The email telling Tyler someone's asked to be a dj.
 
     Args:
         guest: The waiting request.
@@ -68,14 +69,14 @@ def request_notice(guest: DjGuest) -> OutgoingEmail | None:
         handle=guest.mount,
         email=guest.email or "none given",
         note=guest.signup_note or "none",
-        admin_url=f"{settings.SITE_URL}{ADMIN_PATH}",
+        admin_url=f"{settings.SITE_URL}{DJ_ADMIN_PATH}",
     )
     return OutgoingEmail(to=settings.DJ_GUEST_REQUEST_EMAIL, subject=REQUEST_SUBJECT.format(name=guest.name), body=body)
 
 
 def approved_notice(guest: DjGuest) -> OutgoingEmail | None:
     """
-    The email telling a guest dj they're approved, with where to log in, the setup guide,
+    The email telling a dj they're approved, with where to log in, the setup guide,
     and the tailscale invite when Tyler gave one.
 
     Args:

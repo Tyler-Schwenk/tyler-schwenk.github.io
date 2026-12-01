@@ -14,7 +14,8 @@
 | Upload | `#upload` | Photos into an existing or new gallery, or a video (with the existing videos list and delete) |
 | RSVPs | `#rsvps` | Event RSVPs grouped by event, with responses and a rough headcount (responders + friends); delete a response |
 | Public Square | `#square` | Moderation: newest posts, expand to read comments, hard-delete a post (with its comments and votes) or a comment |
-| DJ sets | `#dj` | While the stream's live, an "On air now" card to give the set being recorded its cover image. Live alerts: write an email and send it to everyone who signed up, and the list of who has (remove anyone). The live room's recent chat, with delete on each message. Then every set the live DJ stream recorded (they're public in the Opium Den's live section as soon as they end), guest DJs' marked with their name: add, replace or remove its cover, give it a title and description, play it, delete it (`pi/docs/services/dj-stream.md`) |
+
+The DJ admin isn't a tab: it lives in the den at `/opium-den/live/admin` (below).
 
 It's linked from the bottom of the home page ("ADMIN"). It's `noindex` and not in the
 sitemap. The open tab lives in the url hash, so `tyler-schwenk.com/admin#display` can be
@@ -49,7 +50,7 @@ Dark slate with an orange accent, matching the gallery pages.
 | `website/app/admin/icons.tsx` | Line icons for the tabs and chevrons |
 | `website/app/admin/format.ts` | `slugify`, `formatBytes`, `parseBackendTime` and `formatDate` (backend timestamps are UTC without a zone), `formatDuration` (`m:ss`, `h:mm:ss` past an hour), `formatElapsed`, `plural` |
 | `website/app/admin/types.ts` | Shapes of the backend responses the page reads |
-| `website/app/admin/LoginScreen.tsx` | The login form; the guest DJ page passes its own title and asks for a username |
+| `website/app/admin/LoginScreen.tsx` | The login form; the DJ page passes its own title and asks for a username |
 | `website/app/admin/DisplayTab.tsx` | The kiosk remote (below) |
 | `website/app/admin/useDisplayControl.ts` | Long-polls the kiosk's state and replays it; `sendKeys`, `playingPreset` |
 | `website/app/admin/PresetBrowser.tsx` | Searchable list of every milkdrop preset, to jump to one |
@@ -61,28 +62,46 @@ Dark slate with an orange accent, matching the gallery pages.
 | `website/app/admin/UploadTab.tsx` | Photo and video upload |
 | `website/app/admin/RsvpsTab.tsx` | RSVPs |
 | `website/app/admin/PublicSquareTab.tsx` | Public Square moderation |
-| `website/app/admin/DjSetsTab.tsx` | DJ tab: the on-air set's cover, live alerts, chat moderation, the live room's uploaded pictures, then sets (cover, title and description, play, delete). Covers are picked or dropped like gallery photos and upload straight away. Types and urls come from `website/app/opium-den/djApi.ts`. Exports `OnAirCard`, `DjSetList` and `useDjSets` for the guest DJ booth, which passes a guest's id to show only theirs |
-| `website/app/admin/DjAlertsPanel.tsx` | The DJ tab's live alerts: subject (blank for the default), message, send (asks first, then says how many it reached and any it couldn't), and the signup list with remove. Sent while a set's recording, the subject and message also become its title and description. `GuestAlertsPanel` is the guest DJ booth's: the same form, only the count of who's signed up, usable only while they're on air |
-| `website/app/admin/DjGuestsPanel.tsx` | The DJ tab's guest DJs (below) |
-| `website/app/admin/RoomPhotosPanel.tsx` | The DJ tab's room pictures: every picture uploaded to stand in the live room as, newest first, with Remove (takes it off whoever's using it and out of replays) |
+| `website/app/admin/DjSetsTab.tsx` | DJ admin page: the on-air set's cover, live alerts, chat moderation, the live room's uploaded pictures, then sets (cover, title and description, play, delete). Covers are picked or dropped like gallery photos and upload straight away. Types and urls come from `website/app/opium-den/djApi.ts`. Exports `OnAirCard`, `DjSetList` and `useDjSets` for the DJ booth, which passes a DJ's id to show only theirs |
+| `website/app/admin/DjAlertsPanel.tsx` | The DJ admin page's live alerts: subject (blank for the default), message, send (asks first, then says how many it reached and any it couldn't), and the signup list with remove. Sent while a set's recording, the subject and message also become its title and description. `GuestAlertsPanel` is the DJ booth's: the same form, only the count of who's signed up, usable only while they're on air |
+| `website/app/admin/DjGuestsPanel.tsx` | The DJ admin page's DJs (below) |
+| `website/app/admin/RoomPhotosPanel.tsx` | The DJ admin page's room pictures: every picture uploaded to stand in the live room as, newest first, with Remove (takes it off whoever's using it and out of replays) |
 | `website/lib/useAdminAuth.ts` | The JWT in localStorage, shared with The Kitchen and the kiln page (each page passes its own storage key; the kiln page also passes its own login endpoint) |
 
-## Guest DJs
+## DJ admin
 
-The DJ tab's Guest DJs card (`DjGuestsPanel`) is where guest DJs are let in and looked after:
+`/opium-den/live/admin` (`website/app/opium-den/live/admin/page.tsx`,
+`website/components/opium-den/DjAdmin.tsx`) is the DJ side of the admin, in the den's frame
+with these pages' dark console inside: while the stream's live, an "On air now" card to give
+the set being recorded its cover image. Live alerts: write an email and send it to everyone
+who signed up, and the list of who has (remove anyone). DJs (below). The live room's
+recent chat, with delete on each message, and its uploaded pictures. Then every set the live
+DJ stream recorded, DJs' marked with their name: add, replace or remove its cover, give
+it a title and description, play it, make a DJ's private or public, delete it
+(`pi/docs/services/dj-stream.md`).
 
-- **Waiting**: requests from the site's guest DJ page, oldest first, with their handle,
+It's on the same login as `/admin` (`ADMIN_TOKEN_STORAGE_KEY` in `adminApi.ts`), so signed
+in to one is signed in to both. Signed out it shows the login form (`LoginScreen` with
+`fullScreen={false}`). The live section's top bar links to it ("DJ admin") only while the
+browser's signed in as the admin (`DjAdminLink`). `noindex`, not in the sitemap. The cards
+are still the files below in `website/app/admin/`, shared with the DJ booth.
+
+## DJs
+
+The DJ admin page's DJs card (`DjGuestsPanel`) is where DJs are let in and looked after:
+
+- **Waiting**: requests from the site's DJ page, oldest first, with their handle,
   email, when they asked and their note. Approve: their login goes on, their stream password
   is made, and they're emailed, with the shared Tailscale invite. Turn down deletes the
   request.
-- **Approved guests**, by name, linking to their page, marked on or off, and flagged when
+- **Approved DJs**, by name, linking to their page, marked on or off, and flagged when
   they've no stream password. Turn off or on (off stops their login and their stream), and
   Reset password (shows a new login password once, to send them).
 - A warning while the shared Tailscale invite (`DJ_GUEST_TAILSCALE_INVITE_URL` in the
-  backend's `.env`) isn't set, since guests can't reach the stream without it.
+  backend's `.env`) isn't set, since DJs can't reach the stream without it.
 
-Their own side, the booth at `/opium-den/live/guest`, is in `website/docs/OPIUM_DEN.md#guest-djs`;
-the whole flow in `pi/docs/services/dj-stream.md#guest-djs`.
+Their own side, the booth at `/opium-den/live/booth`, is in `website/docs/OPIUM_DEN.md#djs`;
+the whole flow in `pi/docs/services/dj-stream.md#djs`.
 
 ### Auth
 
@@ -96,7 +115,7 @@ a 401 from any endpoint logs the page out and shows the login form. Tokens last 
 
 Write a component that loads what it needs with `useAdminData` (or `useAdminFetch` +
 `adminRequest` for writes), add it to `TABS` in `page.tsx` with a short label, a title and
-an icon from `icons.tsx`. The bottom bar is an eight-column grid, so a ninth tab needs that
+an icon from `icons.tsx`. The bottom bar is a seven-column grid, so an eighth tab needs that
 changed too.
 
 ## Display Remote

@@ -107,7 +107,7 @@ class Settings(BaseSettings):
     # to be allowed to send as this address (a verified domain, or the account's own)
     MAIL_FROM: str = ""
     # where a new guest dj request gets emailed (Tyler's own address). Empty sends
-    # nothing; the request still waits in the admin page's DJ tab.
+    # nothing; the request still waits in the DJ admin page.
     DJ_GUEST_REQUEST_EMAIL: str = ""
     # the one reusable fart-pi share invite every approved guest dj gets (Tailscale admin
     # console, fart-pi, Share, reusable link). Empty means their booth says it's coming.

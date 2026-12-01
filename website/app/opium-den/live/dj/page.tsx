@@ -3,8 +3,8 @@ import DjProfile from "@/components/opium-den/DjProfile";
 import { DEFAULT_PREVIEW_IMAGE, pageMetadata } from "@/lib/siteMetadata";
 
 export const metadata = pageMetadata({
-  title: "Guest DJ",
-  description: "A guest DJ in the Opium Den: who they are, where to find them, and every set they've played here",
+  title: "DJ",
+  description: "A DJ in the Opium Den: who they are, where to find them, and every set they've played here",
   path: "/opium-den/live/dj",
   image: DEFAULT_PREVIEW_IMAGE,
 });

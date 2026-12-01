@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { GUEST_GUIDE_PATH } from "@/app/opium-den/djApi";
+import { BOOTH_GUIDE_PATH } from "@/app/opium-den/djApi";
 
 /** who a stage is waiting on. */
 type StageOwner = "you" | "Tyler";
@@ -33,19 +33,19 @@ export const ONBOARDING_STAGES: OnboardingStage[] = [
     title: "Join the network",
     owner: "you",
     detail: "Install Tailscale and accept the invite, so your laptop can reach the den.",
-    href: `${GUEST_GUIDE_PATH}#step-1`,
+    href: `${BOOTH_GUIDE_PATH}#step-1`,
   },
   {
     title: "Set up butt",
     owner: "you",
     detail: "Get your master into butt and paste in the settings from your booth.",
-    href: `${GUEST_GUIDE_PATH}#step-2`,
+    href: `${BOOTH_GUIDE_PATH}#step-2`,
   },
   {
     title: "Play",
     owner: "you",
     detail: "butt goes live when there's sound. The set lands on your page.",
-    href: `${GUEST_GUIDE_PATH}#step-4`,
+    href: `${BOOTH_GUIDE_PATH}#step-4`,
   },
 ];
 

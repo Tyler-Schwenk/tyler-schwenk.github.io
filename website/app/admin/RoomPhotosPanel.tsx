@@ -6,7 +6,7 @@ import { formatDate, plural } from "./format";
 import { Button, Card, FlashMessage, Muted, Toolbar, useFlash } from "./ui";
 
 /**
- * The live room's uploaded pictures on the DJ tab: anyone in the room can stand in as a
+ * The live room's uploaded pictures on the DJ admin page: anyone in the room can stand in as a
  * picture of their own instead of a character, so here's every upload (newest first)
  * with Remove. Removing one takes it off whoever's using it right now (they're asked to
  * pick again) and out of every set's replay, and deletes it from the Pi.

@@ -6,8 +6,8 @@ import { useState, type FormEvent } from "react";
 import {
   DJ_GUEST_LOGIN_PATH,
   DJ_GUEST_LOGIN_STATE_WAITING,
-  GUEST_GUIDE_PATH,
-  GUEST_JOIN_PARAM,
+  BOOTH_GUIDE_PATH,
+  BOOTH_JOIN_PARAM,
 } from "@/app/opium-den/djApi";
 import { requestLoginToken } from "@/lib/useAdminAuth";
 import { DEN_INPUT_CLASS, DenButton, DenField } from "./DenForm";
@@ -175,7 +175,7 @@ function WaitingNote({ handle }: { handle: string }) {
         Your request as <span className="font-den-mono text-den-ink">{handle}</span> is waiting for
         him to let you in. You&apos;ll get an email when he does; then log in here with the same
         handle and password. Meanwhile the{" "}
-        <Link href={GUEST_GUIDE_PATH} className={LINK_CLASS}>
+        <Link href={BOOTH_GUIDE_PATH} className={LINK_CLASS}>
           setup guide
         </Link>{" "}
         shows what comes next, and getting your sound into butt doesn&apos;t have to wait.
@@ -197,7 +197,7 @@ function WaitingNote({ handle }: { handle: string }) {
 export default function GuestEntry({ onToken }: { onToken: (token: string) => void }) {
   const searchParams = useSearchParams();
   const [mode, setMode] = useState<EntryMode>(
-    searchParams.has(GUEST_JOIN_PARAM) ? "join" : "login"
+    searchParams.has(BOOTH_JOIN_PARAM) ? "join" : "login"
   );
   const [handle, setHandle] = useState("");
   const [sent, setSent] = useState(false);
