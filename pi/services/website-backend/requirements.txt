@@ -5,7 +5,7 @@ starlette==1.10.0
 uvicorn[standard]==0.55.0
 
 # Database
-sqlalchemy==2.0.58
+sqlalchemy==2.1.9
 
 # Authentication
 PyJWT==2.15.1
