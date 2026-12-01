@@ -1,6 +1,6 @@
 """
-The two emails dj sign-ups send: telling Tyler someone's asked to join, and telling
-them they're in. Plain text only, since they go to one person each and aren't
+The emails dj logins send: telling Tyler someone's asked to join, telling them they're
+in, and a link to set a new password when they've forgotten theirs. Plain text only, since they go to one person each and aren't
 announcements. Both are sent after the response goes out (FastAPI background tasks), and
 a failure is only logged: the request or the approval already happened either way.
 """
@@ -8,6 +8,7 @@ a failure is only logged: the request or the approval already happened either wa
 import logging
 
 from app.config import settings
+from app.dj_password_reset import RESET_TOKEN_LIFETIME_MIN, reset_url
 from app.mailer import (
     MailNotConfiguredError,
     MailServerError,
@@ -50,6 +51,34 @@ Before you can stream, accept this invite to the den's streaming server (it need
 APPROVED_NO_TAILSCALE = """
 Tyler will send you an invite to the den's streaming server (over Tailscale) next; it'll show up in your booth too.
 """
+
+RESET_SUBJECT = "Reset your den password"
+RESET_TEXT = """Hey {name},
+
+Someone (hopefully you) asked to reset the password for your den booth ({handle}). Set a new one here:
+{reset_url}
+
+The link works once, for the next {minutes} minutes. If you didn't ask, ignore this; your password stays as it is."""
+
+
+def reset_notice(guest: DjGuest) -> OutgoingEmail:
+    """
+    The email with a link to set a new login password, for a dj who forgot theirs. Only
+    made for a dj who can_reset, so they've an email.
+
+    Args:
+        guest: The dj.
+
+    Returns:
+        OutgoingEmail: The email.
+    """
+    body = RESET_TEXT.format(
+        name=guest.name,
+        handle=guest.username,
+        reset_url=reset_url(guest),
+        minutes=RESET_TOKEN_LIFETIME_MIN,
+    )
+    return OutgoingEmail(to=guest.email, subject=RESET_SUBJECT, body=body)
 
 
 def request_notice(guest: DjGuest) -> OutgoingEmail | None:

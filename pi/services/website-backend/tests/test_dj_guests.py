@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 
 from app.config import settings
 from app.database import SessionLocal
+from app.dj_password_reset import RESET_QUERY_PARAM
 from app.dj_stream import known_mounts
 from app.models import DjGuest, DjSet, DjSetGuest, User
 from app.routers.dj_guests import (
@@ -279,3 +280,52 @@ def test_alerts_can_be_for_all_djs_or_one(client, admin_headers, monkeypatch):
     # signing up again for everyone widens it
     assert client.post("/dj/alerts/signup", json={"email": "fan@example.com"}).status_code == 202
     assert client.get("/dj/alerts/audience", headers=admin_headers).json()["subscribers"] == 2
+
+
+def ask_for_reset(client, login: str, monkeypatch) -> list:
+    """Asks for a reset link and returns the reset emails that would've gone out."""
+    sent = []
+    monkeypatch.setattr("app.routers.dj_guests.send_quietly", lambda email: sent.append(email))
+    response = client.post("/dj/guests/password-reset", json={"login": login})
+    assert response.status_code == 204, response.text
+    return sent
+
+
+def token_from(email) -> str:
+    """Pulls the reset token out of a reset email's link."""
+    return email.body.split(f"{RESET_QUERY_PARAM}=", 1)[1].split()[0]
+
+
+def test_reset_link_sets_a_new_password_and_works_once(client, admin_headers, monkeypatch):
+    approve(client, admin_headers)
+    sent = ask_for_reset(client, "@Tracepoint", monkeypatch)
+    assert len(sent) == 1 and sent[0].to == SIGNUP["email"]
+    token = token_from(sent[0])
+
+    confirmed = client.post("/dj/guests/password-reset/confirm", json={"token": token, "new_password": "brand-new-pass"})
+    assert confirmed.status_code == 200, confirmed.text
+    me = client.get("/dj/guests/me", headers={"Authorization": f"Bearer {confirmed.json()['access_token']}"})
+    assert me.status_code == 200
+    assert log_in(client, password="brand-new-pass").status_code == 200
+    assert log_in(client).status_code == 401
+
+    again = client.post("/dj/guests/password-reset/confirm", json={"token": token, "new_password": "another-pass"})
+    assert again.status_code == 400
+
+
+def test_reset_by_email_answers_the_same_for_nobody(client, admin_headers, monkeypatch):
+    approve(client, admin_headers)
+    assert len(ask_for_reset(client, SIGNUP["email"].upper(), monkeypatch)) == 1
+    assert ask_for_reset(client, "nobody@example.com", monkeypatch) == []
+
+
+def test_waiting_requests_get_no_reset_link(client, monkeypatch):
+    assert sign_up(client) == 204
+    assert ask_for_reset(client, "tracepoint", monkeypatch) == []
+
+
+def test_a_reset_token_is_not_a_login(client, admin_headers, monkeypatch):
+    approve(client, admin_headers)
+    token = token_from(ask_for_reset(client, "tracepoint", monkeypatch)[0])
+    assert client.get("/dj/guests/me", headers={"Authorization": f"Bearer {token}"}).status_code == 403
+    assert client.get("/dj/guests", headers={"Authorization": f"Bearer {token}"}).status_code == 403

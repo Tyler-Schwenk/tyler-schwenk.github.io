@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { adminRequest, errorMessage, jsonBody, useAdminFetch } from "@/app/admin/adminApi";
-import { Button, Card, DropZone, Field, FlashMessage, useFlash, useInputClass } from "@/app/admin/ui";
+import { Button, Card, Field, FlashMessage, useFlash, useInputClass } from "@/app/admin/ui";
 import {
   DJ_GUEST_BIO_MAX_LENGTH,
   DJ_GUEST_LINK_LABEL_MAX_LENGTH,
@@ -16,6 +16,7 @@ import {
   type DjGuestLink,
   type DjGuestMe,
 } from "@/app/opium-den/djApi";
+import CoverPicker from "./CoverPicker";
 import { CharCount } from "./DenForm";
 
 const ME_PATH = `${DJ_GUESTS_PATH}/me`;
@@ -95,7 +96,7 @@ function useWarnBeforeLeaving(dirty: boolean) {
 }
 
 /**
- * the dj's photo: a preview, a picker to add or replace it, and remove. it saves as soon
+ * the dj's photo: tap it to add or replace it, and remove. it saves as soon
  * as it's picked, unlike the rest of the card. it shows on their page, and stands in for
  * a cover on their sets without one.
  *
@@ -120,46 +121,40 @@ function ProfilePhoto({ me, onChange }: { me: DjGuestMe; onChange: (me: DjGuestM
     setBusy(false);
   };
 
-  const upload = (files: File[]) => {
-    if (files.length === 0) return;
+  const upload = (file: File) => {
     const body = new FormData();
-    body.append("file", files[0]);
+    body.append("file", file);
     send("couldn't upload your photo", { method: "PUT", body });
   };
 
   return (
     <div className="flex flex-col gap-2">
-      <span className="font-den-mono text-[11px] uppercase text-den-muted">Photo</span>
       <div className="flex items-center gap-4">
-        {me.photo_id === null ? (
-          <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full border border-den-line bg-den-bg text-xs text-den-faint">
-            No photo
-          </div>
-        ) : (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={djGuestPhotoUrl(me.id, me.photo_id, true)} alt="Your photo" className="h-20 w-20 shrink-0 rounded-full object-cover" />
-        )}
-        <div className="min-w-0 flex-1">
-          <DropZone
-            label={busy ? "Uploading..." : me.photo_id === null ? "Add a photo" : "Replace your photo"}
-            hint="Saves straight away. On your page, and on your sets without a cover."
-            accept="image/*"
-            onFiles={upload}
-            disabled={busy}
-          />
+        <CoverPicker
+          src={me.photo_id === null ? null : djGuestPhotoUrl(me.id, me.photo_id, true)}
+          label="your photo"
+          onFile={upload}
+          busy={busy}
+          round
+        />
+        <div className="min-w-0 flex-1 text-sm">
+          <p className="font-semibold text-den-ink">Photo</p>
+          <p className="text-xs text-den-muted">
+            Tap it to {me.photo_id === null ? "add one" : "change it"}. Saves straight away. On your page, and on your sets
+            without a cover.
+          </p>
+          {me.photo_id !== null && (
+            <button
+              type="button"
+              onClick={() => send("couldn't remove your photo", { method: "DELETE" })}
+              disabled={busy}
+              className="mt-1 font-den-mono text-[10px] uppercase text-den-muted transition-colors hover:text-den-accent-soft disabled:opacity-40"
+            >
+              Remove photo
+            </button>
+          )}
         </div>
       </div>
-      {me.photo_id !== null && (
-        <Button
-          size="sm"
-          variant="quiet"
-          className="self-start"
-          onClick={() => send("couldn't remove your photo", { method: "DELETE" })}
-          disabled={busy}
-        >
-          Remove photo
-        </Button>
-      )}
       <FlashMessage flash={flash} />
     </div>
   );

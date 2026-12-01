@@ -3,7 +3,12 @@
 import { useState, type FormEvent } from "react";
 import { adminRequest, errorMessage, jsonBody, useAdminFetch } from "@/app/admin/adminApi";
 import { Button, Card, Field, FlashMessage, useFlash, useInputClass } from "@/app/admin/ui";
-import { DJ_GUEST_PASSWORD_MIN_LENGTH, DJ_GUESTS_PATH, type DjGuestMe } from "@/app/opium-den/djApi";
+import {
+  DJ_GUEST_PASSWORD_MIN_LENGTH,
+  DJ_GUESTS_PATH,
+  requestDjPasswordReset,
+  type DjGuestMe,
+} from "@/app/opium-den/djApi";
 import { PasswordInput } from "./DenForm";
 
 const ME_PATH = `${DJ_GUESTS_PATH}/me`;
@@ -84,13 +89,57 @@ function newPasswordProblem(next: string, again: string): string | null {
 }
 
 /**
- * changing their login password: the current one, then the new one twice. what's wrong
- * shows when they try, not as a greyed out button. a forgotten one gets reset by tyler
- * from the DJ admin page instead.
+ * for someone who's logged in but forgot their current password: emails them a reset
+ * link, to the saved email. without one there's nowhere to send it, so it says to add one.
  *
+ * @param {object} props
+ * @param {DjGuestMe} props.me - the dj.
+ * @returns {JSX.Element} the line and its button.
+ */
+function ForgotCurrentPassword({ me }: { me: DjGuestMe }) {
+  const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
+  const [error, setError] = useState<string | null>(null);
+
+  if (!me.email) {
+    return <p className="text-xs text-den-faint">Forgot it? Add an email above so we can send you a reset link.</p>;
+  }
+  if (state === "sent") {
+    return <p className="text-xs text-den-muted">Reset link sent to {me.email}. It works once, for an hour.</p>;
+  }
+
+  const send = async () => {
+    setState("sending");
+    setError(null);
+    try {
+      await requestDjPasswordReset(me.username);
+      setState("sent");
+    } catch (err) {
+      setError(errorMessage(err));
+      setState("idle");
+    }
+  };
+
+  return (
+    <p className="text-xs text-den-faint">
+      Forgot it?{" "}
+      <button type="button" onClick={send} disabled={state === "sending"} className="underline hover:text-den-accent-soft">
+        {state === "sending" ? "Sending..." : "Email me a reset link"}
+      </button>
+      {error && <span className="ml-2 text-den-accent-soft">{error}</span>}
+    </p>
+  );
+}
+
+/**
+ * changing their login password: the current one, then the new one twice. what's wrong
+ * shows when they try, not as a greyed out button. a forgotten one can be reset by email
+ * (ForgotCurrentPassword), or by tyler from the DJ admin page.
+ *
+ * @param {object} props
+ * @param {DjGuestMe} props.me - the dj.
  * @returns {JSX.Element} the form.
  */
-function PasswordForm() {
+function PasswordForm({ me }: { me: DjGuestMe }) {
   const adminFetch = useAdminFetch();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
@@ -154,7 +203,7 @@ function PasswordForm() {
         </p>
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-den-faint">Forgot it? Message Tyler; he can set you a new one.</p>
+        <ForgotCurrentPassword me={me} />
         <Button type="submit" size="sm" variant="primary" disabled={saving}>
           {saving ? "Changing..." : "Change password"}
         </Button>
@@ -204,7 +253,7 @@ export default function GuestAccountCard({
         {me.is_admin_dj ? (
           <p className="text-sm text-den-muted">You&apos;re on the admin login, so your password is the admin one.</p>
         ) : (
-          <PasswordForm />
+          <PasswordForm me={me} />
         )}
       </Card>
       <Button onClick={onLogout} className="mt-2">

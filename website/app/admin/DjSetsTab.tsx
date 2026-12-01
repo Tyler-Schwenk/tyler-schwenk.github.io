@@ -1,25 +1,29 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import {
   DJ_CHAT_PATH,
   djByline,
-  djSetAudioUrl,
   djSetImagePath,
   djSetImageUrl,
+  djSetTrack,
   DJ_SETS_PATH,
   fetchDjStatus,
   type DjChatMessage,
   type DjLiveStream,
   type DjSet,
 } from "@/app/opium-den/djApi";
+import CoverPicker from "@/components/opium-den/CoverPicker";
+import { useDenPlayer } from "@/components/opium-den/DenPlayerProvider";
+import { PlayerProgress } from "@/components/opium-den/PlayerControls";
+import { PauseIcon, PlayIcon, SpinnerIcon } from "@/components/opium-den/playerIcons";
 import { usePoll } from "@/lib/usePoll";
 import { adminRequest, errorMessage, jsonBody, useAdminData, useAdminFetch, type AdminData } from "./adminApi";
 import DjAlertsPanel from "./DjAlertsPanel";
 import DjGuestsPanel from "./DjGuestsPanel";
 import RoomPhotosPanel from "./RoomPhotosPanel";
 import { formatBytes, formatDate, formatDuration, plural } from "./format";
-import { Badge, Button, Card, DropZone, FlashMessage, Muted, Toolbar, useFlash, useInputClass } from "./ui";
+import { Badge, Button, Card, FlashMessage, Muted, Toolbar, useFlash, useInputClass } from "./ui";
 
 /**
  * The DJ admin page: live alerts (write an email to everyone who signed up and send it), the
@@ -45,32 +49,34 @@ const STATUS_POLL_INTERVAL_MS = 10000;
 type DjSetEdit = { title: string; description: string };
 
 /**
- * A set's cover: a preview, a picker to add or replace it (phone photos and HEIC are
- * fine, the backend converts them), and remove. Works on the set on air too.
+ * A set's cover as a tile you click (or drop an image on) to add or replace, with a
+ * small Remove under it once there's one. Phone photos and HEIC are fine, the backend
+ * converts them. Works on the set on air too.
  * @param props.setId - The set.
  * @param props.imageId - Its current cover, null for none.
  * @param props.accessKey - A private set's access key, so its preview loads; leave out for a public one.
  * @param props.onChange - Called with the new cover's id after an upload, or null after removing it.
+ * @param props.onError - Called with what went wrong, for the card to show.
  */
 function DjSetCover({
   setId,
   imageId,
   accessKey,
   onChange,
+  onError,
 }: {
   setId: number;
   imageId: number | null;
   accessKey?: string | null;
   onChange: (imageId: number | null) => void;
+  onError: (message: string) => void;
 }) {
   const adminFetch = useAdminFetch();
   const [busy, setBusy] = useState(false);
-  const [flash, showFlash] = useFlash();
 
-  const upload = async (files: File[]) => {
-    if (files.length === 0) return;
+  const upload = async (file: File) => {
     const body = new FormData();
-    body.append("file", files[0]);
+    body.append("file", file);
     setBusy(true);
     try {
       const image = await adminRequest<{ id: number }>(adminFetch, djSetImagePath(setId), "couldn't upload the cover", {
@@ -79,7 +85,7 @@ function DjSetCover({
       });
       if (image) onChange(image.id);
     } catch (err) {
-      showFlash("error", errorMessage(err));
+      onError(errorMessage(err));
     }
     setBusy(false);
   };
@@ -90,38 +96,29 @@ function DjSetCover({
       await adminRequest(adminFetch, djSetImagePath(setId), "couldn't remove the cover", { method: "DELETE" });
       onChange(null);
     } catch (err) {
-      showFlash("error", errorMessage(err));
+      onError(errorMessage(err));
     }
     setBusy(false);
   };
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-3">
-        {imageId === null ? (
-          <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-lg bg-den-bg text-xs text-den-faint">
-            No cover
-          </div>
-        ) : (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={djSetImageUrl(setId, imageId, true, accessKey)} alt="Set cover" className="h-20 w-20 shrink-0 rounded-lg object-cover" />
-        )}
-        <div className="min-w-0 flex-1">
-          <DropZone
-            label={busy ? "Working..." : imageId === null ? "Add a cover" : "Replace the cover"}
-            hint="Tap to pick, or drop one here"
-            accept="image/*"
-            onFiles={upload}
-            disabled={busy}
-          />
-        </div>
-      </div>
+    <div className="flex shrink-0 flex-col items-center gap-1">
+      <CoverPicker
+        src={imageId === null ? null : djSetImageUrl(setId, imageId, true, accessKey)}
+        label="set cover"
+        onFile={upload}
+        busy={busy}
+      />
       {imageId !== null && (
-        <Button size="sm" variant="danger" className="self-start" onClick={remove} disabled={busy}>
-          Remove cover
-        </Button>
+        <button
+          type="button"
+          onClick={remove}
+          disabled={busy}
+          className="font-den-mono text-[10px] uppercase text-den-muted transition-colors hover:text-den-accent-soft disabled:opacity-40"
+        >
+          Remove
+        </button>
       )}
-      <FlashMessage flash={flash} />
     </div>
   );
 }
@@ -154,6 +151,7 @@ export function OnAirCard({ guestId }: { guestId?: number }) {
 function OnAirSetCard({ stream, showDj }: { stream: DjLiveStream; showDj: boolean }) {
   // what was just uploaded here, so it shows before the next status poll catches up
   const [changed, setChanged] = useState<{ setId: number; imageId: number | null } | null>(null);
+  const [flash, showFlash] = useFlash();
   if (stream.set_id === null) return null;
 
   const setId = stream.set_id;
@@ -166,49 +164,136 @@ function OnAirSetCard({ stream, showDj }: { stream: DjLiveStream; showDj: boolea
         {byline && showDj && <Badge tone="grey">{byline}</Badge>}
         {stream.started_at && <span className="text-den-muted">since {formatDate(stream.started_at)}</span>}
       </div>
-      <DjSetCover setId={setId} imageId={imageId} onChange={(id) => setChanged({ setId, imageId: id })} />
+      <div className="flex items-center gap-3">
+        <DjSetCover
+          setId={setId}
+          imageId={imageId}
+          onChange={(id) => setChanged({ setId, imageId: id })}
+          onError={(message) => showFlash("error", message)}
+        />
+        <p className="text-sm text-den-muted">Tap the cover to give the live set one. It shows in its room while it plays.</p>
+      </div>
+      <FlashMessage flash={flash} />
     </Card>
   );
 }
 
 /**
- * Who can see a guest dj's set, and the button that flips it. Tyler's own sets are
- * always public, so they don't get one.
- * @param props.isPrivate - Whether it's private now.
- * @param props.onChange - Makes it private (true) or public (false). Resolves once saved.
+ * A set's play button and time, through the site's one player (so the bar, the lock
+ * screen and the rest of the den agree on what's playing). Until it's the one loaded it
+ * shows the set's length; once it is, the seek bar with elapsed and total.
+ * @param props.set - The set.
  */
-function DjSetPrivacy({ isPrivate, onChange }: { isPrivate: boolean; onChange: (isPrivate: boolean) => Promise<void> }) {
+function DjSetPlayer({ set }: { set: DjSet }) {
+  const player = useDenPlayer();
+  const track = djSetTrack(set);
+  const current = player.track?.id === track.id;
+  const icon =
+    current && player.loading ? (
+      <SpinnerIcon className="h-4 w-4" />
+    ) : current && player.playing ? (
+      <PauseIcon className="h-4 w-4" />
+    ) : (
+      <PlayIcon className="h-4 w-4" />
+    );
+
+  return (
+    <div className="flex items-center gap-3">
+      <button
+        type="button"
+        onClick={() => player.toggle(track)}
+        aria-label={current && player.playing ? "Pause" : "Play"}
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-den-accent text-white transition hover:brightness-110 active:scale-95"
+      >
+        {icon}
+      </button>
+      {current ? (
+        <div className="min-w-0 flex-1">
+          <PlayerProgress player={player} />
+        </div>
+      ) : (
+        <span className="font-den-mono text-[11px] tabular-nums text-den-muted">{formatDuration(set.duration_s)}</span>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The card's footer: who can see it (a guest's set; Tyler's are always public) with the
+ * button that flips it, and Delete, all on one line. Delete asks in place first.
+ * @param props.isPrivate - Whether it's private now, or null for a set that can't be (Tyler's).
+ * @param props.onPrivacyChange - Makes it private (true) or public (false). Resolves once saved.
+ * @param props.onDelete - Deletes it.
+ */
+function DjSetFooter({
+  isPrivate,
+  onPrivacyChange,
+  onDelete,
+}: {
+  isPrivate: boolean | null;
+  onPrivacyChange: (isPrivate: boolean) => Promise<void>;
+  onDelete: () => void;
+}) {
   const [saving, setSaving] = useState(false);
+  const [confirming, setConfirming] = useState(false);
 
   const flip = async () => {
+    if (isPrivate === null) return;
     setSaving(true);
-    await onChange(!isPrivate);
+    await onPrivacyChange(!isPrivate);
     setSaving(false);
   };
 
+  if (confirming) {
+    return (
+      <div
+        role="group"
+        aria-label="Confirm delete"
+        className="flex flex-wrap items-center gap-2 border-t border-den-line pt-3 text-xs"
+      >
+        <span className="min-w-0 flex-1 text-den-accent-soft">Delete this set and its recording for good?</span>
+        <Button size="sm" variant="quiet" onClick={() => setConfirming(false)}>
+          Cancel
+        </Button>
+        <Button size="sm" variant="danger" onClick={onDelete}>
+          Delete it
+        </Button>
+      </div>
+    );
+  }
+
   return (
-    <div className="flex items-center gap-2 text-xs text-den-muted">
+    <div className="flex flex-wrap items-center gap-2 border-t border-den-line pt-3 text-xs text-den-muted">
       <span className="min-w-0 flex-1">
-        {isPrivate
-          ? "Private: only its DJ and Tyler can see or play it."
-          : "Public: in the past sets and on its DJ's page."}
+        {isPrivate === null
+          ? "Public: in the past sets."
+          : isPrivate
+            ? "Private: only its DJ and Tyler can see or play it."
+            : "Public: in the past sets and on its DJ's page."}
       </span>
-      <Button size="sm" onClick={flip} disabled={saving}>
-        {saving ? "Saving..." : isPrivate ? "Make public" : "Make private"}
+      {isPrivate !== null && (
+        <Button size="sm" onClick={flip} disabled={saving}>
+          {saving ? "Saving..." : isPrivate ? "Make public" : "Make private"}
+        </Button>
+      )}
+      <Button size="sm" variant="danger" onClick={() => setConfirming(true)}>
+        Delete
       </Button>
     </div>
   );
 }
 
 /**
- * One set: its cover, title and description boxes, a player, who can see it (a guest's),
- * and delete.
+ * One set: its cover (click to change), when it was, its title and a player beside it,
+ * the description under them, then who can see it and delete along the bottom. Save
+ * shows up once the title or description's changed.
  * @param props.set - The set.
- * @param props.showDj - Mark a guest's set with their name (the admin's list, which has everyone's).
+ * @param props.showDj - Mark a guest's set with their name and show its size (the admin's list, which has everyone's).
  * @param props.onSave - Saves the title and description. Resolves once saved.
  * @param props.onPrivacyChange - Makes it private or public. Resolves once saved.
  * @param props.onCoverChange - Called with the new cover's id, or null once it's removed.
- * @param props.onDelete - Deletes it (after confirming).
+ * @param props.onDelete - Deletes it (the footer's already confirmed).
+ * @param props.onError - Called with what went wrong with the cover, for the list to show.
  */
 function DjSetCard({
   set,
@@ -217,6 +302,7 @@ function DjSetCard({
   onPrivacyChange,
   onCoverChange,
   onDelete,
+  onError,
 }: {
   set: DjSet;
   showDj: boolean;
@@ -224,6 +310,7 @@ function DjSetCard({
   onPrivacyChange: (isPrivate: boolean) => Promise<void>;
   onCoverChange: (imageId: number | null) => void;
   onDelete: () => void;
+  onError: (message: string) => void;
 }) {
   const inputClass = useInputClass();
   const [title, setTitle] = useState(set.title ?? "");
@@ -232,54 +319,71 @@ function DjSetCard({
   const changed = title.trim() !== (set.title ?? "") || description.trim() !== (set.description ?? "");
   const byline = showDj ? djByline(set.dj) : null;
 
-  const save = async () => {
+  const save = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!changed) return;
     setSaving(true);
     await onSave({ title: title.trim(), description: description.trim() });
     setSaving(false);
   };
+  const discard = () => {
+    setTitle(set.title ?? "");
+    setDescription(set.description ?? "");
+  };
 
   return (
     <Card className="flex flex-col gap-3 p-3">
-      <div className="flex flex-wrap items-center gap-1.5 text-xs text-den-muted">
-        <span>{formatDate(set.started_at)}</span>
-        {byline && <Badge tone="orange">{byline}</Badge>}
-        {set.is_private && <Badge tone="green">Private</Badge>}
-        <Badge tone="grey">{formatDuration(set.duration_s)}</Badge>
-        <Badge tone="grey">{formatBytes(set.size_bytes)}</Badge>
-      </div>
-      <DjSetCover setId={set.id} imageId={set.image_id ?? null} accessKey={set.access_key} onChange={onCoverChange} />
-      <form
-        className="flex flex-col gap-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (changed) save();
-        }}
-      >
-        <input
-          className={inputClass}
-          value={title}
-          onChange={(event) => setTitle(event.target.value)}
-          placeholder="Untitled (shows the date)"
-          maxLength={DJ_SET_TITLE_MAX_LENGTH}
-          aria-label="Set title"
-        />
+      <form onSubmit={save} className="flex flex-col gap-3">
+        <div className="flex gap-3">
+          <DjSetCover
+            setId={set.id}
+            imageId={set.image_id ?? null}
+            accessKey={set.access_key}
+            onChange={onCoverChange}
+            onError={onError}
+          />
+          <div className="flex min-w-0 flex-1 flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-1.5 text-xs text-den-muted">
+              <span>{formatDate(set.started_at)}</span>
+              {byline && <Badge tone="orange">{byline}</Badge>}
+              {set.is_private && <Badge tone="green">Private</Badge>}
+              {showDj && <Badge tone="grey">{formatBytes(set.size_bytes)}</Badge>}
+            </div>
+            <input
+              className={inputClass}
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              placeholder="Untitled (shows the date)"
+              maxLength={DJ_SET_TITLE_MAX_LENGTH}
+              aria-label="Set title"
+            />
+            <DjSetPlayer set={set} />
+          </div>
+        </div>
         <textarea
-          className={`${inputClass} min-h-24 resize-y`}
+          className={`${inputClass} min-h-20 resize-y`}
           value={description}
           onChange={(event) => setDescription(event.target.value)}
           placeholder="Description: tracklist, vibe, what went wrong..."
           maxLength={DJ_SET_DESCRIPTION_MAX_LENGTH}
           aria-label="Set description"
         />
-        <Button type="submit" size="sm" variant="primary" className="self-end" disabled={!changed || saving}>
-          {saving ? "Saving..." : "Save"}
-        </Button>
+        {changed && (
+          <div className="flex items-center justify-end gap-2">
+            <Button size="sm" variant="quiet" onClick={discard} disabled={saving}>
+              Discard
+            </Button>
+            <Button type="submit" size="sm" variant="primary" disabled={saving}>
+              {saving ? "Saving..." : "Save"}
+            </Button>
+          </div>
+        )}
       </form>
-      <audio className="w-full" controls preload="none" src={djSetAudioUrl(set.id, set.access_key)} />
-      {set.dj && <DjSetPrivacy isPrivate={Boolean(set.is_private)} onChange={onPrivacyChange} />}
-      <Button size="sm" variant="danger" className="self-end" onClick={onDelete}>
-        Delete
-      </Button>
+      <DjSetFooter
+        isPrivate={set.dj ? Boolean(set.is_private) : null}
+        onPrivacyChange={onPrivacyChange}
+        onDelete={onDelete}
+      />
     </Card>
   );
 }
@@ -294,8 +398,8 @@ export function useDjSets(): AdminData<DjSet[]> {
 }
 
 /**
- * The recorded sets as editable cards: title, description, cover, private or public (a
- * guest's), delete. The list comes with the page's login, so it has private sets too.
+ * The recorded sets as editable cards: cover, title, a player, description, private or
+ * public (a guest's), delete. Errors from any card show above the list. The list comes with the page's login, so it has private sets too.
  * @param props.sets - From useDjSets.
  * @param props.guestId - Only this guest dj's sets (the guest page); leave out for everyone's, marked by dj.
  */
@@ -320,7 +424,6 @@ export function DjSetList({ sets, guestId }: { sets: AdminData<DjSet[]>; guestId
   };
 
   const deleteSet = async (id: number) => {
-    if (!window.confirm("Delete this set and its recording? This can't be undone.")) return;
     try {
       await adminRequest(adminFetch, `${DJ_SETS_PATH}/${id}`, "couldn't delete the set", { method: "DELETE" });
       sets.setData((current) => current?.filter((set) => set.id !== id) ?? null);
@@ -357,6 +460,7 @@ export function DjSetList({ sets, guestId }: { sets: AdminData<DjSet[]>; guestId
             }
             onCoverChange={(imageId) => setCover(set.id, imageId)}
             onDelete={() => deleteSet(set.id)}
+            onError={(message) => showFlash("error", message)}
           />
         ))}
       </div>

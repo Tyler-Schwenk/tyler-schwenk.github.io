@@ -1,7 +1,6 @@
 import Link from "next/link";
 import DjAdminLink from "@/components/opium-den/DjAdminLink";
 import DjBooth from "@/components/opium-den/DjBooth";
-import GuestDjsSection from "@/components/opium-den/GuestDjsSection";
 import { DEFAULT_PREVIEW_IMAGE, pageMetadata } from "@/lib/siteMetadata";
 
 export const metadata = pageMetadata({
@@ -13,8 +12,8 @@ export const metadata = pageMetadata({
 
 /**
  * the live section: everything dj. the live monitor (the live room's way in, with
- * alerts), every recorded set drawn to scale, each opening out to its waveform and
- * chat, and the djs (tyler too) with the way in for new ones. signed in as the admin, the top
+ * alerts), the djs (tyler too) with the way in for new ones, then every recorded set
+ * drawn to scale, filterable by dj, each opening out to its waveform and chat. signed in as the admin, the top
  * bar also links to the dj admin. the frame and look come from app/opium-den/layout.tsx,
  * the player from the root layout. see website/docs/OPIUM_DEN.md.
  *
@@ -49,8 +48,6 @@ export default function LiveSectionPage() {
             </>
           }
         />
-
-        <GuestDjsSection />
 
         <footer className="mt-16 border-t border-den-ink pt-4">
           <Link href="/opium-den" className="font-den-mono text-[11px] uppercase text-den-muted transition-colors hover:text-den-accent-soft">

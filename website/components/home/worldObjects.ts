@@ -53,7 +53,7 @@ export type WorldObject = MenuEntry & {
   floating?: boolean;
   /** skips the ground shadow -- for things that aren't standing on the ground (the roof). */
   noShadow?: boolean;
-  /** music notes float up off it while the dj stream is on air (the opium den's board). */
+  /** music notes float up off it while the dj stream is on air (the opium den's cave). */
   djNotes?: boolean;
   /** a blinking LIVE! tag sits above it while the dj stream is on air (the radio tower). */
   liveTag?: boolean;
@@ -183,19 +183,20 @@ export const WORLD_OBJECTS: WorldObject[] = [
     desktop: { x: 300, y: 96, scale: 0.55 }, mobile: { x: 150, y: 110, scale: 0.7 },
   },
   {
-    // the dj board sits on the cave floor, sized to fit inside the mouth the generator paints
-    // (draw_cave: desktop 40px wide at (614, 118), mobile 36px at (300, 168))
-    id: "opium-den", label: "ENTER THE VIRTUAL OPIUM DEN", href: "/opium-den", iconSrc: "/images/8bit/dj_board.png",
+    // no sprite: the painted cave itself is the way in, an invisible hotspot the size of its
+    // mouth (draw_cave: desktop 40px wide at (614, 118), mobile 36px at (300, 168))
+    id: "opium-den", label: "ENTER THE VIRTUAL OPIUM DEN", href: "/opium-den",
     size: 1, noShadow: true, djNotes: true,
-    desktop: { x: 614, y: 116, widthPx: 32 }, mobile: { x: 300, y: 166, widthPx: 28 },
+    desktop: { x: 614, y: 118, widthPx: 40 }, mobile: { x: 300, y: 168, widthPx: 36 },
   },
   {
-    // the den's broadcast tower, on the hill just left of the cave. above the horizon on
-    // desktop, so its scale is pinned like the lightbulb's
+    // the den's broadcast tower, up on the near hill's crest left of the cave (draw_hill at
+    // (560, 150), its top around y 87 here), clear of the house roof below it. above the
+    // horizon on desktop, so its scale is pinned like the lightbulb's
     id: "live-room", label: "LIVE FROM THE OPIUM DEN", href: "/opium-den/live",
     iconSrc: "/images/8bit/radio-tower-idle.png", liveIconSrc: "/images/8bit/radio-tower-live.png",
     size: 0.55, liveTag: true,
-    desktop: { x: 566, y: 112, scale: 0.6 }, mobile: { x: 252, y: 166 },
+    desktop: { x: 536, y: 92, scale: 0.6 }, mobile: { x: 252, y: 166 },
   },
 ];
 

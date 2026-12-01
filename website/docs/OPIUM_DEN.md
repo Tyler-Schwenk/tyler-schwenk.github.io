@@ -9,7 +9,7 @@ The opium den is the music section. It has two parts sharing one layout and look
   and sets worth listening to.
 - **The live section**, everything DJ, under `/opium-den/live`:
   - `/opium-den/live`: the section's front page. A live monitor for each DJ on air (the
-    way into their room, with the live alerts signup) and every past set.
+    way into their room, with the live alerts signup), the DJs, and every past set.
   - `/opium-den/live/room?room=<room>`: a live room, a live stream's full view. The
     stream, how long it's been on, who's listening, and a chat. Several DJs can be on at
     once, each in their own room (`room` is their mount: `live` for Tyler, their handle for
@@ -64,7 +64,7 @@ mirrored about the middle like a seismograph trace.
 - **Covers** (`SetArt`): each set can have a cover image, uploaded from the DJ admin page. It
   shows square and cropped to fill, in full colour: in the set list, the player bar, the live monitor and room (the set being recorded), the set
   page, and the phone's lock screen. Without one it's a grey tile with a faint record on
-  it. The pixel DJ board is only on the home page now.
+  it.
 - The intro's "what is this" is a `<details>` disclosure styled as a mono link.
 - **Listen**: outside links come from `LISTEN_LINKS` in `page.tsx` (name, source, url),
   shown as rows with an arrow. Stacked name over source on phones, side by side from
@@ -100,7 +100,7 @@ name:
 - their bio shows under "about this set" on their sets' pages, after the description,
   with their name in front
 
-Under the sets, "DJs" (`GuestDjsSection`) lists every approved DJ who's on, Tyler too, each
+Between the live monitors and the past sets, "DJs" (`GuestDjsSection`, in `DjBooth`) lists every approved DJ who's on, Tyler too, each
 linking to their page, with the way in for new ones: "Ask to join or log in" (the booth)
 and the setup guide.
 
@@ -128,7 +128,12 @@ and the setup guide.
 - **Live alerts link**: while live, a small "Get an email when we go live" under the monitor
   opens the signup in place (see Live Alerts below). Off air the monitor has the big one
   instead.
-- **Past sets** (`SetList`, `SetTrace`): three stats under the heading (how many sets, how
+- **Past sets** (`SetList`, `SetTrace`): under the heading, once more than one DJ has a set,
+  a row of pills to filter by DJ (`DjFilter`): "All" and each DJ who's played one, most sets
+  first, each with its count. Sets with no DJ only show under All. Picking one narrows the
+  list and the stats to theirs; the waveforms keep the whole list's scale, so rows don't
+  jump. It's just this page view's state, not in the url (a DJ's own page is the link to
+  send). A DJ whose last set goes drops it back to All. Then three stats (how many sets, how
   many hours, and how many chat messages across them all, shown once every set's chat has
   loaded), then the sets, newest first. Each row is the set's cover,
   the title (or "untitled set"), the date and how many chat messages, and the start of the
@@ -156,15 +161,16 @@ tab's "On air now" card.
 
 On the home page there are two ways in (object fields in `website/docs/HOME.md`):
 
-- **The DJ board** (`/images/8bit/dj_board.png`) sitting in the cave goes to the den. While
-  the stream's live, music notes float up off it (`djNotes`).
-- **The radio tower** on the hill just left of the cave goes to the live section. It's idle
+- **The cave** itself (the red and black arch the backdrop paints) goes to the den: an
+  invisible hotspot the size of its mouth, outlined on hover. While the stream's live, music
+  notes float up out of it (`djNotes`).
+- **The radio tower** up on the crest of the hill just left of the cave, clear of the house
+  roof, goes to the live section. It's idle
   (`radio-tower-idle.png`, steady red light) off air, and broadcasting
   (`radio-tower-live.png`, signal waves) with a blinking LIVE! tag while live
   (`liveIconSrc`, `liveTag`). Both sprites were cut from one sheet
   (`input/opium-den/Pixel Art Radio Towers_ Idle and Active.png`, gitignored) with the same
-  canvas and base point, so the swap doesn't shift it. The DJ board sprite's full-size
-  original is `input/opium-den/dj_board.png`.
+  canvas and base point, so the swap doesn't shift it.
 
 Getting around: the den links to the live section and back. The room and set pages go back
 to the section ("Live from the den", "All sets"), and the section's live monitor goes into the
@@ -324,12 +330,16 @@ The pages:
   column) beside it on desktop, under it on phones. The tab is in the url (`?join` is ask to
   join, `BOOTH_JOIN_PATH`), so a refresh, the back button or a shared link keeps it. If a
   login ran out while the booth was open (a `401` from any request), it lands back here
-  saying so.
+  saying so. A reset email's link (`?reset=<token>`, `BOOTH_RESET_PARAM`) opens "Set a new
+  password." in place of the tabs, logged in or not (`ResetPasswordPanel`): the new one
+  twice, then it logs them straight in and takes the token off the url. An expired or used
+  link says so, with the way back to log in to ask for another.
   - **Log in**: handle and password (JWT from `POST /dj/guests/login`, through
     `requestLoginToken` in `lib/useAdminAuth.ts`, kept under `djGuestToken`). The handle's
     taken as typed less any `@` in front, any case. The password has a show/hide toggle
-    (`PasswordInput`) and a "Forgot your password?" that opens the answer in place: there's
-    no reset email, Tyler sets a new one. A wrong handle or password shows the backend's
+    (`PasswordInput`) and a "Forgot your password?" that opens asking for a reset link under
+    the form (`ResetLinkRequest`): their handle or email, then "check your email", the same
+    whether or not anyone matched. A wrong handle or password shows the backend's
     message and "Ask to join as <handle>". A request that's still waiting (a `403` whose
     `detail.state` is `waiting`) shows where it stands instead, with the track on Tyler.
   - **Ask to join** (`GuestJoinForm`): DJ name, handle, email, password and an optional
@@ -360,14 +370,15 @@ The pages:
     for a moment: address, port, their mount, their stream password (dotted out with its
     own Show) and user. "New stream password" asks in place first, since butt stops
     connecting until the new one's pasted in.
-  - **Your sets** (with how many): the DJ admin page's set cards (cover, title,
-    description, play, make private or public, delete). The list comes from `GET /dj/sets`
-    with their login, so it has their private sets too; a private set's player and cover
-    add its `access_key` as `?key=` (`djSetAudioUrl`, `djSetImageUrl`), since an `<audio>`
-    or `<img>` can't send a login. Private sets never reach the public pages: the live
+  - **Your sets** (with how many): the DJ admin page's set cards (see
+    `website/docs/ADMIN.md#dj-admin`). The list comes from `GET /dj/sets` with their login,
+    so it has their private sets too; a private set's audio and cover add its `access_key`
+    as `?key=` (`djSetAudioUrl`, `djSetImageUrl`), since an `<audio>` or `<img>` can't send
+    a login. Private sets never reach the public pages: the live
     section and their page don't get them.
-  - **Your page** (`GuestProfileCard`), everything on it public: the photo, which saves as
-    soon as it's picked, then DJ name, a bit about them (with a counter near the limit) and
+  - **Your page** (`GuestProfileCard`), everything on it public: the photo, a round tile
+    you tap (or drop an image on) to change (`CoverPicker`), which saves as soon as it's
+    picked, with Remove beside it, then DJ name, a bit about them (with a counter near the limit) and
     up to six links, saved together. A link with no name is named after its site
     (`soundcloud.com`); one with a name but no address is caught before saving. While
     there's something unsaved it says so, with Discard, and the browser asks before a
@@ -375,7 +386,8 @@ The pages:
   - **Account** (`GuestAccountCard`): the handle they log in with, their email (only Tyler
     sees it, saved on its own), changing their login password (the current one, then the
     new one twice, each with show/hide, and what's wrong said when they try), and Log out.
-    A forgotten password is reset by Tyler from the DJ admin page.
+    Forgot the current one? "Email me a reset link" sends one to their saved email (or says
+    to add one first). Tyler can still reset it by hand from the DJ admin page.
 
   Every request runs inside an `AdminFetchContext` holding the DJ's token (or the admin's),
   so it carries their login and the backend decides what they can touch
@@ -575,7 +587,9 @@ along the bottom of every other page.
 | `website/components/opium-den/GuestBooth.tsx` | The booth: the way in or their booth, the header and who's logged in, the onboarding, and the four tabs |
 | `website/components/opium-den/GuestStreamCard.tsx` | The booth's "Your stream setup": Tailscale invite and butt's settings |
 | `website/components/opium-den/GuestProfileCard.tsx` | The booth's "Your page": photo, name, bio, links |
-| `website/components/opium-den/GuestAccountCard.tsx` | The booth's "Account": handle, email, login password, log out |
+| `website/components/opium-den/GuestAccountCard.tsx` | The booth's "Account": handle, email, login password (with emailing a reset link), log out |
+| `website/components/opium-den/GuestPasswordReset.tsx` | Asking for a password reset link (`ResetLinkRequest`) and setting a new password from one (`ResetPasswordPanel`) |
+| `website/components/opium-den/CoverPicker.tsx` | An image you tap or drop onto to replace: set covers and DJ photos |
 | `website/app/admin/DjGuestsPanel.tsx` | The DJ admin page's DJs: approve or turn down requests, on or off, password reset, a note while the shared invite isn't set |
 | `website/app/opium-den/djApi.ts` | Types, fetchers, urls and limits for the `/dj` endpoints (chat, covers, live alerts, DJs), the live section's paths, and sets and the stream as player tracks (`djSetTrack`, `djLiveTrack`), shared with the admin tab |
 

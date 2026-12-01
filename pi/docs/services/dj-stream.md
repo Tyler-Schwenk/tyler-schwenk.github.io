@@ -64,7 +64,8 @@ problem, the fallback is moving icecast to a small VPS and having the laptop sen
 | `pi/services/website-backend/app/dj_alert_email.py` | What an alert email looks like, html and plain text |
 | `pi/services/website-backend/app/mailer.py` | Sends email over SMTP, one message per recipient |
 | `pi/services/website-backend/app/routers/dj_guests.py` | DJs, `/dj/guests`: sign-ups, approval, login, profile, links, photo, public pages, icecast's stream password check |
-| `pi/services/website-backend/app/dj_guest_email.py` | The two DJ emails: a new request (to Tyler) and approved (to them) |
+| `pi/services/website-backend/app/dj_guest_email.py` | The DJ emails: a new request (to Tyler), approved, and a password reset link (to them) |
+| `pi/services/website-backend/app/dj_password_reset.py` | Password reset links: signed, one hour, spent once the password changes |
 | `pi/services/website-backend/scripts/create_dj_guest.py` | Makes a DJ by hand, resets its password, sets its stream password, turns it off or on |
 | `website/components/opium-den/GuestBooth.tsx` | The DJ booth (`/opium-den/live/booth`): login, on air or not, stream setup, alerts, profile, their sets |
 | `website/components/opium-den/GuestEntry.tsx` | The DJ page before login: log in, ask to join, or where a waiting request stands |
@@ -232,8 +233,11 @@ Nothing about a DJ touches `dj-stream/.env` or needs a container rebuilt.
 
 All from the DJ admin page (`/opium-den/live/admin`), DJs:
 
-- **Forgotten login password**: Reset password shows a new one once; send it to them. They
-  can change it in their booth.
+- **Forgotten login password**: they reset it themselves: "Forgot your password?" on the
+  booth's log in (or "Email me a reset link" under Account) emails a link that works once,
+  for an hour (`app/dj_password_reset.py`). It needs mail set up (Live alerts below) and an
+  email on their profile. Without those, Reset password here shows a new one once; send it
+  to them, and they can change it in their booth.
 - **Their stream password got out**: they make a new one in their booth ("New stream
   password") and put it in butt.
 - **Turning them off**: Turn off. Their login and tokens stop straight away, and icecast
