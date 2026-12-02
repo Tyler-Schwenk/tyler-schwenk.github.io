@@ -10,9 +10,8 @@ import EqBars from "./EqBars";
 import SetArt from "./SetArt";
 import SetTrace from "./SetTrace";
 import { PauseIcon, PlayIcon, SpinnerIcon } from "./playerIcons";
+import { rulerMarks, traceWidth } from "./traceScale";
 
-// a mark on the time ruler every half hour
-const RULER_STEP_S = 1800;
 // the meta column's width next to the traces, on desktop
 const META_COLUMN = "md:grid-cols-[20rem_minmax(0,1fr)]";
 // the longest set's share of its row, leaving room for its length label past its end.
@@ -155,22 +154,20 @@ function ArtOverlay({ current, playing, loading }: { current: boolean; playing: 
 }
 
 /**
- * the half-hour marks over the traces, on the same scale they're drawn at.
+ * the time marks over the traces, on the same scale their lengths are drawn at.
  *
  * @param {object} props
  * @param {number} props.longestS - the longest listed set's length.
  * @returns {JSX.Element} the ruler.
  */
 function TimeRuler({ longestS }: { longestS: number }) {
-  const marks: number[] = [];
-  for (let s = 0; s <= longestS; s += RULER_STEP_S) marks.push(s);
   return (
     <div className="relative hidden h-5 md:block" aria-hidden="true">
-      {marks.map((s) => (
+      {rulerMarks(longestS).map((s) => (
         <span
           key={s}
           className="absolute bottom-0 h-5 border-l border-den-faint pl-1 font-den-mono text-[11px] text-den-muted"
-          style={{ left: `calc(var(--den-trace-scale) * ${(s / longestS).toFixed(4)})` }}
+          style={{ left: traceWidth(s, longestS) }}
         >
           {s === 0 ? "0" : formatDuration(s).replace(/:00$/, "")}
         </span>
@@ -304,9 +301,9 @@ function SetRow({
 /**
  * past sets: the section's stats (sets, hours, chat messages), then every recorded set,
  * newest first, each drawn to scale as its waveform: the longest set runs nearly the
- * width of the row and the rest are cut to match, so you can see at a glance which went
- * long, and the chat ticks above each show where people were talking. a half-hour ruler
- * runs along the top on desktop. with showDj and more than one dj, a row of pills filters
+ * width of the row and the rest are cut to match, bent so 1:30 is never short of halfway
+ * (traceScale.ts). you can see at a glance which went long, and the chat ticks above each
+ * show where people were talking. a time ruler runs along the top on desktop. with showDj and more than one dj, a row of pills filters
  * it to one dj's sets (the stats follow; the scale stays the whole list's, so rows don't
  * jump when it changes).
  *

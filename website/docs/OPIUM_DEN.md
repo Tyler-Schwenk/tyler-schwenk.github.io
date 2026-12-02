@@ -146,7 +146,12 @@ and the setup guide.
   description (with "more" when it's long enough to be cut off). Beside it on desktop (under
   it on phones), the set's waveform drawn to scale: the longest set runs 88% of the row
   (78% on phones) and the rest are cut to match, with its length just past the end, and a
-  tick above it for each chat message. A half-hour ruler runs along the top on desktop.
+  tick above it for each chat message. So one very long set can't squash the rest, 1:30 is
+  never short of halfway (`traceScale.ts`): when the longest set's over 3 hours, lengths up to 1:30
+  are to scale over the first half, and 1:30 to the longest over the second. That's for
+  where a set ends; inside a waveform, time always runs evenly. A ruler on the same scale
+  runs along the top on desktop, marked every half hour, or on a squeezed second half
+  every hour from 3:00.
   The cover plays or pauses it: a play icon over it on hover (always on touchscreens),
   bouncing bars while it plays, pause on hover then. The trace is a seek bar too (the
   same `RangeOverlay` as the set page): click or drag to play from there, hover to see the
@@ -568,6 +573,7 @@ along the bottom of every other page.
 | `website/components/opium-den/useRoomPoll.ts` | Polls something per live room (chat, trace, who's in), never mixing rooms |
 | `website/components/opium-den/LiveChat.tsx` | The room's chat panel: messages, message box, name change |
 | `website/components/opium-den/SetList.tsx` | Every past set, to scale, with the half-hour ruler |
+| `website/components/opium-den/traceScale.ts` | The set list's scale: how wide a length is drawn, and the ruler's marks (tested in `traceScale.test.ts`) |
 | `website/components/opium-den/SetTrace.tsx` | One set's waveform drawn to scale in the list, with its chat ticks; a seek bar |
 | `website/components/opium-den/SetArt.tsx` | A set's cover, or the placeholder tile |
 | `website/components/opium-den/CoverViewer.tsx` | A cover full screen, from the set page |
