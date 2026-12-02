@@ -29,17 +29,22 @@ MANIFEST_FILENAME = "records.json"
 DEFAULT_HOST = "tyler@192.168.1.116"
 # the host side of the backend's /app/dental mount (pi/services/website-backend/docker-compose.yml)
 REMOTE_DIR = "/mnt/ssd/dental"
-REMOTE_STAGING_DIR = "/mnt/ssd/dental.incoming"
+# in the ssh user's home, since /mnt/ssd itself is root's
+REMOTE_STAGING_DIR = "$HOME/.dental-incoming"
 
 # the remote side: unpack into staging, then swap it into the live folder. the live folder
 # itself is never replaced (only emptied and refilled) because the container's bind mount
-# points at that exact directory. 700 since these are medical records. one line, since
-# newlines in an ssh argument don't survive windows' command line quoting reliably
+# points at that exact directory. docker makes it as root the first time the backend starts,
+# so it's handed to the ssh user once (passwordless sudo, which deploy-remote.sh needs too).
+# 700 since these are medical records; the container runs as root, so it can still read it.
+# one line, since newlines in an ssh argument don't survive windows' command line quoting
 REMOTE_SCRIPT = "; ".join(
     [
         "set -eu",
         f"rm -rf {REMOTE_STAGING_DIR}",
-        f"mkdir -p {REMOTE_STAGING_DIR} {REMOTE_DIR}",
+        f"mkdir -p {REMOTE_STAGING_DIR}",
+        f'[ -d {REMOTE_DIR} ] && [ -w {REMOTE_DIR} ] || sudo -n install -d -o "$(id -un)" -g "$(id -gn)" -m 700 {REMOTE_DIR}',
+        f'[ -w {REMOTE_DIR} ] || sudo -n chown "$(id -un):$(id -gn)" {REMOTE_DIR}',
         f"tar -xf - -C {REMOTE_STAGING_DIR}",
         f"find {REMOTE_DIR} -mindepth 1 -delete",
         f"cp -a {REMOTE_STAGING_DIR}/. {REMOTE_DIR}/",
