@@ -7,7 +7,8 @@ Three kinds of token, all JWTs signed with JWT_SECRET (see app/routers/auth.py):
 - kiln editor (jude): `scope` is KILN_EDITOR_SCOPE. Only passes the kiln journal's
   write endpoints, and lets reads include private notes and photos.
 - dj: `scope` is DJ_GUEST_SCOPE, `sub` is "dj-guest:<id>". Only passes their own
-  profile, their own sets, and live alerts while they're on air.
+  profile, their own sets, and live alerts while they're on air. One whose account is
+  still waiting on Tyler only passes their own profile (require_dj_profile).
 
 Public endpoints that show more to some logins (is_admin, is_kiln_editor,
 optional_dj_actor) treat a bad token as no token, so a stale login never breaks the public page.
@@ -19,6 +20,7 @@ straight away.
 """
 
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
 import jwt
 from app.config import settings
@@ -256,9 +258,32 @@ def dj_guest_subject(guest_id: int) -> str:
     return f"{DJ_GUEST_SUBJECT_PREFIX}{guest_id}"
 
 
-def _active_guest(db: Session, payload: dict) -> DjGuest:
+def _is_from_before(payload: dict, guest: DjGuest) -> bool:
     """
-    Looks up the dj a dj token belongs to, checking their login's still on.
+    Whether a token's older than the account it names. Turning a request down deletes its
+    row and sqlite hands the id out again, so a turned down person's token could
+    otherwise open the next person's account.
+
+    Args:
+        payload: Verified token claims.
+        guest: The account with the id in the token.
+
+    Returns:
+        bool: True if it was made for an earlier account. A token with no iat is from
+            before waiting accounts had logins, so it's an approved dj's, whose id is
+            never reused.
+    """
+    issued_at = payload.get("iat")
+    if issued_at is None:
+        return False
+    # created_at is naive UTC to the second, and so is iat
+    return datetime.fromtimestamp(issued_at, UTC).replace(tzinfo=None) < guest.created_at.replace(microsecond=0)
+
+
+def _dj_login(db: Session, payload: dict) -> DjGuest:
+    """
+    Looks up the dj a dj token belongs to, waiting on Tyler or approved, checking they
+    haven't been turned off.
 
     Args:
         db: Database session.
@@ -275,8 +300,34 @@ def _active_guest(db: Session, payload: dict) -> DjGuest:
     if subject == guest_id or not guest_id.isdigit():
         raise _unauthorized("invalid dj token -- log in again")
     guest = db.get(DjGuest, int(guest_id))
-    if guest is None or not guest.is_active:
+    if guest is None or _is_from_before(payload, guest):
+        raise _unauthorized("this dj login's gone -- log in again, or ask Tyler if that's a mistake")
+    if not guest.is_active and not guest.is_waiting:
         raise _unauthorized("this dj login's been turned off -- ask Tyler if that's a mistake")
+    return guest
+
+
+def _active_guest(db: Session, payload: dict) -> DjGuest:
+    """
+    Looks up the dj a dj token belongs to, checking Tyler's approved them and their
+    login's still on.
+
+    Args:
+        db: Database session.
+        payload: Verified token claims with the dj scope.
+
+    Returns:
+        DjGuest: The dj.
+
+    Raises:
+        HTTPException: 403 while they're waiting on Tyler, plus whatever _dj_login raises.
+    """
+    guest = _dj_login(db, payload)
+    if guest.is_waiting:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="your account's still waiting on Tyler -- you'll get an email when you're in",
+        )
     return guest
 
 
@@ -390,3 +441,29 @@ def require_dj_guest(actor: DjActor = Depends(require_dj_or_admin)) -> DjGuest:
             detail="the admin login hasn't got a dj profile yet -- make it with scripts/create_dj_guest.py --admin",
         )
     return actor.guest
+
+
+def require_dj_profile(
+    credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
+) -> DjGuest:
+    """
+    Like require_dj_guest, but a dj who's still waiting on Tyler gets through too. Only for
+    endpoints about their own profile that give away nothing an unapproved stranger
+    shouldn't have.
+
+    Args:
+        credentials: HTTP Authorization header parsed by HTTPBearer.
+        db: Database session, for the dj lookup.
+
+    Returns:
+        DjGuest: Their dj profile.
+
+    Raises:
+        HTTPException: 401 if the token is invalid, expired or its dj is off, 403 if it's
+            scoped to something else or the admin has no dj profile yet.
+    """
+    payload = decode_token(credentials.credentials)
+    if payload.get("scope") == DJ_GUEST_SCOPE:
+        return _dj_login(db, payload)
+    return require_dj_guest(_dj_actor(db, payload))

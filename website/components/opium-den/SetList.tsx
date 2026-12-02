@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useState } from "react";
 import { formatDate, formatDuration, plural } from "@/app/admin/format";
-import { djSetPagePath, djSetThumbUrl, djSetTitle, djSetTrackId, type DjGuest, type DjSet } from "@/app/opium-den/djApi";
+import { djSetPagePath, djSetThumbUrl, djSetTitle, djSetTrackId, djsOn, isDjOn, type DjGuest, type DjSet } from "@/app/opium-den/djApi";
 import type { DjSetTrace } from "@/components/opium-den/useDjSetTraces";
-import DjLink from "./DjLink";
+import DjLinks from "./DjLinks";
 import EqBars from "./EqBars";
 import SetArt from "./SetArt";
 import SetTrace from "./SetTrace";
@@ -27,7 +27,7 @@ type DjOption = { dj: DjGuest; count: number };
 
 /**
  * every dj who's played one of these sets, with how many each, most sets first (then by
- * name). sets with no dj (tyler's from before he had a profile) aren't anyone's, so they
+ * name). a set several played counts for each of them. sets with no dj (tyler's from before he had a profile) aren't anyone's, so they
  * only show under "all".
  *
  * @param {DjSet[]} sets - the sets.
@@ -36,9 +36,10 @@ type DjOption = { dj: DjGuest; count: number };
 function djOptions(sets: DjSet[]): DjOption[] {
   const byId = new Map<number, DjOption>();
   for (const set of sets) {
-    if (!set.dj) continue;
-    const option = byId.get(set.dj.id) ?? { dj: set.dj, count: 0 };
-    byId.set(set.dj.id, { ...option, count: option.count + 1 });
+    for (const dj of djsOn(set)) {
+      const option = byId.get(dj.id) ?? { dj, count: 0 };
+      byId.set(dj.id, { ...option, count: option.count + 1 });
+    }
   }
   return [...byId.values()].sort((a, b) => b.count - a.count || a.dj.name.localeCompare(b.dj.name));
 }
@@ -187,7 +188,7 @@ function TimeRuler({ longestS }: { longestS: number }) {
  * @param {DjSet} props.set - the set.
  * @param {DjSetTrace | undefined} props.trace - its waveform and chat, once they've started loading.
  * @param {number} props.longestS - the longest listed set's length, for the scale.
- * @param {boolean} props.showDj - put a guest dj's name in front, linking to their page.
+ * @param {boolean} props.showDj - put the dj's name in front, linking to their page. a set several played names them either way.
  * @param {boolean} props.current - it's the loaded track.
  * @param {boolean} props.playing - the player's playing.
  * @param {boolean} props.loading - the player's buffering.
@@ -221,6 +222,9 @@ function SetRow({
 }) {
   const [open, setOpen] = useState(false);
   const title = djSetTitle(set);
+  const djCount = djsOn(set).length;
+  // on a dj's own page only a b2b needs saying who
+  const namesDjs = djCount > 1 || (showDj && djCount > 0);
   // the playing one keeps its overlay up, so the bars show over the cover
   const overlayShown = current && (playing || loading);
   const description = set.description ?? "";
@@ -257,9 +261,9 @@ function SetRow({
             {title}
           </Link>
           <p className="mt-1 font-den-mono text-[11px] uppercase text-den-muted">
-            {set.dj && showDj && (
+            {namesDjs && (
               <>
-                <DjLink dj={set.dj} /> ·{" "}
+                <DjLinks credits={set} /> ·{" "}
               </>
             )}
             {meta.join(" · ")}
@@ -316,7 +320,7 @@ function SetRow({
  * @param {(set: DjSet) => void} props.onToggle - play or pause a set.
  * @param {(set: DjSet, seconds: number) => void} props.onSeek - play a set from a point.
  * @param {string} [props.heading] - the section's heading.
- * @param {boolean} [props.showDj] - put guest djs' names on their sets. off on a dj's own page, where they're all theirs.
+ * @param {boolean} [props.showDj] - put djs' names on their sets. off on a dj's own page, where they're all theirs (a set they played with others still names them all).
  * @returns {JSX.Element} the list.
  */
 export default function SetList({
@@ -347,7 +351,7 @@ export default function SetList({
   const options = showDj ? djOptions(sets) : [];
   // a dj whose last set went (deleted, made private) drops the filter back to everyone
   const selected = options.some((option) => option.dj.id === picked) ? picked : null;
-  const shown = selected === null ? sets : sets.filter((set) => set.dj?.id === selected);
+  const shown = selected === null ? sets : sets.filter((set) => isDjOn(set, selected));
 
   return (
     <section className={`mt-20 ${TRACE_SCALE}`}>

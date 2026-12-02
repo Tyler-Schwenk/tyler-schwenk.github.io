@@ -2,6 +2,7 @@
 
 import re
 from datetime import datetime
+from typing import Literal
 from urllib.parse import urlparse
 
 from app.schemas.dj import (
@@ -47,6 +48,11 @@ MAX_DJ_GUEST_LINK_URL_LENGTH = 500
 
 
 MAX_DJ_GUEST_SIGNUP_NOTE_LENGTH = 1000
+
+
+# the setup steps only the dj can say are done (their booth ticks the rest off itself):
+# tailscale installed, their sound getting into butt, the tailscale invite accepted
+DjGuestSetupStep = Literal["tailscale", "sound", "invite"]
 
 
 def check_handle(value: str) -> str:
@@ -118,9 +124,9 @@ class DjGuestLink(BaseModel):
 
 class DjGuestMe(DjGuestPublic):
     """
-    A guest dj's own profile, for their booth: plus their login, email, links, and what
-    their butt needs (their mount and stream password), and the tailscale invite Tyler
-    left them.
+    A guest dj's own profile, for their booth: plus their login, email, links, what
+    their butt needs (their mount and stream password), the tailscale invite, and how far
+    their setup's got. While they're waiting on Tyler there's no stream password or invite.
     """
     username: str
     mount: str
@@ -128,12 +134,16 @@ class DjGuestMe(DjGuestPublic):
     links: list[DjGuestLink] = Field(default_factory=list)
     stream_password: str | None = Field(None, description="what butt sends to their mount; null until one's made")
     is_admin_dj: bool = Field(False, description="tyler's own profile: streams to /live with icecast's own password, no mount or stream password of its own")
-    tailscale_invite_url: str | None = Field(None, description="the shared fart-pi invite, null while it isn't set")
+    is_waiting: bool = Field(False, description="tyler hasn't approved them yet")
+    tailscale_invite_url: str | None = Field(None, description="the shared fart-pi invite, null while it isn't set or they're waiting")
+    setup_done: list[DjGuestSetupStep] = Field(default_factory=list, description="the setup steps they've ticked off by hand")
+    first_connected_at: datetime | None = Field(None, description="when icecast first let their butt in, naive UTC")
+    photo_key: str | None = Field(None, description="opens their photo (?key=) while they're waiting, null otherwise")
 
-    @field_validator("links", mode="before")
+    @field_validator("links", "setup_done", mode="before")
     @classmethod
-    def no_links_is_empty(cls, value: object) -> object:
-        """a guest without links has null in the table; the site gets an empty list."""
+    def none_is_empty(cls, value: object) -> object:
+        """a guest without links or ticked steps has null in the table; the site gets an empty list."""
         return [] if value is None else value
 
 
@@ -181,9 +191,15 @@ class DjGuestUpdate(BaseModel):
         return value.strip() if isinstance(value, str) else value
 
 
+class DjGuestSetupUpdate(BaseModel):
+    """A guest dj ticking one of the by-hand setup steps on or off in their booth."""
+    step: DjGuestSetupStep
+    done: bool
+
+
 class DjGuestSignup(BaseModel):
     """
-    Someone asking to be a guest dj. It waits for Tyler to approve it; their handle
+    Someone making a guest dj account. It waits for Tyler to approve it; their handle
     becomes their login, their profile's address and their mount.
     """
     name: str = Field(..., max_length=MAX_DJ_GUEST_NAME_LENGTH)
@@ -232,7 +248,7 @@ class DjGuestAdminRead(BaseModel):
     created_at: datetime
     photo_id: int | None = None
     has_stream_password: bool
-    tailscale_invite_url: str | None = Field(None, description="the shared fart-pi invite, null while it isn't set")
+    tailscale_invite_url: str | None = Field(None, description="the shared fart-pi invite, null while it isn't set or they're waiting")
 
     model_config = ConfigDict(from_attributes=True)
 

@@ -20,6 +20,7 @@ from app.models.dj import (
     DjRoomVisit,
     DjRoomVisitPhoto,
     DjSet,
+    DjSetCoDj,
     DjSetGuest,
     DjSetImage,
 )
@@ -77,6 +78,7 @@ __all__ = [
     "DjRoomVisit",
     "DjRoomVisitPhoto",
     "DjSet",
+    "DjSetCoDj",
     "DjSetGuest",
     "DjSetImage",
     "EventRsvp",

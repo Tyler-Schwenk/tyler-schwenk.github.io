@@ -11,7 +11,7 @@ import {
   DJ_GUEST_MAX_LINKS,
   DJ_GUEST_NAME_MAX_LENGTH,
   DJ_GUESTS_PATH,
-  djGuestPhotoUrl,
+  djOwnPhotoUrl,
   djProfilePath,
   type DjGuestLink,
   type DjGuestMe,
@@ -131,7 +131,7 @@ function ProfilePhoto({ me, onChange }: { me: DjGuestMe; onChange: (me: DjGuestM
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-4">
         <CoverPicker
-          src={me.photo_id === null ? null : djGuestPhotoUrl(me.id, me.photo_id, true)}
+          src={djOwnPhotoUrl(me)}
           label="your photo"
           onFile={upload}
           busy={busy}
@@ -254,7 +254,7 @@ export default function GuestProfileCard({ me, onChange }: { me: DjGuestMe; onCh
         onChange(updated);
         setDraft(draftFrom(updated));
         setTriedSave(false);
-        showFlash("success", "Saved. It's live on your page.");
+        showFlash("success", updated.is_waiting ? "Saved. It shows once Tyler lets you in." : "Saved. It's live on your page.");
       }
     } catch (err) {
       showFlash("error", errorMessage(err));
@@ -267,14 +267,18 @@ export default function GuestProfileCard({ me, onChange }: { me: DjGuestMe; onCh
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
           <h2 className="font-semibold text-den-ink">Your page</h2>
-          <p className="text-xs text-den-muted">Everything here is public.</p>
+          <p className="text-xs text-den-muted">
+            {me.is_waiting ? "Everything here is public once Tyler lets you in." : "Everything here is public."}
+          </p>
         </div>
-        <Link
-          href={djProfilePath(me.handle)}
-          className="font-den-mono text-[11px] uppercase text-den-muted underline hover:text-den-accent-soft"
-        >
-          View your page &rarr;
-        </Link>
+        {!me.is_waiting && (
+          <Link
+            href={djProfilePath(me.handle)}
+            className="font-den-mono text-[11px] uppercase text-den-muted underline hover:text-den-accent-soft"
+          >
+            View your page &rarr;
+          </Link>
+        )}
       </div>
       <ProfilePhoto me={me} onChange={onChange} />
       <form onSubmit={save} className="flex flex-col gap-5 border-t border-den-line pt-5">

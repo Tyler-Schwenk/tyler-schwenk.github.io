@@ -1,12 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { adminRequest, errorMessage, useAdminFetch } from "@/app/admin/adminApi";
-import { Button, Card, FlashMessage, useFlash } from "@/app/admin/ui";
-import { DJ_GUESTS_PATH, DJ_STREAM_SERVER, BOOTH_GUIDE_PATH, type DjGuestMe } from "@/app/opium-den/djApi";
+import { Button, FlashMessage, useFlash } from "@/app/admin/ui";
+import { DJ_GUEST_ME_PATH, DJ_STREAM_SERVER, type DjGuestMe } from "@/app/opium-den/djApi";
 
-const STREAM_PASSWORD_PATH = `${DJ_GUESTS_PATH}/me/stream-password`;
+const STREAM_PASSWORD_PATH = `${DJ_GUEST_ME_PATH}/stream-password`;
 const HIDDEN_PASSWORD = "•".repeat(16);
 // how long a copy button says "Copied" before going back
 const COPIED_DURATION_MS = 1_500;
@@ -53,25 +52,6 @@ function SettingRow({ label, value, secret = false }: { label: string; value: st
         <span aria-live="polite">{copied === "failed" ? "Select it" : copied ? "Copied" : "Copy"}</span>
       </Button>
     </div>
-  );
-}
-
-/**
- * tyler's stream, in place of the setup: his butt sends to /live with icecast's own
- * password, so there's no invite, mount or stream password here to hand out.
- *
- * @returns {JSX.Element} the card.
- */
-function AdminStreamCard() {
-  return (
-    <Card className="mb-4 p-4 text-sm">
-      <h2 className="font-semibold text-den-ink">Your stream</h2>
-      <p className="mt-1 text-den-muted">
-        You stream to <span className="font-den-mono text-den-ink">/live</span> with icecast&apos;s own password (in{" "}
-        <span className="font-den-mono text-den-ink">pi/services/dj-stream/.env</span>), so there&apos;s nothing to set up here.
-        Whatever plays on /live is yours.
-      </p>
-    </Card>
   );
 }
 
@@ -124,22 +104,18 @@ function RenewStreamPassword({ hasPassword, busy, onRenew }: { hasPassword: bool
 }
 
 /**
- * what a dj needs to get streaming: the shared tailscale invite to fart-pi, and butt's
- * server settings with their own mount and stream password (hidden until they ask, and
- * renewable if it got out). the setup guide (/opium-den/live/booth/guide) explains the
- * rest. tyler gets AdminStreamCard instead. see pi/docs/services/dj-stream.md#djs.
+ * butt's server settings with the dj's own mount and stream password (hidden until they
+ * ask, and renewable if it got out), each ready to copy.
  *
  * @param {object} props
- * @param {DjGuestMe} props.me - the dj.
+ * @param {DjGuestMe} props.me - the dj, approved.
  * @param {(me: DjGuestMe) => void} props.onChange - called with the profile after a new stream password.
- * @returns {JSX.Element} the card.
+ * @returns {JSX.Element} the settings.
  */
-export default function GuestStreamCard({ me, onChange }: { me: DjGuestMe; onChange: (me: DjGuestMe) => void }) {
+export default function GuestButtSettings({ me, onChange }: { me: DjGuestMe; onChange: (me: DjGuestMe) => void }) {
   const adminFetch = useAdminFetch();
   const [busy, setBusy] = useState(false);
   const [flash, showFlash] = useFlash();
-
-  if (me.is_admin_dj) return <AdminStreamCard />;
 
   const renew = async () => {
     setBusy(true);
@@ -158,54 +134,24 @@ export default function GuestStreamCard({ me, onChange }: { me: DjGuestMe; onCha
   };
 
   return (
-    <Card className="mb-4 flex flex-col gap-5 p-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="font-semibold text-den-ink">Your stream setup</h2>
-        <Link href={BOOTH_GUIDE_PATH} className="font-den-mono text-[11px] uppercase text-den-muted underline hover:text-den-accent-soft">
-          Setup guide
-        </Link>
+    <div>
+      {me.stream_password === null ? (
+        <p>You haven&apos;t got a stream password yet. Make one to see your settings.</p>
+      ) : (
+        <dl>
+          <SettingRow label="Type" value="Icecast" />
+          <SettingRow label="Address" value={DJ_STREAM_SERVER.host} />
+          <SettingRow label="Port" value={String(DJ_STREAM_SERVER.port)} />
+          <SettingRow label="Password" value={me.stream_password} secret />
+          <SettingRow label="Icecast mountpoint" value={me.mount} />
+          <SettingRow label="Icecast user" value={DJ_STREAM_SERVER.user} />
+        </dl>
+      )}
+      <div className="mt-3">
+        <RenewStreamPassword hasPassword={me.stream_password !== null} busy={busy} onRenew={renew} />
       </div>
-
-      <div className="text-sm">
-        <p className="font-semibold text-den-ink">1. Join the network</p>
-        {me.tailscale_invite_url ? (
-          <p className="mt-1 text-den-muted">
-            Install Tailscale on your DJ laptop, then{" "}
-            <a href={me.tailscale_invite_url} target="_blank" rel="noopener noreferrer" className="text-den-accent-soft underline">
-              accept the invite to the den&apos;s server
-            </a>
-            . Once accepted, fart-pi shows in your Tailscale.
-          </p>
-        ) : (
-          <p className="mt-1 text-den-muted">
-            The invite to the den&apos;s server isn&apos;t set up yet; Tyler&apos;s on it, and it shows up here once it is.
-            Meanwhile, install Tailscale on your DJ laptop.
-          </p>
-        )}
-      </div>
-
-      <div className="text-sm">
-        <p className="font-semibold text-den-ink">2. butt&apos;s server settings</p>
-        {me.stream_password === null ? (
-          <p className="mt-1 text-den-muted">You haven&apos;t got a stream password yet. Make one to see your settings.</p>
-        ) : (
-          <dl className="mt-1">
-            <SettingRow label="Type" value="Icecast" />
-            <SettingRow label="Address" value={DJ_STREAM_SERVER.host} />
-            <SettingRow label="Port" value={String(DJ_STREAM_SERVER.port)} />
-            <SettingRow label="Password" value={me.stream_password} secret />
-            <SettingRow label="Icecast mountpoint" value={me.mount} />
-            <SettingRow label="Icecast user" value={DJ_STREAM_SERVER.user} />
-          </dl>
-        )}
-        <div className="mt-3">
-          <RenewStreamPassword hasPassword={me.stream_password !== null} busy={busy} onRenew={renew} />
-        </div>
-        <p className="mt-3 text-xs text-den-faint">
-          The stream password is only for butt, not your login. Audio, codec and auto start settings are in the guide.
-        </p>
-      </div>
+      <p className="mt-3 text-xs text-den-faint">The stream password is only for butt, not your login.</p>
       <FlashMessage flash={flash} />
-    </Card>
+    </div>
   );
 }

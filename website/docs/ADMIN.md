@@ -63,6 +63,7 @@ Dark slate with an orange accent, matching the gallery pages.
 | `website/app/admin/RsvpsTab.tsx` | RSVPs |
 | `website/app/admin/PublicSquareTab.tsx` | Public Square moderation |
 | `website/app/admin/DjSetsTab.tsx` | DJ admin page: the on-air set's cover, live alerts, chat moderation, the live room's uploaded pictures, then sets (cover, title and description, play, private or public, delete). Covers upload straight away. Types and urls come from `website/app/opium-den/djApi.ts`. Exports `OnAirCard`, `DjSetList` and `useDjSets` for the DJ booth, which passes a DJ's id to show only theirs |
+| `website/app/admin/SetDjsEditor.tsx` | Who else played a set: adds and removes DJs, on the set cards and the on air card |
 | `website/app/admin/DjAlertsPanel.tsx` | The DJ admin page's live alerts: subject (blank for the default), message, send (asks first, then says how many it reached and any it couldn't), and the signup list with remove. Sent while a set's recording, the subject and message also become its title and description. `GuestAlertsPanel` is the DJ booth's: the same form, only the count of who's signed up, usable only while they're on air |
 | `website/app/admin/DjGuestsPanel.tsx` | The DJ admin page's DJs (below) |
 | `website/app/admin/RoomPhotosPanel.tsx` | The DJ admin page's room pictures: every picture uploaded to stand in the live room as, newest first, with Remove (takes it off whoever's using it and out of replays) |
@@ -73,7 +74,7 @@ Dark slate with an orange accent, matching the gallery pages.
 `/opium-den/live/admin` (`website/app/opium-den/live/admin/page.tsx`,
 `website/components/opium-den/DjAdmin.tsx`) is the DJ side of the admin, in the den's frame
 with these pages' cards drawn in the den's look (`UiLookProvider`): while the stream's live, an "On air now" card to give
-the set being recorded its cover image. Live alerts: write an email and send it to everyone
+the set being recorded its cover image and add DJs playing on it. Live alerts: write an email and send it to everyone
 who signed up, and the list of who has (remove anyone). DJs (below). The live room's
 recent chat, with delete on each message, and its uploaded pictures. Then every set the live
 DJ stream recorded, DJs' marked with their name (`pi/docs/services/dj-stream.md`). Each
@@ -86,6 +87,8 @@ set's card, which the DJ booth's "Your sets" shares:
   and once it's the one loaded the length turns into a seek bar with elapsed and total.
 - the description under them. Save and Discard show up once the title or description's
   changed.
+- "Played with" (`SetDjsEditor`): the other DJs on it, each with Remove, and a picker to add
+  one, saved as soon as it's picked. The on air card has it too. Not on a set with no DJ.
 - along the bottom on one line: who can see it ("Make private" or "Make public", a DJ's
   only; Tyler's are always public) and Delete, which asks in place before it goes.
 
@@ -101,14 +104,14 @@ are still the files below in `website/app/admin/`, shared with the DJ booth.
 
 The DJ admin page's DJs card (`DjGuestsPanel`) is where DJs are let in and looked after:
 
-- **Waiting**: requests from the site's DJ page, oldest first, with their handle,
-  email, when they asked and their note. Approve: their login goes on, their stream password
-  is made, and they're emailed, with the shared Tailscale invite. Turn down deletes the
-  request.
+- **Waiting**: new accounts from the booth, oldest first, with their handle,
+  email, when they asked and their note. They can already log in, but only to their own
+  profile and setup. Approve: they're on, their stream password is made, and they're
+  emailed, with the shared Tailscale invite. Turn down deletes the account.
 - **Approved DJs**, by name, linking to their page, marked on or off, and flagged when
   they've no stream password. Turn off or on (off stops their login and their stream), and
   Reset password (shows a new login password once, to send them).
-- A warning while the shared Tailscale invite (`DJ_GUEST_TAILSCALE_INVITE_URL` in the
+- A warning, once there's an approved DJ, while the shared Tailscale invite (`DJ_GUEST_TAILSCALE_INVITE_URL` in the
   backend's `.env`) isn't set, since DJs can't reach the stream without it.
 
 Their own side, the booth at `/opium-den/live/booth`, is in `website/docs/OPIUM_DEN.md#djs`;

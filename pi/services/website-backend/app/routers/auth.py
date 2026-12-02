@@ -59,10 +59,9 @@ def create_access_token(subject: str, scope: str | None = None) -> str:
     Returns:
         Signed JWT string valid for JWT_EXPIRATION_MINUTES.
     """
-    expire = datetime.now(UTC) + timedelta(
-        minutes=settings.JWT_EXPIRATION_MINUTES
-    )
-    payload = {"sub": subject, "exp": expire}
+    now = datetime.now(UTC)
+    expire = now + timedelta(minutes=settings.JWT_EXPIRATION_MINUTES)
+    payload = {"sub": subject, "iat": now, "exp": expire}
     if scope is not None:
         payload["scope"] = scope
     return jwt.encode(payload, settings.JWT_SECRET, algorithm=settings.JWT_ALGORITHM)

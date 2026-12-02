@@ -17,7 +17,7 @@ const LINK_CLASS = "border-b border-den-accent transition-colors hover:text-den-
 
 /**
  * the live section's djs: everyone who plays here, tyler included (each linking to their
- * page), and the way in for new ones: the booth (ask to join or log in), and the setup
+ * page), and the way in for new ones: the booth (make an account or log in), and the setup
  * guide. the list hides until there's someone on it; the links are always there.
  *
  * @returns {JSX.Element} the section.
@@ -50,7 +50,7 @@ export default function GuestDjsSection() {
       </p>
       <p className="mt-4 flex flex-wrap gap-x-5 gap-y-2 font-den-mono text-[11px] uppercase">
         <Link href={BOOTH_PATH} className={LINK_CLASS}>
-          Ask to join or log in &rarr;
+          Make a DJ account or log in &rarr;
         </Link>
         <Link href={BOOTH_GUIDE_PATH} className={LINK_CLASS}>
           Setup guide &rarr;

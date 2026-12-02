@@ -9,6 +9,7 @@ import {
   djSetThumbUrl,
   djSetTitle,
   djSetTrack,
+  djsOn,
   LIVE_SECTION_PATH,
   type DjSet,
   type DjSetChatMessage,
@@ -21,6 +22,7 @@ import { useStickToBottom } from "@/lib/useStickToBottom";
 import ChatLine from "./ChatLine";
 import CoverViewer from "./CoverViewer";
 import DjLink from "./DjLink";
+import DjLinks from "./DjLinks";
 import { useCoverPlayerBar, useDenPlayer } from "./DenPlayerProvider";
 import EqBars from "./EqBars";
 import MinimizeButton from "./MinimizeButton";
@@ -115,8 +117,8 @@ function SetCover({ set, playing, loading }: { set: DjSet; playing: boolean; loa
 }
 
 /**
- * the header line under the title, like "Nov 18, 8:55 PM · 1:12:40 · 23 messages". a
- * guest dj's name goes in front of it, as a link to their page.
+ * the header line under the title, like "Nov 18, 8:55 PM · 1:12:40 · 23 messages".
+ * the djs' names go in front of it, as links to their pages.
  *
  * @param {DjSet} set - the set.
  * @param {DjSetChatMessage[] | null} messages - its chat, null while it loads.
@@ -246,6 +248,7 @@ export default function SetReplay() {
     if (track) player.play(track, seconds);
   };
 
+  const biographies = set ? djsOn(set).filter((dj) => dj.bio) : [];
   const problem = setId === null ? "that link doesn't point at a set." : error;
 
   return (
@@ -275,9 +278,9 @@ export default function SetReplay() {
             <SetCover set={set} playing={current && player.playing} loading={player.loading} />
             <div className="min-w-0 flex-1">
               <h1 className="truncate text-xl font-extrabold tracking-[-0.04em] sm:text-3xl">{djSetTitle(set)}</h1>
-              <p className="mt-1 truncate font-den-mono text-[11px] uppercase text-den-muted">{set.dj && (
+              <p className="mt-1 truncate font-den-mono text-[11px] uppercase text-den-muted">{djsOn(set).length > 0 && (
                   <>
-                    <DjLink dj={set.dj} /> ·{" "}
+                    <DjLinks credits={set} /> ·{" "}
                   </>
                 )}
                 {setMeta(set, messages)}
@@ -291,7 +294,7 @@ export default function SetReplay() {
             </div>
           </header>
 
-          {(set.description || set.dj?.bio) && (
+          {(set.description || biographies.length > 0) && (
             <details className="group mt-2 shrink-0">
               <summary className="inline-flex cursor-pointer list-none font-den-mono text-[11px] text-den-muted transition-colors hover:text-den-accent-soft [&::-webkit-details-marker]:hidden">
                 <span className="group-open:hidden">about this set</span>
@@ -299,11 +302,11 @@ export default function SetReplay() {
               </summary>
               <div className="mt-1 max-h-32 overflow-y-auto whitespace-pre-line text-sm leading-relaxed text-den-muted">
                 {set.description && <p>{set.description}</p>}
-                {set.dj?.bio && (
-                  <p className={set.description ? "mt-2" : ""}>
-                    <DjLink dj={set.dj} className="font-den-mono text-[11px] uppercase text-den-ink" /> {set.dj.bio}
+                {biographies.map((dj, index) => (
+                  <p key={dj.id} className={set.description || index > 0 ? "mt-2" : ""}>
+                    <DjLink dj={dj} className="font-den-mono text-[11px] uppercase text-den-ink" /> {dj.bio}
                   </p>
-                )}
+                ))}
               </div>
             </details>
           )}

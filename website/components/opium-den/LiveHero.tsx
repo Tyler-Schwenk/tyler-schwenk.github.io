@@ -4,7 +4,7 @@ import Link from "next/link";
 import { formatDuration } from "@/app/admin/format";
 import { djLiveStartedMs, djLiveThumbUrl, LIVE_ROOM_PATH, liveRoomPath, type DjLiveStream } from "@/app/opium-den/djApi";
 import { useNow } from "@/lib/useNow";
-import DjLink from "./DjLink";
+import DjLinks from "./DjLinks";
 import LiveTrace, { LIVE_PEN_AT } from "./LiveTrace";
 import SetArt from "./SetArt";
 import { PauseIcon, PlayIcon, SpinnerIcon } from "./playerIcons";
@@ -98,7 +98,7 @@ export default function LiveHero({
                 </span>
                 {stream.dj && (
                   <span>
-                    dj <DjLink dj={stream.dj} className="font-medium" />
+                    dj <DjLinks credits={stream} className="font-medium" />
                   </span>
                 )}
                 {startMs !== null && <span>started {clockTime(startMs)}</span>}

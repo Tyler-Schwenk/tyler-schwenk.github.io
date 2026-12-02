@@ -32,6 +32,21 @@ STREAM_PASSWORD_COLUMN_LENGTH = 128
 # what a private set's access key is an hmac of, with its id after. a prefix so the key
 # can't double as anything else signed with the same secret
 SET_ACCESS_KEY_PREFIX = "dj-set-access:"
+# the same for a waiting dj's photo, with the photo's id after
+PHOTO_ACCESS_KEY_PREFIX = "dj-photo-access:"
+
+
+def _access_key(message: str) -> str:
+    """
+    An hmac of a message with JWT_SECRET, for a url that has to be unguessable.
+
+    Args:
+        message: What the key opens.
+
+    Returns:
+        str: 64 hex characters.
+    """
+    return hmac.new(settings.JWT_SECRET.encode(), message.encode(), hashlib.sha256).hexdigest()
 
 
 def dj_set_access_key(set_id: int) -> str:
@@ -46,8 +61,21 @@ def dj_set_access_key(set_id: int) -> str:
     Returns:
         str: 64 hex characters.
     """
-    message = f"{SET_ACCESS_KEY_PREFIX}{set_id}".encode()
-    return hmac.new(settings.JWT_SECRET.encode(), message, hashlib.sha256).hexdigest()
+    return _access_key(f"{SET_ACCESS_KEY_PREFIX}{set_id}")
+
+
+def dj_photo_access_key(photo_id: int) -> str:
+    """
+    The key that opens a waiting dj's photo, so their booth's <img> can show it while
+    nobody else can see it. Made like dj_set_access_key.
+
+    Args:
+        photo_id: The photo's id, which is never reused.
+
+    Returns:
+        str: 64 hex characters.
+    """
+    return _access_key(f"{PHOTO_ACCESS_KEY_PREFIX}{photo_id}")
 
 
 class DjSet(Base):
@@ -69,11 +97,12 @@ class DjSet(Base):
         file_path: The mp3, as a container path under DJ_SETS_DIR
         room: The live room it was played in (its mount without the slash). Its chat and
             visits are the ones from that room. Null for sets from when there was one room
-        is_private: Hidden from everyone but the guest dj who played it and the admin.
+        is_private: Hidden from everyone but the djs who played it and the admin.
             A guest sets it on their own sets from their booth. While it's still
             recording it's live for everyone anyway; private starts once it ends
         image: Its cover image (DjSetImage), None until one's uploaded
         guest_link: Which guest dj played it (DjSetGuest), None for Tyler's own sets
+        co_dj_links: The other djs who played it with them (DjSetCoDj), in the order added
     """
     __tablename__ = "dj_sets"
 
@@ -90,6 +119,7 @@ class DjSet(Base):
 
     image = relationship("DjSetImage", uselist=False, cascade="all, delete-orphan")
     guest_link = relationship("DjSetGuest", uselist=False, cascade="all, delete-orphan")
+    co_dj_links = relationship("DjSetCoDj", order_by="DjSetCoDj.added_at", cascade="all, delete-orphan")
 
     @property
     def image_id(self) -> int | None:
@@ -102,10 +132,28 @@ class DjSet(Base):
         return self.guest_link.guest if self.guest_link else None
 
     @property
+    def co_djs(self) -> list["DjGuest"]:
+        """the djs who played it with its dj (a b2b), in the order they were added."""
+        return [link.guest for link in self.co_dj_links]
+
+    def is_played_by(self, guest: "DjGuest") -> bool:
+        """
+        Whether a dj played it, on their own stream or added to someone else's.
+
+        Args:
+            guest: The dj.
+
+        Returns:
+            bool: True if it's their set or they're one of its co-djs.
+        """
+        played_by = [self.dj, *self.co_djs]
+        return any(dj is not None and dj.id == guest.id for dj in played_by)
+
+    @property
     def access_key(self) -> str | None:
         """
         the key for a private set's audio and cover urls, None for a public one. only
-        ever goes out to whoever can see the set (its guest dj and the admin): public
+        ever goes out to whoever can see the set (its djs and the admin): public
         endpoints never return a private set.
         """
         return dj_set_access_key(self.id) if self.is_private else None
@@ -154,9 +202,10 @@ class DjGuest(Base):
     DJ_STREAM_MOUNT (/live) with icecast's own password, so the watcher credits /live to
     him (scripts/create_dj_guest.py --admin makes it, and claims every set with no dj).
 
-    Anyone else asks to be one from the site (POST /dj/guests/signup), which makes a row with
-    is_active off and no approved_at. Tyler approves it from the DJ admin page, which turns
-    it on and makes their stream password. Each one streams to their own icecast mount
+    Anyone else makes an account on the site (POST /dj/guests/signup), which is a row with
+    is_active off and no approved_at. While it waits they can log in to their own profile
+    and nothing else: no stream password, no tailscale invite, nothing public. Tyler
+    approves it from the DJ admin page, which turns it on and makes their stream password. Each one streams to their own icecast mount
     (their handle) with that password, which icecast checks with the backend
     (POST /dj/guests/stream-auth), so the stream watcher knows whose set it is by which
     mount's live. Their login gets tokens with the "dj" scope: they can edit their own
@@ -178,9 +227,14 @@ class DjGuest(Base):
         stream_password: What their butt sends to their mount, random hex. Kept as it is,
             not hashed, since their booth shows it to them; null until approved
         is_active: False while their request's waiting, or when Tyler's turned them off.
-            Off means no login and their mount neither connects nor counts as live
+            Off means their mount neither connects nor counts as live, and turned off means
+            no login either
         approved_at: When Tyler approved them, null while their request's waiting
         user_id: The admin account this is the dj profile of (Tyler's), null for everyone else
+        setup_done: The setup steps they've ticked off by hand in their booth, a list of
+            step names (DjGuestSetupUpdate); null for none
+        first_connected_at: When icecast first let their butt in, naive UTC, which is how
+            their booth knows tailscale and butt's settings work; null until then
         created_at: When the login (or request) was made
         photo: Their photo (DjGuestPhoto), None until they upload one
     """
@@ -199,6 +253,8 @@ class DjGuest(Base):
     is_active = Column(Boolean, default=True, nullable=False)
     approved_at = Column(DateTime, nullable=True)
     user_id = Column(Integer, ForeignKey("users.id"), unique=True, nullable=True)
+    setup_done = Column(JSON, nullable=True)
+    first_connected_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
     photo = relationship("DjGuestPhoto", uselist=False, cascade="all, delete-orphan")
@@ -214,8 +270,19 @@ class DjGuest(Base):
         return self.user_id is not None
 
     @property
+    def is_waiting(self) -> bool:
+        """whether tyler hasn't approved them yet."""
+        return self.approved_at is None
+
+    @property
     def tailscale_invite_url(self) -> str | None:
-        """the fart-pi share invite for them: one reusable link everyone gets, from config. None until it's set."""
+        """
+        the fart-pi share invite for them: one reusable link everyone gets, from config.
+        None until it's set, and always while they're waiting: anyone can make an account,
+        so the invite can't go out before tyler's approved it.
+        """
+        if self.is_waiting:
+            return None
         return settings.DJ_GUEST_TAILSCALE_INVITE_URL or None
 
     @property
@@ -227,6 +294,11 @@ class DjGuest(Base):
     def photo_id(self) -> int | None:
         """the photo's id, or None. it changes with every upload, so it doubles as a cache buster."""
         return self.photo.id if self.photo else None
+
+    @property
+    def photo_key(self) -> str | None:
+        """opens their photo while they're waiting, since it isn't public yet. None once approved, or without a photo."""
+        return dj_photo_access_key(self.photo.id) if self.photo and self.is_waiting else None
 
 
 class DjGuestPhoto(Base):
@@ -279,6 +351,27 @@ class DjSetGuest(Base):
     set_id = Column(Integer, ForeignKey("dj_sets.id"), primary_key=True)
     guest_id = Column(Integer, ForeignKey("dj_guests.id"), nullable=False, index=True)
     alert_sent_at = Column(DateTime, nullable=True)
+
+    guest = relationship("DjGuest")
+
+
+class DjSetCoDj(Base):
+    """
+    DjSetCoDj model: another dj who played a set, added by whoever's stream it was on (a
+    b2b off one pair of decks). It's on their page and in their booth too, but stays its
+    own dj's (DjSetGuest) to edit, delete and send alerts for.
+
+    Attributes:
+        set_id: The set
+        guest_id: The dj who was added
+        added_at: When they were added, naive UTC. They're named in this order
+        guest: The dj (DjGuest)
+    """
+    __tablename__ = "dj_set_co_djs"
+
+    set_id = Column(Integer, ForeignKey("dj_sets.id"), primary_key=True)
+    guest_id = Column(Integer, ForeignKey("dj_guests.id"), primary_key=True, index=True)
+    added_at = Column(DateTime, nullable=False)
 
     guest = relationship("DjGuest")
 

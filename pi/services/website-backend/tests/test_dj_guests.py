@@ -3,6 +3,7 @@ Guest dj sign-ups end to end: asking to join, Tyler approving, logging in, iceca
 checking the stream password, the booth's profile and links, and the public page.
 """
 
+import io
 from datetime import datetime, timedelta
 
 from app.config import settings
@@ -10,12 +11,8 @@ from app.database import SessionLocal
 from app.dj_password_reset import RESET_QUERY_PARAM
 from app.dj_stream import known_mounts
 from app.models import DjGuest, DjSet, DjSetGuest, User
-from app.routers.dj_guests import (
-    ICECAST_AUTH_ACCEPT,
-    ICECAST_AUTH_HEADER,
-    LOGIN_STATE_OFF,
-    LOGIN_STATE_WAITING,
-)
+from app.routers.dj_guests import ICECAST_AUTH_ACCEPT, ICECAST_AUTH_HEADER
+from PIL import Image
 
 SIGNUP = {
     "name": "Tracepoint",
@@ -47,7 +44,7 @@ def guest_headers(client) -> dict:
 
 def approve(client, admin_headers) -> dict:
     """Signs up, approves the request, and returns the admin's view of the guest."""
-    assert sign_up(client) == 204
+    assert sign_up(client) == 201
     guest_id = client.get("/dj/guests", headers=admin_headers).json()[0]["id"]
     response = client.post(f"/dj/guests/{guest_id}/approve", headers=admin_headers)
     assert response.status_code == 200, response.text
@@ -75,12 +72,107 @@ def stream_auth(client, mount: str, password: str) -> bool:
     return response.headers.get(ICECAST_AUTH_HEADER) == ICECAST_AUTH_ACCEPT
 
 
-def test_waiting_request_cannot_log_in(client, admin_headers):
-    assert sign_up(client) == 204
+def waiting_headers(client) -> dict:
+    """Signs up and returns the Authorization header that gives, with the account still waiting."""
+    response = client.post("/dj/guests/signup", json=SIGNUP)
+    assert response.status_code == 201, response.text
+    return {"Authorization": f"Bearer {response.json()['access_token']}"}
 
-    refused = log_in(client)
-    assert refused.status_code == 403
-    assert refused.json()["detail"]["state"] == LOGIN_STATE_WAITING
+
+def tiny_photo() -> dict:
+    """A small png, as an upload."""
+    content = io.BytesIO()
+    Image.new("RGB", (8, 8), "red").save(content, "PNG")
+    return {"file": ("me.png", content.getvalue(), "image/png")}
+
+
+def test_a_waiting_account_opens_its_own_profile_but_no_secrets(client, admin_headers, monkeypatch):
+    monkeypatch.setattr(settings, "DJ_GUEST_TAILSCALE_INVITE_URL", INVITE_URL)
+    headers = waiting_headers(client)
+
+    me = client.get("/dj/guests/me", headers=headers).json()
+    assert me["is_waiting"] is True
+    assert me["stream_password"] is None and me["tailscale_invite_url"] is None
+    edited = client.patch("/dj/guests/me", json={"bio": "deep cuts"}, headers=headers)
+    assert edited.status_code == 200 and edited.json()["tailscale_invite_url"] is None
+
+    # the same login works once they're approved, and then it all shows
+    approve_existing(client, admin_headers)
+    me = client.get("/dj/guests/me", headers=headers).json()
+    assert me["is_waiting"] is False
+    assert me["tailscale_invite_url"] == INVITE_URL and len(me["stream_password"]) == 32
+
+
+def test_a_waiting_account_gets_nothing_else(client):
+    headers = waiting_headers(client)
+    set_id = add_finished_set("tyler.mp3")
+
+    assert client.post("/dj/guests/me/stream-password", headers=headers).status_code == 403
+    assert client.get("/dj/alerts/audience", headers=headers).status_code == 403
+    assert client.patch(f"/dj/sets/{set_id}", json={"title": "mine"}, headers=headers).status_code == 403
+    assert client.delete(f"/dj/sets/{set_id}", headers=headers).status_code == 403
+    assert client.get("/dj/guests", headers=headers).status_code == 403
+    assert not stream_auth(client, "/tracepoint", "")
+
+
+def test_a_waiting_photo_is_only_for_their_booth(client, admin_headers):
+    headers = waiting_headers(client)
+    uploaded = client.put("/dj/guests/me/photo", files=tiny_photo(), headers=headers)
+    assert uploaded.status_code == 200, uploaded.text
+    me = uploaded.json()
+    url = f"/dj/guests/{me['id']}/photo"
+
+    assert client.get(url).status_code == 404
+    assert client.get(url, params={"key": "wrong"}).status_code == 404
+    assert client.get(url, params={"key": me["photo_key"]}).status_code == 200
+
+    approve_existing(client, admin_headers)
+    assert client.get(url).status_code == 200
+    assert client.get("/dj/guests/me", headers=headers).json()["photo_key"] is None
+
+
+def test_a_turned_down_token_does_not_open_the_next_account(client, admin_headers):
+    old_headers = waiting_headers(client)
+    guest_id = client.get("/dj/guests", headers=admin_headers).json()[0]["id"]
+    assert client.delete(f"/dj/guests/{guest_id}", headers=admin_headers).status_code == 204
+    assert client.get("/dj/guests/me", headers=old_headers).status_code == 401
+
+    assert sign_up(client, handle="someone-new") == 201
+    with SessionLocal() as db:
+        newcomer = db.query(DjGuest).one()
+        # sqlite hands the freed id out again, which is what makes this matter
+        assert newcomer.id == guest_id
+        newcomer.created_at = newcomer.created_at + timedelta(minutes=1)
+        db.commit()
+    assert client.get("/dj/guests/me", headers=old_headers).status_code == 401
+
+
+def test_setup_ticks_are_kept_and_connecting_is_noticed(client, admin_headers):
+    headers = waiting_headers(client)
+    for step in ("tailscale", "sound", "tailscale"):
+        ticked = client.put("/dj/guests/me/setup", json={"step": step, "done": True}, headers=headers)
+        assert ticked.status_code == 200, ticked.text
+    assert sorted(ticked.json()["setup_done"]) == ["sound", "tailscale"]
+    unticked = client.put("/dj/guests/me/setup", json={"step": "sound", "done": False}, headers=headers)
+    assert unticked.json()["setup_done"] == ["tailscale"]
+    assert client.put("/dj/guests/me/setup", json={"step": "nope", "done": True}, headers=headers).status_code == 422
+
+    approve_existing(client, admin_headers)
+    me = client.get("/dj/guests/me", headers=headers).json()
+    assert me["setup_done"] == ["tailscale"]
+    assert not stream_auth(client, "/tracepoint", "wrong")
+    assert client.get("/dj/guests/me", headers=headers).json()["first_connected_at"] is None
+    assert stream_auth(client, "/tracepoint", me["stream_password"])
+    connected = client.get("/dj/guests/me", headers=headers).json()["first_connected_at"]
+    assert connected is not None
+    assert stream_auth(client, "/tracepoint", me["stream_password"])
+    assert client.get("/dj/guests/me", headers=headers).json()["first_connected_at"] == connected
+
+
+def test_waiting_accounts_can_log_in_again_and_are_listed(client, admin_headers):
+    assert sign_up(client) == 201
+
+    assert log_in(client).status_code == 200
     listed = client.get("/dj/guests", headers=admin_headers).json()
     assert listed[0]["handle"] == "tracepoint"
     assert listed[0]["approved_at"] is None
@@ -95,7 +187,7 @@ def test_no_invite_until_the_shared_one_is_set(client, admin_headers, monkeypatc
 
 
 def test_taken_and_reserved_handles_are_refused(client):
-    assert sign_up(client) == 204
+    assert sign_up(client) == 201
     assert sign_up(client, email="other@example.com") == 409
     assert sign_up(client, handle="live") == 409
     assert sign_up(client, handle="-bad-") == 422
@@ -129,9 +221,8 @@ def test_stream_auth_takes_only_the_right_password_on_their_mount(client, admin_
 
     client.patch(f"/dj/guests/{guest['id']}", json={"is_active": False}, headers=admin_headers)
     assert not stream_auth(client, "/tracepoint", renewed)
-    refused = log_in(client)
-    assert refused.status_code == 403
-    assert refused.json()["detail"]["state"] == LOGIN_STATE_OFF
+    assert log_in(client).status_code == 403
+    assert client.get("/dj/guests/me", headers=headers).status_code == 401
 
 
 def test_links_show_on_the_public_profile_with_their_sets(client, admin_headers):
@@ -150,16 +241,16 @@ def test_links_show_on_the_public_profile_with_their_sets(client, admin_headers)
 
 
 def test_waiting_requests_have_no_public_profile(client):
-    assert sign_up(client) == 204
+    assert sign_up(client) == 201
     assert client.get("/dj/guests/profiles/tracepoint").status_code == 404
     assert client.get("/dj/guests/profiles").json() == []
 
 
 def test_turning_down_frees_the_handle_but_approved_guests_stay(client, admin_headers):
-    assert sign_up(client) == 204
+    assert sign_up(client) == 201
     waiting_id = client.get("/dj/guests", headers=admin_headers).json()[0]["id"]
     assert client.delete(f"/dj/guests/{waiting_id}", headers=admin_headers).status_code == 204
-    assert sign_up(client) == 204
+    assert sign_up(client) == 201
 
     guest = approve_existing(client, admin_headers)
     assert client.delete(f"/dj/guests/{guest['id']}", headers=admin_headers).status_code == 409
@@ -320,7 +411,7 @@ def test_reset_by_email_answers_the_same_for_nobody(client, admin_headers, monke
 
 
 def test_waiting_requests_get_no_reset_link(client, monkeypatch):
-    assert sign_up(client) == 204
+    assert sign_up(client) == 201
     assert ask_for_reset(client, "tracepoint", monkeypatch) == []
 
 

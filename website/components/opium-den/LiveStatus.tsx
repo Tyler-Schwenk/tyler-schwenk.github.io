@@ -43,12 +43,12 @@ export function liveDetails(streams: DjLiveStream[]): string {
   if (streams.length === 0) return OFF_AIR_NOTE;
   if (streams.length === 1) {
     const [stream] = streams;
-    const byline = djByline(stream.dj);
+    const byline = djByline(stream);
     return [byline && `${byline} on the decks`, onAirFor(stream.started_at), listeningNote(stream.listeners)]
       .filter(Boolean)
       .join(" · ");
   }
-  const names = streams.map((stream) => djByline(stream.dj) ?? UNNAMED_DJ).join(", ");
+  const names = streams.map((stream) => djByline(stream) ?? UNNAMED_DJ).join(", ");
   const listeners = streams.reduce((total, stream) => total + stream.listeners, 0);
   return [`${streams.length} rooms live: ${names}`, listeningNote(listeners)].filter(Boolean).join(" · ");
 }

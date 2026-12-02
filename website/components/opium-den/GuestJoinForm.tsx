@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRef, useState, type FormEvent } from "react";
 import {
   DJ_GUEST_HANDLE_MAX_LENGTH,
@@ -9,7 +8,6 @@ import {
   DJ_GUEST_NAME_MAX_LENGTH,
   DJ_GUEST_NOTE_MAX_LENGTH,
   DJ_GUEST_PASSWORD_MIN_LENGTH,
-  BOOTH_GUIDE_PATH,
   djProfilePath,
   signUpAsGuestDj,
   type DjGuestSignup,
@@ -20,7 +18,6 @@ import { SITE_URL } from "@/lib/siteMetadata";
 import {
   CharCount,
   DEN_INPUT_CLASS,
-  DEN_LINK_CLASS,
   DenButton,
   DenField,
   PasswordInput,
@@ -90,59 +87,26 @@ function validate(form: DjGuestSignup, handle: string): FieldErrors {
 }
 
 /**
- * what to show once the request's in: what happens next, and the way back to logging in.
- *
- * @param {object} props
- * @param {string} props.email - where the "you're in" email goes.
- * @param {string} props.handle - what they'll log in with.
- * @param {() => void} props.onShowLogin - switches to logging in.
- * @returns {JSX.Element} the panel.
- */
-function SentPanel({ email, handle, onShowLogin }: { email: string; handle: string; onShowLogin: () => void }) {
-  return (
-    <div role="status" className="border border-den-ink bg-den-raised p-5">
-      <p className="text-lg font-semibold">Request sent.</p>
-      <p className="mt-2 text-den-muted">
-        Tyler gets a heads up and will let you in soon. You&apos;ll get an email at{" "}
-        <span className="text-den-ink">{email}</span> when you&apos;re in, then log in with{" "}
-        <span className="font-den-mono text-den-ink">{handle}</span> and your password.
-      </p>
-      <p className="mt-2 text-den-muted">
-        Getting your sound into butt doesn&apos;t need to wait for that; the guide&apos;s second step shows how.
-      </p>
-      <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3 font-den-mono text-[11px] uppercase">
-        <Link href={BOOTH_GUIDE_PATH} className={DEN_LINK_CLASS}>
-          Read the setup guide &rarr;
-        </Link>
-        <button type="button" onClick={onShowLogin} className="text-den-muted transition-colors hover:text-den-accent-soft">
-          Back to log in
-        </button>
-      </div>
-    </div>
-  );
-}
-
-/**
- * asking to be a dj: dj name, handle (their login, their page's address and their
+ * making a dj account: dj name, handle (their login, their page's address and their
  * stream's mount), email, password and a note for tyler. fields are checked as each one's
  * left and all at once on send, which jumps to the first wrong one; the button never sits
- * greyed out without saying why. a taken handle comes back on the handle. it waits for
- * tyler to approve it; then they get an email and can log in to their booth. see
+ * greyed out without saying why. a taken handle comes back on the handle. it logs
+ * them straight in to their booth, where they wait for tyler to approve them. see
  * pi/docs/services/dj-stream.md#djs. it lives in the booth's way in (GuestEntry).
  *
  * @param {object} props
  * @param {string} [props.initialHandle] - a handle to start with (from a login that didn't work).
- * @param {() => void} props.onSent - called once the request's sent.
+ * @param {(token: string) => void} props.onToken - keeps the new account's login, opening their booth.
  * @param {() => void} props.onShowLogin - switches to logging in, for anyone who's already in.
- * @returns {JSX.Element} the form, or what happens next once it's sent.
+ * @returns {JSX.Element} the form.
  */
 export default function GuestJoinForm({
   initialHandle = "",
-  onSent,
+  onToken,
   onShowLogin,
 }: {
   initialHandle?: string;
-  onSent: () => void;
+  onToken: (token: string) => void;
   onShowLogin: () => void;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
@@ -155,7 +119,6 @@ export default function GuestJoinForm({
   const [takenHandle, setTakenHandle] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [sent, setSent] = useState(false);
   const handle = handleTouched ? form.handle : handleFromName(form.name);
   const errors = validate(form, handle);
   if (takenHandle !== null && takenHandle === handle) errors.handle = `${handle} is taken. Pick another handle.`;
@@ -184,15 +147,15 @@ export default function GuestJoinForm({
     setBusy(true);
     setError(null);
     try {
-      await signUpAsGuestDj({
+      const token = await signUpAsGuestDj({
         ...form,
         name: form.name.trim(),
         handle,
         email: form.email.trim(),
         note: form.note.trim(),
       });
-      setSent(true);
-      onSent();
+      onToken(token);
+      return;
     } catch (err) {
       if (err instanceof ApiError && err.status === HTTP_CONFLICT) {
         setTakenHandle(handle);
@@ -204,10 +167,11 @@ export default function GuestJoinForm({
     setBusy(false);
   };
 
-  if (sent) return <SentPanel email={form.email.trim()} handle={handle} onShowLogin={onShowLogin} />;
-
   return (
     <form ref={formRef} onSubmit={submit} noValidate className="flex flex-col gap-5">
+      <p className="text-sm text-den-muted">
+        Make your account, Tyler approves you, then your booth walks you through setup.
+      </p>
       <DenField label="DJ name" htmlFor={FIELD_IDS.name} hint="What the site calls you. You can change it later." error={shownError("name")}>
         <input
           id={FIELD_IDS.name}
@@ -302,13 +266,13 @@ export default function GuestJoinForm({
         </p>
       )}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-        <DenButton disabled={busy}>{busy ? "Sending..." : "Ask to join"}</DenButton>
+        <DenButton disabled={busy}>{busy ? "Making it..." : "Make your DJ account"}</DenButton>
         <button
           type="button"
           onClick={onShowLogin}
           className="font-den-mono text-[11px] uppercase text-den-muted transition-colors hover:text-den-accent-soft"
         >
-          Already in? Log in
+          Got an account? Log in
         </button>
       </div>
     </form>

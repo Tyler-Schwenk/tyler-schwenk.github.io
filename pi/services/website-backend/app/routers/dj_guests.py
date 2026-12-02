@@ -1,28 +1,29 @@
 """
-DJs router -- asking to join, logging in, their own profile and photo, their public page,
+DJs router -- making an account, logging in, their own profile and photo, their public page,
 Tyler approving them, and icecast checking their stream password. Everyone who plays in
 the den is a dj here, Tyler too: his profile is linked to the admin account, his admin
 login opens his booth, and he streams to /live (see app/models/dj.py, DjGuest).
 
 How someone becomes a dj (pi/docs/services/dj-stream.md, "DJs"):
 
-1. they ask from the site (POST /signup): a name, a handle, their email and a password.
-   It's a dj_guests row that's off and not approved, and Tyler gets an email about it.
-2. Tyler approves it from the DJ admin page (POST /{id}/approve), maybe with a
-   tailscale share invite for fart-pi. That turns the login on, makes their stream
-   password, and emails them.
-3. they log in at the site's guest area, and their booth shows what butt needs: their
-   mount (their handle) and stream password. When butt connects, icecast asks
-   POST /stream-auth whether the password's right for that mount.
+1. they make an account on the site (POST /signup): a name, a handle, their email and a
+   password. It's a dj_guests row that's off and not approved, and Tyler gets an email
+   about it. They're logged in to their booth, but only to their own profile and setup.
+2. Tyler approves it from the DJ admin page (POST /{id}/approve). That turns them on,
+   makes their stream password, opens up the shared tailscale invite, and emails them.
+3. their booth's setup checklist shows what butt needs: their mount (their handle) and
+   stream password. When butt connects, icecast asks POST /stream-auth whether the
+   password's right for that mount, and the first time it is ticks the checklist.
 
 Who can do what:
 
-- anyone: ask to join, ask for a password reset link (and use one), see guest djs'
+- anyone: make an account, ask for a password reset link (and use one), see guest djs'
   public pages and photos
 - icecast: check a stream password (it holds nothing secret: the passwords are random
   and long, so asking it is no better than guessing)
-- the dj (JWT with the "dj" scope, from POST /login): their own profile, links,
-  photo, password and stream password
+- a dj who's waiting on Tyler (JWT with the "dj" scope, from POST /signup or /login):
+  their own profile, links, photo, password and setup ticks
+- an approved dj (the same JWT): that, plus their stream password
 - the admin: their own dj profile like any dj (not a stream password: /live has
   icecast's own), plus everyone else's requests and logins, approving, turning off,
   resetting passwords
@@ -37,11 +38,18 @@ from pathlib import Path
 
 from app.config import settings
 from app.database import get_db
-from app.dependencies import DJ_GUEST_SCOPE, dj_guest_subject, require_admin, require_dj_guest
+from app.dependencies import (
+    DJ_GUEST_SCOPE,
+    dj_guest_subject,
+    require_admin,
+    require_dj_guest,
+    require_dj_profile,
+)
 from app.dj_guest_email import approved_notice, request_notice, reset_notice, send_quietly
 from app.dj_password_reset import can_reset, guest_for_reset_token
 from app.image_utils import delete_photo_files, store_photo
-from app.models import DjGuest, DjGuestPhoto, DjSet, DjSetGuest
+from app.models import DjGuest, DjGuestPhoto, DjSet, DjSetCoDj, DjSetGuest
+from app.models.dj import dj_photo_access_key
 from app.rate_limit import LOGIN_RATE_LIMIT, limiter
 from app.routers.auth import create_access_token, hash_password, verify_password
 from app.schemas import (
@@ -54,6 +62,7 @@ from app.schemas import (
     DjGuestPublic,
     DjGuestResetConfirm,
     DjGuestResetRequest,
+    DjGuestSetupUpdate,
     DjGuestSignup,
     DjGuestUpdate,
     DjSetRead,
@@ -73,7 +82,7 @@ from fastapi import (
 from fastapi.responses import FileResponse
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import func, or_
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
@@ -89,7 +98,7 @@ GUEST_PHOTOS_SUBDIR = "guest-photos"
 # url never changes and can be cached for good
 GUEST_PHOTO_CACHE_CONTROL = "public, max-age=31536000, immutable"
 
-# asking to join: a few tries an hour per visitor is plenty for typos, and a cap on how
+# making an account: a few tries an hour per visitor is plenty for typos, and a cap on how
 # many can wait at once stops a script filling the table
 SIGNUP_RATE_LIMIT = "5/hour"
 # reset emails: a few tries an hour per visitor, so nobody can fill a dj's inbox
@@ -104,9 +113,6 @@ RESET_PASSWORD_BYTES = 9
 # pi/services/dj-stream/icecast.xml.template)
 ICECAST_AUTH_HEADER = "icecast-auth-user"
 ICECAST_AUTH_ACCEPT = "1"
-# why a 403 login was refused, in its detail, so the booth can tell a waiting request from a turned off login
-LOGIN_STATE_WAITING = "waiting"
-LOGIN_STATE_OFF = "off"
 
 
 def guest_photos_dir() -> Path:
@@ -190,7 +196,8 @@ def get_guest_or_404(db: Session, guest_id: int) -> DjGuest:
 
 def guest_public_sets(db: Session, guest_id: int) -> list[DjSet]:
     """
-    Every finished set a guest dj played that they haven't made private, newest first.
+    Every finished public set a guest dj played, on their own stream or added to someone
+    else's, newest first.
 
     Args:
         db: Database session.
@@ -201,29 +208,72 @@ def guest_public_sets(db: Session, guest_id: int) -> list[DjSet]:
     """
     return (
         db.query(DjSet)
-        .join(DjSetGuest, DjSetGuest.set_id == DjSet.id)
-        .filter(DjSetGuest.guest_id == guest_id, DjSet.ended_at.is_not(None), DjSet.is_private.is_(False))
+        .filter(
+            or_(DjSet.guest_link.has(DjSetGuest.guest_id == guest_id), DjSet.co_dj_links.any(DjSetCoDj.guest_id == guest_id)),
+            DjSet.ended_at.is_not(None),
+            DjSet.is_private.is_(False),
+        )
         .order_by(DjSet.started_at.desc())
         .all()
     )
 
 
-@router.post("/signup", status_code=status.HTTP_204_NO_CONTENT)
+def login_token(guest: DjGuest) -> dict:
+    """
+    A fresh login for a dj.
+
+    Args:
+        guest: The dj.
+
+    Returns:
+        dict: access_token and token_type, like POST /auth/login.
+    """
+    token = create_access_token(dj_guest_subject(guest.id), scope=DJ_GUEST_SCOPE)
+    return {"access_token": token, "token_type": "bearer"}
+
+
+def note_first_connect(db: Session, guest: DjGuest) -> None:
+    """
+    Remembers the first time icecast let a dj's butt in, for their setup checklist. A
+    failure's only logged: it's not worth refusing their stream over.
+
+    Args:
+        db: Database session.
+        guest: The dj.
+
+    Side effects:
+        Sets first_connected_at, if it isn't already.
+    """
+    if guest.first_connected_at is not None:
+        return
+    guest.first_connected_at = utc_now()
+    try:
+        db.commit()
+    except SQLAlchemyError as err:
+        db.rollback()
+        logger.error(f"dj guests: couldn't note a dj's first connect ({err}) -- their setup ticks on a later one")
+
+
+@router.post("/signup", status_code=status.HTTP_201_CREATED)
 @limiter.limit(SIGNUP_RATE_LIMIT)
 def sign_up(
     request: Request,
     signup: DjGuestSignup,
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
-) -> None:
+) -> dict:
     """
-    Asks to be a guest dj. The login's made but stays off until Tyler approves it.
+    Makes a guest dj account and logs them in. Until Tyler approves it, it only opens
+    their own profile and setup (require_dj_profile).
 
     Args:
         request: Incoming request, used by the rate limiter.
         signup: Their name, handle, email, password and a note for Tyler.
         background_tasks: Where the email to Tyler is queued.
         db: Database session.
+
+    Returns:
+        dict: access_token and token_type, like POST /login.
 
     Raises:
         HTTPException: 409 if the handle's taken, 429 if too many requests are already waiting.
@@ -259,6 +309,7 @@ def sign_up(
         ) from err
     logger.info(f"dj guests: {guest.username} asked to join")
     background_tasks.add_task(send_quietly, request_notice(guest))
+    return login_token(guest)
 
 
 @router.post("/login")
@@ -269,7 +320,8 @@ def login(
     db: Session = Depends(get_db),
 ) -> dict:
     """
-    Logs a guest dj in. The token only works for their own profile, sets and live alerts.
+    Logs a guest dj in. The token only works for their own profile, sets and live alerts,
+    and only their profile while they're waiting on Tyler.
 
     Args:
         request: Incoming request, used by the rate limiter.
@@ -280,10 +332,8 @@ def login(
         dict: access_token and token_type, like POST /auth/login.
 
     Raises:
-        HTTPException: 401 if the username or password is wrong, 403 if their request's
-            still waiting or the login's turned off. A 403's detail is
-            {"state": "waiting" | "off", "message": ...}, so the booth can show a
-            waiting request where it stands instead of just an error.
+        HTTPException: 401 if the username or password is wrong, 403 if the login's
+            turned off.
     """
     guest = db.query(DjGuest).filter(DjGuest.username == form_data.username.strip().lower()).first()
     # deliberately vague, so it doesn't say which usernames exist
@@ -294,22 +344,13 @@ def login(
             detail="wrong handle or password -- check both, or ask Tyler to reset it",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    if guest.approved_at is None:
+    if not guest.is_active and not guest.is_waiting:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail={
-                "state": LOGIN_STATE_WAITING,
-                "message": "your request's still waiting on Tyler -- you'll get an email when you're in",
-            },
-        )
-    if not guest.is_active:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail={"state": LOGIN_STATE_OFF, "message": "this dj login's been turned off -- ask Tyler if that's a mistake"},
+            detail="this dj login's been turned off -- ask Tyler if that's a mistake",
         )
     logger.info(f"dj guests: {guest.username} logged in")
-    token = create_access_token(dj_guest_subject(guest.id), scope=DJ_GUEST_SCOPE)
-    return {"access_token": token, "token_type": "bearer"}
+    return login_token(guest)
 
 
 @router.post("/password-reset", status_code=status.HTTP_204_NO_CONTENT)
@@ -374,8 +415,7 @@ def confirm_password_reset(request: Request, confirm: DjGuestResetConfirm, db: S
     guest.hashed_password = hash_password(confirm.new_password)
     db.commit()
     logger.info(f"dj guests: {guest.username} set a new password from a reset link")
-    token = create_access_token(dj_guest_subject(guest.id), scope=DJ_GUEST_SCOPE)
-    return {"access_token": token, "token_type": "bearer"}
+    return login_token(guest)
 
 
 @router.post("/stream-auth")
@@ -397,6 +437,9 @@ def stream_auth(
     Returns:
         Response: 200 either way. Carries icecast-auth-user: 1 when the password's right
             for an active guest's mount, which is what lets icecast take the stream.
+
+    Side effects:
+        Remembers the first time it's right, for their booth's setup checklist.
     """
     handle = mount.strip().lstrip("/")
     guest = db.query(DjGuest).filter(DjGuest.mount == handle, DjGuest.is_active.is_(True)).first()
@@ -404,6 +447,7 @@ def stream_auth(
     # bytes, since compare_digest won't take a str with non-ascii characters in it
     if expected and hmac.compare_digest(password.encode(), expected.encode()):
         logger.info(f"dj guests: let {guest.username} stream to {mount}")
+        note_first_connect(db, guest)
         return Response(headers={ICECAST_AUTH_HEADER: ICECAST_AUTH_ACCEPT})
     logger.warning(f"dj guests: turned away a stream to {mount!r} (unknown mount, login off, or wrong password)")
     return Response()
@@ -431,8 +475,8 @@ def list_profiles(db: Session = Depends(get_db)) -> list[DjGuest]:
 @router.get("/profiles/{handle}", response_model=DjGuestProfile)
 def get_profile(handle: str, db: Session = Depends(get_db)) -> DjGuestProfile:
     """
-    A guest dj's public page: name, photo, bio, links and every set they've played,
-    except the ones they've made private. Still there after they're turned off, since
+    A guest dj's public page: name, photo, bio, links and every set they've played
+    (their own or added to), except private ones. Still there after they're turned off, since
     their sets are.
 
     Args:
@@ -454,9 +498,10 @@ def get_profile(handle: str, db: Session = Depends(get_db)) -> DjGuestProfile:
 
 
 @router.get("/me", response_model=DjGuestMe)
-def get_me(guest: DjGuest = Depends(require_dj_guest)) -> DjGuest:
+def get_me(guest: DjGuest = Depends(require_dj_profile)) -> DjGuest:
     """
-    The logged-in guest dj's profile, with their mount and stream password for butt.
+    The logged-in guest dj's profile, with their setup so far and, once Tyler's approved
+    them, their stream password for butt and the tailscale invite.
 
     Args:
         guest: The guest, from their token.
@@ -470,7 +515,7 @@ def get_me(guest: DjGuest = Depends(require_dj_guest)) -> DjGuest:
 @router.patch("/me", response_model=DjGuestMe)
 def update_me(
     update: DjGuestUpdate,
-    guest: DjGuest = Depends(require_dj_guest),
+    guest: DjGuest = Depends(require_dj_profile),
     db: Session = Depends(get_db),
 ) -> DjGuest:
     """
@@ -500,12 +545,37 @@ def update_me(
     return guest
 
 
+@router.put("/me/setup", response_model=DjGuestMe)
+def update_my_setup(
+    update: DjGuestSetupUpdate,
+    guest: DjGuest = Depends(require_dj_profile),
+    db: Session = Depends(get_db),
+) -> DjGuest:
+    """
+    Ticks one of the logged-in guest dj's by-hand setup steps on or off. Does nothing if
+    it's that way already.
+
+    Args:
+        update: The step, and whether it's done.
+        guest: The guest, from their token.
+        db: Database session.
+
+    Returns:
+        DjGuest: Their profile, with the steps they've ticked.
+    """
+    others = [step for step in guest.setup_done or [] if step != update.step]
+    guest.setup_done = [*others, update.step] if update.done else others
+    db.commit()
+    db.refresh(guest)
+    return guest
+
+
 @router.put("/me/password", status_code=status.HTTP_204_NO_CONTENT)
 @limiter.limit(LOGIN_RATE_LIMIT)
 def change_my_password(
     request: Request,
     change: DjGuestPasswordChange,
-    guest: DjGuest = Depends(require_dj_guest),
+    guest: DjGuest = Depends(require_dj_profile),
     db: Session = Depends(get_db),
 ) -> None:
     """
@@ -564,7 +634,7 @@ def renew_my_stream_password(guest: DjGuest = Depends(require_dj_guest), db: Ses
 @router.put("/me/photo", response_model=DjGuestMe)
 def upload_my_photo(
     file: UploadFile = File(...),
-    guest: DjGuest = Depends(require_dj_guest),
+    guest: DjGuest = Depends(require_dj_profile),
     db: Session = Depends(get_db),
 ) -> DjGuest:
     """
@@ -609,7 +679,7 @@ def upload_my_photo(
 
 
 @router.delete("/me/photo", response_model=DjGuestMe)
-def delete_my_photo(guest: DjGuest = Depends(require_dj_guest), db: Session = Depends(get_db)) -> DjGuest:
+def delete_my_photo(guest: DjGuest = Depends(require_dj_profile), db: Session = Depends(get_db)) -> DjGuest:
     """
     Takes the logged-in guest dj's photo off. Does nothing if they haven't got one.
 
@@ -658,7 +728,7 @@ def approve_guest(
     db: Session = Depends(get_db),
 ) -> DjGuest:
     """
-    Approves a request: turns the login on, makes their stream password, and emails them
+    Approves a request: turns them on, makes their stream password, and emails them
     (with the shared tailscale invite, DJ_GUEST_TAILSCALE_INVITE_URL, when it's set).
 
     Args:
@@ -766,25 +836,49 @@ def reset_guest_password(guest_id: int, db: Session = Depends(get_db)) -> DjGues
     return DjGuestPasswordReset(password=password)
 
 
+def can_see_photo(guest: DjGuest, photo: DjGuestPhoto, key: str | None) -> bool:
+    """
+    Whether a request can have a guest's photo: anyone once they're approved, only whoever
+    has its key while they're waiting.
+
+    Args:
+        guest: Whose photo it is.
+        photo: The photo.
+        key: The key from the url, if any.
+
+    Returns:
+        bool: True if it can be served.
+    """
+    if not guest.is_waiting:
+        return True
+    # bytes, since compare_digest won't take a str with non-ascii characters in it
+    return hmac.compare_digest((key or "").encode(), dj_photo_access_key(photo.id).encode())
+
+
 @router.get("/{guest_id}/photo")
-def get_guest_photo(guest_id: int, thumbnail: bool = False, db: Session = Depends(get_db)) -> FileResponse:
+def get_guest_photo(
+    guest_id: int, thumbnail: bool = False, key: str | None = None, db: Session = Depends(get_db)
+) -> FileResponse:
     """
     A guest dj's photo, or its thumbnail. The site adds ?v=<photo id> so each upload gets
-    its own url, which is why it can be cached for good.
+    its own url, which is why it can be cached for good. A waiting dj's isn't public, so it
+    needs the key only their booth gets.
 
     Args:
         guest_id: The guest's id.
         thumbnail: Serve the thumbnail (about 400 px) instead, if there is one.
+        key: Their photo_key, while they're waiting on Tyler.
         db: Database session.
 
     Returns:
         FileResponse: The image.
 
     Raises:
-        HTTPException: 404 if there's no such guest, they have no photo, or the file's missing.
+        HTTPException: 404 if there's no such guest, they have no photo, they're waiting
+            and the key's wrong, or the file's missing.
     """
     guest = db.get(DjGuest, guest_id)
-    if guest is None or guest.photo is None:
+    if guest is None or guest.photo is None or not can_see_photo(guest, guest.photo, key):
         raise HTTPException(status_code=404, detail=f"guest dj {guest_id} has no photo")
     photo = guest.photo
     relative_path = photo.thumbnail_path if thumbnail and photo.thumbnail_path else photo.file_path
