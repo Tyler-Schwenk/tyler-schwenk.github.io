@@ -60,8 +60,10 @@ Files in the folder that the manifest doesn't list never leave the laptop.
 ## Sync script
 
 `pi/scripts/sync_dental.py` sends `records.json` and every file it lists as one tar over
-one ssh connection. On the Pi it unpacks into `/mnt/ssd/dental.incoming`, and only once that
-worked empties `/mnt/ssd/dental` and copies the new set in. A dropped connection leaves the
+one ssh connection. On the Pi it unpacks into `~/.dental-incoming` (`/mnt/ssd` itself is
+root's), and only once that worked empties `/mnt/ssd/dental` and copies the new set in.
+Docker makes `/mnt/ssd/dental` as root the first time the backend starts. The script hands it
+to the ssh user with `sudo -n` the first time, then sets it to 700. A dropped connection leaves the
 old copy alone. The live folder is refilled rather than replaced because the container's
 bind mount points at that exact directory. Files the manifest no longer lists are gone from
 the Pi afterwards. Running it again changes nothing.
