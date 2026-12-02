@@ -33,6 +33,7 @@ os.environ.update(
         "KILN_PHOTOS_DIR": str(_TEST_ROOT / "kiln_photos"),
         "ENTRANCE_DIR": str(_TEST_ROOT / "entrance"),
         "DJ_SETS_DIR": str(_TEST_ROOT / "dj_sets"),
+        "DENTAL_DIR": str(_TEST_ROOT / "dental"),
         "PAC_TYLER_DATA_DIR": str(_TEST_ROOT / "pac-tyler"),
     }
 )

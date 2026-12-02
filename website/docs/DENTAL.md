@@ -1,0 +1,65 @@
+# Dental Records Page
+
+`/dental`: Tyler's dental records, for him and for dentists he shares them with. The page
+holds nothing private itself. Everything comes from the backend once the visitor's let in.
+Where the records come from, the manifest's format and share links:
+`pi/docs/services/dental-records.md`.
+
+`noindex`, `no-referrer`, not in the sitemap, not linked from anywhere.
+
+## Who gets in
+
+`useDentalAccess` decides, once the page has mounted:
+
+1. A share token in the url hash (`/dental#share=<token>`): a dentist with a link. Sent as
+   `X-Dental-Share`. A dead link shows "expired or turned off, ask Tyler for a new one".
+2. Otherwise the admin login (`ADMIN_TOKEN_STORAGE_KEY`, the same as `/admin`), so signed in
+   to one is signed in to both. An expired login logs out and shows the login form.
+3. Neither: the admin login form.
+
+## What's on it
+
+- **Header**: name, date of birth, counts, when the summary was updated. Download everything
+  (a zip of every file plus a `README.txt` summary with the timeline and clinical notes), Print
+  summary, and Log out for the admin. A share link sees who it's for and when it runs out.
+- **Overview**: the summary, "Good to know", and "Still open / to watch".
+- Four views, picked by the sticky tab bar:
+  - **Timeline**: every visit in date order. Filter chips by kind (only the kinds there are),
+    "X-rays and photos" mixes each dated image in on its own date (after that day's visit),
+    "Newest first". Each visit card opens up to its clinical notes and that day's files.
+  - **X-rays and photos**: every dated image, oldest first, numbered, with a chip per tooth to
+    see only the images that show it.
+  - **By dentist**: each provider's contact details, their visits (the same cards), and their
+    files that aren't from a visit.
+  - **All files**: search (title, file name, notes, `#31`-style teeth) and category chips,
+    grouped by category, newest first.
+- **Share links** (admin only): make a link (copied to the clipboard and shown once), see when
+  each was last opened, turn one off.
+
+## Files
+
+The record files are private, so an `<img src>` or `<a href>` can't load them. `DentalFiles`
+fetches each with the access header, keeps it as a blob url for the visit (revoked when the
+access changes), and shows it in a full-screen viewer: images inline, PDFs in a frame, with
+Save and Close (Esc closes too). `RecordThumb` is the tap-to-open preview the timeline and
+imaging views use.
+
+Printing renders the open view with the filter controls hidden and every visit's notes
+expanded.
+
+## Code
+
+| File | Purpose |
+|------|---------|
+| `app/dental/page.tsx`, `layout.tsx` | Route, metadata |
+| `app/dental/dentalApi.ts` | Types and calls (`fetchDentalRecords`, `fetchRecordFile`, `fetchAllRecordsZip`, share links) |
+| `app/dental/dentalFormat.ts` | Pure logic: dates (read by hand so they don't shift a day), `buildTimeline`, `imagingRecords`, `imagingTeeth`, `groupRecords`, share link building and reading. Tested in `dentalFormat.test.ts` |
+| `components/dental/DentalRecordsPage.tsx` | Access gate, loading, header, overview, tabs |
+| `components/dental/useDentalAccess.ts` | Share token or admin login |
+| `components/dental/DentalFiles.tsx` | Blob cache, viewer, `RecordThumb`, `saveBlobUrl` |
+| `components/dental/DentalTimeline.tsx` | Timeline and `VisitCard` |
+| `components/dental/DentalImaging.tsx` | Imaging by tooth |
+| `components/dental/DentalProviders.tsx` | By dentist |
+| `components/dental/DentalFileList.tsx` | All files |
+| `components/dental/DentalShares.tsx` | Share link panel |
+| `components/dental/DentalUi.tsx` | `Chip`, `ToothBadges`, `Section`, `RecordRow` |

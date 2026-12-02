@@ -83,6 +83,11 @@ class Settings(BaseSettings):
     # Photos Jude adds to kiln firings, a folder per firing (see website/docs/KILN.md)
     KILN_PHOTOS_DIR: str = "/app/kiln_photos"
 
+    # Tyler's dental records and their manifest (records.json), copied over from the laptop
+    # by pi/scripts/sync_dental.py. Private: only the admin or a share link can read them
+    # (see pi/docs/services/dental-records.md)
+    DENTAL_DIR: str = "/app/dental"
+
     # Entrance song: its mp3 and rendered wav (see pi/docs/services/entrance-song.md)
     ENTRANCE_DIR: str = "/app/entrance"
 

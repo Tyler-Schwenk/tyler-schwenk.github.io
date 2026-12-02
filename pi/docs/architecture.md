@@ -99,6 +99,7 @@ architecture.
   - **Public Square**: Anonymous forum — posts, comments, upvote/downvote (operational)
   - **The Kitchen (Recipes)**: Public, rate-limited recipe submission (name/description/tags/photos, all optional) with search/tag-filter/random browsing; admin-only edit/delete (see `pi/docs/api.md`)
   - **Fly Kills**: The house fly kill counter on `/flies`, one `fly_kills` row per kill, no login, rate limited per IP
+  - **Dental Records**: Tyler's dental records at `/dental`, private: admin login or an expiring share link. Files and manifest on the SSD, never in git (see `pi/docs/services/dental-records.md`)
   - **DJ Stream**: Live DJ stream relayed from icecast (`dj-stream` service) at `/dj/live`, each session recorded to `/mnt/ssd/dj-sets` as a `dj_sets` row, shown in the Opium Den's live section (see `pi/docs/services/dj-stream.md`)
   - **Admin Panel**: `https://tyler-schwenk.com/admin` — gallery/photo/video management UI, Public Square moderation, and the display kiosk remote (relayed through `/display-control`, in memory, no database)
 - Frontend: GitHub Pages (hosted separately at tyler-schwenk.com)
@@ -198,7 +199,8 @@ Directories:
 │   └── thumbnails/     # Video poster frames, named by slug
 ├── recipe-photos/      # The Kitchen photos
 ├── kiln-photos/        # Photos Jude adds to kiln firings, a folder per firing
-└── dj-sets/            # Recorded DJ sets (mp3), named by start time
+├── dj-sets/            # Recorded DJ sets (mp3), named by start time
+└── dental/             # Tyler's dental records + records.json, 700, synced from the laptop (services/dental-records.md)
 ```
 
 Containers mount these as `/app/photos`, `/app/videos`, `/app/recipe_photos`, and `/app/kiln_photos`. The database stores the container paths, so moving the host directory doesn't change any rows.
