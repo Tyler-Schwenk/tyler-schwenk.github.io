@@ -15,7 +15,7 @@ tyler-schwenk.github.io/      (monorepo root)
 
 - **website/** — Next.js static site (`output: 'export'`). Deployed automatically to tyler-schwenk.com via GitHub Actions on push to main.
 - **pi/** — FastAPI backend + Docker Compose configs for fart-pi home server. Pulled and run on the Pi separately.
-- **input/** — Gitignored masters the site's media is cut from, one folder per feature (`input/disco/`, `input/opium-den/`, `input/entrance/`): full-size art, raw video edits, copyrighted songs. Put new source files here, not in the repo root. The docs for each feature say what was made from them.
+- **input/** — Gitignored masters the site's media is cut from, one folder per feature (`input/disco/`, `input/opium-den/`, `input/entrance/`): full-size art, raw video edits, copyrighted songs. Put new source files here, not in the repo root. The docs for each feature say what was made from them. `input/dental/` is Tyler's private dental records and their `records.json` manifest, synced to the Pi for `/dental`. Nothing from it ever goes in the repo, docs included (`pi/docs/services/dental-records.md`).
 
 ### Documentation
 

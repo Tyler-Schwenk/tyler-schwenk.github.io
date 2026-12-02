@@ -3,11 +3,14 @@ SQLAlchemy database models.
 
 Defines database schema for users, Public Square posts/comments/votes,
 galleries, photos, recipes, kiln readings, firings and their notes and photos,
-the house fly kill count, recorded dj sets and their cover images, guest djs (their logins,
+the house fly kill count, dental record share links, recorded dj sets and their cover images, guest djs (their logins,
 photos and sets), the live room chat and who holds each chat name this session, and who
 wants an email when the stream goes live.
 """
 
+from app.models.dental import (
+    DentalShareLink,
+)
 from app.models.dj import (
     DjChatMessage,
     DjChatName,
@@ -63,6 +66,7 @@ from app.models.videos import (
 __all__ = [
     "Comment",
     "CommentVote",
+    "DentalShareLink",
     "DjAlertFollow",
     "DjAlertSubscriber",
     "DjChatMessage",

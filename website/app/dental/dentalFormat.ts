@@ -1,0 +1,230 @@
+import type { DentalRecord, DentalRecordCategory, DentalVisit, DentalVisitKind } from "./dentalApi";
+
+/**
+ * the dental page's pure logic: reading dates, building the timeline, filtering files,
+ * and pulling a share token out of the url. no dom, no fetch, so it's tested
+ * (dentalFormat.test.ts).
+ */
+
+/** what each visit kind is called on the page, in the order the filter chips show them. */
+export const VISIT_KIND_LABELS: Record<DentalVisitKind, string> = {
+  procedure: "Procedures",
+  exam: "Exams",
+  consult: "Consults",
+  "follow-up": "Follow-ups",
+  cleaning: "Cleanings",
+  other: "Other",
+};
+
+/** what one visit of each kind is called, on its card. */
+export const VISIT_KIND_NAMES: Record<DentalVisitKind, string> = {
+  procedure: "Procedure",
+  exam: "Exam",
+  consult: "Consult",
+  "follow-up": "Follow-up",
+  cleaning: "Cleaning",
+  other: "Visit",
+};
+
+/** what each record category is called, in the order the files view groups them. */
+export const CATEGORY_LABELS: Record<DentalRecordCategory, string> = {
+  report: "Reports and letters",
+  "clinical-notes": "Clinical notes",
+  imaging: "X-rays and photos",
+  "perio-chart": "Perio charts",
+  "treatment-plan": "Treatment plans",
+  consent: "Consent forms",
+  prescription: "Prescriptions",
+  lab: "Lab slips",
+  "visit-slip": "Visit slips",
+  insurance: "Insurance",
+  registration: "Registration and health history",
+  other: "Other",
+};
+
+/** the url hash a share link carries its token in: tyler-schwenk.com/dental#share=<token>. */
+export const SHARE_HASH_KEY = "share";
+
+const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})/;
+
+/**
+ * a YYYY-MM-DD date as "Nov 5, 2025". read by hand rather than with Date, which would take
+ * it as utc midnight and show the day before anywhere west of greenwich.
+ *
+ * @param {string | null} isoDate - the date, or null.
+ * @returns {string} the readable date, "Undated" for null, or the input as is if it can't be read.
+ */
+export function formatDentalDate(isoDate: string | null): string {
+  if (!isoDate) return "Undated";
+  const match = ISO_DATE_PATTERN.exec(isoDate);
+  if (!match) return isoDate;
+  const [, year, month, day] = match;
+  return `${MONTH_NAMES[Number(month) - 1]} ${Number(day)}, ${year}`;
+}
+
+/** one row on the timeline: a visit, or an image shown on its own date. */
+export type TimelineEntry =
+  | { type: "visit"; date: string; visit: DentalVisit }
+  | { type: "image"; date: string; record: DentalRecord };
+
+/** what the timeline's showing. */
+export interface TimelineFilter {
+  /** visit kinds to show; empty means all of them. */
+  kinds: DentalVisitKind[];
+  /** also put each x-ray and photo on the timeline as its own row. */
+  showImaging: boolean;
+  /** newest first instead of oldest first. */
+  newestFirst: boolean;
+}
+
+/**
+ * the timeline: visits (filtered by kind) and, if asked, every dated image, in date order.
+ * on the same day, the visit comes before its images.
+ *
+ * @param {DentalVisit[]} visits - every visit.
+ * @param {DentalRecord[]} records - every record; only dated imaging is used.
+ * @param {TimelineFilter} filter - what to show.
+ * @returns {TimelineEntry[]} the rows, in order.
+ */
+export function buildTimeline(visits: DentalVisit[], records: DentalRecord[], filter: TimelineFilter): TimelineEntry[] {
+  const shownVisits = visits.filter((visit) => filter.kinds.length === 0 || filter.kinds.includes(visit.kind));
+  const entries: TimelineEntry[] = shownVisits.map((visit) => ({ type: "visit", date: visit.date, visit }));
+  if (filter.showImaging) {
+    for (const record of imagingRecords(records)) {
+      entries.push({ type: "image", date: record.date as string, record });
+    }
+  }
+  const sorted = entries.sort(compareEntries);
+  return filter.newestFirst ? sorted.reverse() : sorted;
+}
+
+/**
+ * orders timeline rows by date, visits before images on the same day.
+ *
+ * @param {TimelineEntry} a - one row.
+ * @param {TimelineEntry} b - another.
+ * @returns {number} negative if a goes first.
+ */
+function compareEntries(a: TimelineEntry, b: TimelineEntry): number {
+  if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+  if (a.type === b.type) return 0;
+  return a.type === "visit" ? -1 : 1;
+}
+
+/**
+ * the dated x-rays and photos, oldest first.
+ *
+ * @param {DentalRecord[]} records - every record.
+ * @param {string | null} [tooth] - only ones showing this tooth; null for all.
+ * @returns {DentalRecord[]} the imaging records.
+ */
+export function imagingRecords(records: DentalRecord[], tooth: string | null = null): DentalRecord[] {
+  return records
+    .filter((record) => record.category === "imaging" && record.date !== null)
+    .filter((record) => tooth === null || record.teeth.includes(tooth))
+    .sort((a, b) => ((a.date as string) < (b.date as string) ? -1 : 1));
+}
+
+/**
+ * every tooth that shows up in the imaging, in tooth-number order.
+ *
+ * @param {DentalRecord[]} records - every record.
+ * @returns {string[]} the tooth numbers.
+ */
+export function imagingTeeth(records: DentalRecord[]): string[] {
+  const teeth = new Set(imagingRecords(records).flatMap((record) => record.teeth));
+  return [...teeth].sort((a, b) => Number(a) - Number(b));
+}
+
+/**
+ * the files matching a search and category, grouped by category in CATEGORY_LABELS order,
+ * each group newest first (undated last).
+ *
+ * @param {DentalRecord[]} records - every record.
+ * @param {string} query - words to look for in the title, file name, notes and teeth.
+ * @param {DentalRecordCategory | null} category - only this category; null for all.
+ * @returns {Array<{ category: DentalRecordCategory; records: DentalRecord[] }>} the non-empty groups.
+ */
+export function groupRecords(
+  records: DentalRecord[],
+  query: string,
+  category: DentalRecordCategory | null
+): Array<{ category: DentalRecordCategory; records: DentalRecord[] }> {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const matching = records.filter(
+    (record) => (category === null || record.category === category) && words.every((word) => searchText(record).includes(word))
+  );
+  const categories = Object.keys(CATEGORY_LABELS) as DentalRecordCategory[];
+  return categories
+    .map((group) => ({ category: group, records: matching.filter((record) => record.category === group).sort(newestFirst) }))
+    .filter((group) => group.records.length > 0);
+}
+
+/**
+ * everything a file search looks through, lowercased.
+ *
+ * @param {DentalRecord} record - the record.
+ * @returns {string} its searchable text.
+ */
+function searchText(record: DentalRecord): string {
+  const teeth = record.teeth.map((tooth) => `#${tooth}`).join(" ");
+  return `${record.title} ${record.file} ${record.notes ?? ""} ${teeth}`.toLowerCase();
+}
+
+/**
+ * orders records newest first, undated ones last.
+ *
+ * @param {DentalRecord} a - one record.
+ * @param {DentalRecord} b - another.
+ * @returns {number} negative if a goes first.
+ */
+function newestFirst(a: DentalRecord, b: DentalRecord): number {
+  if (a.date === b.date) return 0;
+  if (a.date === null) return 1;
+  if (b.date === null) return -1;
+  return a.date > b.date ? -1 : 1;
+}
+
+/**
+ * pulls a share link's token out of the url hash.
+ *
+ * @param {string} hash - window.location.hash, like "#share=abc".
+ * @returns {string | null} the token, or null if there isn't one.
+ */
+export function readShareToken(hash: string): string | null {
+  const token = new URLSearchParams(hash.replace(/^#/, "")).get(SHARE_HASH_KEY);
+  return token ? token : null;
+}
+
+/**
+ * the link to send someone for a share token. the token goes in the hash, which browsers
+ * never send to a server, so it stays out of logs.
+ *
+ * @param {string} origin - the site's origin, like https://tyler-schwenk.com.
+ * @param {string} token - the share token.
+ * @returns {string} the link.
+ */
+export function shareLink(origin: string, token: string): string {
+  return `${origin}/dental#${SHARE_HASH_KEY}=${encodeURIComponent(token)}`;
+}
+
+/**
+ * whether a file is an image the page can show inline (rather than a pdf or anything else).
+ *
+ * @param {DentalRecord} record - the record.
+ * @returns {boolean} true for jpg, png, gif and webp.
+ */
+export function isImageFile(record: DentalRecord): boolean {
+  return /\.(jpe?g|png|gif|webp)$/i.test(record.file);
+}
+
+/**
+ * just the file's name, without any folder.
+ *
+ * @param {DentalRecord} record - the record.
+ * @returns {string} its file name.
+ */
+export function fileName(record: DentalRecord): string {
+  return record.file.split("/").pop() ?? record.file;
+}

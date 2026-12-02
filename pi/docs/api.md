@@ -85,6 +85,7 @@ One row per file in `app/routers/`. Every router is included in `app/main.py`.
 | `dj_room` | `/dj/room` | who's in the live room, room pictures | live room, admin | public, picture list and delete admin |
 | `dj_alerts` | `/dj/alerts` | "it's live" emails | live alerts page, admin, DJ booth | signup public, rest admin or DJ |
 | `monitor` | `/monitor` | each machine's storage, memory, cpu, temperature | `/monitor`, display kiosk, monitor agents | reads public, report `X-Monitor-Token` |
+| `dental` | `/dental` | Tyler's dental records (manifest, files, zip) and their share links | `/dental` | reads admin or `X-Dental-Share`, share links admin |
 
 ## Rate limits
 
@@ -110,6 +111,7 @@ low-traffic site. Tighten them only if abuse shows up.
 | `POST /dj/alerts/signup` | 5/minute and 20/hour |
 | `GET /kiln/status`, `/kiln/firings`, `/kiln/firings/{id}/curve`, and the journal's public reads | 240/minute |
 | `GET /monitor` | 60/minute |
+| `GET /dental`, `/dental/files/{id}`, `/dental/download` | 120/minute |
 
 Nothing else is limited, including gallery and video reads.
 
@@ -342,6 +344,21 @@ numbers are from its last report. `volumes[].kind` is `filesystem`, `swap`, `unm
 `used_bytes + available_bytes` is a bit under `size_bytes` because ext4 reserves about 5%.
 `cpu.usage_pct` covers the agent's last 30 s and is null on its first report. See
 `pi/docs/services/monitor-agent.md`.
+
+### Dental records
+
+Nothing here is public. The reads (`GET /dental`, `GET /dental/files/{record_id}`, with
+`?download=true` for an attachment instead of inline, and `GET /dental/download`, a zip of
+every file plus a `README.txt` summary) take either the admin token or a share link's token
+in `X-Dental-Share`. Neither, or a share token that's unknown, revoked or expired, gets `401`.
+`GET /dental` also says who's looking (`viewer`: admin, or the share link's label and expiry).
+The share links themselves (`GET`, `POST /dental/shares`, `DELETE /dental/shares/{id}`) are
+admin only. `POST` returns the token once; only its sha256 is stored.
+
+The records are files plus `records.json` in `DENTAL_DIR` (`/mnt/ssd/dental`, read only),
+read fresh on every request. A missing or invalid manifest is `503` with what to fix; a
+record whose file is missing is `404` on its own and left out of the zip. Files go out with
+`Cache-Control: private, no-store`. See `pi/docs/services/dental-records.md`.
 
 ### DJ stream
 

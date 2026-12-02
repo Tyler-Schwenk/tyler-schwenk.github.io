@@ -10,6 +10,14 @@ from app.schemas.common import (
     MallardCount,
     UserRead,
 )
+from app.schemas.dental import (
+    DentalManifest,
+    DentalRecordsRead,
+    DentalShareCreate,
+    DentalShareCreated,
+    DentalShareRead,
+    DentalViewer,
+)
 from app.schemas.display import (
     DISPLAY_KEY_PATTERN,
     MAX_KEYS_PER_PRESS,
@@ -204,6 +212,12 @@ from app.schemas.videos import (
 )
 
 __all__ = [
+    "DentalManifest",
+    "DentalRecordsRead",
+    "DentalShareCreate",
+    "DentalShareCreated",
+    "DentalShareRead",
+    "DentalViewer",
     "check_handle",
     "DjGuestSignup",
     "DjGuestProfile",

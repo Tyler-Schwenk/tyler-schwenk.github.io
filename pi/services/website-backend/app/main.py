@@ -6,7 +6,7 @@ Backend API providing forum (Public Square), photo gallery, and recipe box
 control the display kiosk, the kiln logger's readings and firings with
 Jude's notes and photos on them, the entrance song on the big speakers,
 who's home, the house fly kill count, each house machine's storage and
-memory for the monitor page, and the live dj stream with its recorded sets, room chat
+memory for the monitor page, Tyler's dental records (private, shared by link), and the live dj stream with its recorded sets, room chat
 and the emails telling people it's live.
 """
 
@@ -20,6 +20,7 @@ from app.database import init_db
 from app.rate_limit import limiter
 from app.routers import (
     auth,
+    dental,
     display_control,
     dj,
     dj_alerts,
@@ -139,3 +140,4 @@ app.include_router(dj_room.router)
 app.include_router(dj_alerts.router)
 app.include_router(dj_guests.router)
 app.include_router(monitor.router)
+app.include_router(dental.router)
