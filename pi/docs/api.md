@@ -352,6 +352,9 @@ Nothing here is public. The reads (`GET /dental`, `GET /dental/files/{record_id}
 every file plus a `README.txt` summary) take either the admin token or a share link's token
 in `X-Dental-Share`. Neither, or a share token that's unknown, revoked or expired, gets `401`.
 `GET /dental` also says who's looking (`viewer`: admin, or the share link's label and expiry).
+Records marked `private` in the manifest only reach the admin: a share link's `GET /dental`
+leaves them out (and drops them from each visit's `records`), their file is `404`, and the
+zip and its `README.txt` skip them.
 The share links themselves (`GET`, `POST /dental/shares`, `DELETE /dental/shares/{id}`) are
 admin only. `POST` returns the token once; only its sha256 is stored.
 

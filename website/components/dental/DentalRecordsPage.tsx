@@ -10,7 +10,7 @@ import {
   type DentalAccess,
   type DentalRecords,
 } from "@/app/dental/dentalApi";
-import { formatDentalDate } from "@/app/dental/dentalFormat";
+import { formatDentalDate, withoutPrivate } from "@/app/dental/dentalFormat";
 import { DentalFilesProvider, saveBlobUrl } from "./DentalFiles";
 import DentalFileList from "./DentalFileList";
 import DentalImaging from "./DentalImaging";
@@ -28,7 +28,10 @@ const VIEWS = [
   { id: "files", label: "All files" },
 ] as const;
 
-type ViewId = (typeof VIEWS)[number]["id"];
+/** the admin-only tab with the paperwork that isn't about care. */
+const PRIVATE_VIEW = { id: "private", label: "Private" } as const;
+
+type ViewId = (typeof VIEWS)[number]["id"] | typeof PRIVATE_VIEW.id;
 
 const ZIP_FILE_NAME = "dental-records.zip";
 
@@ -97,7 +100,9 @@ function LoadedRecords({ access, onAdminLogout }: { access: DentalAccess; onAdmi
 }
 
 /**
- * the loaded page: header, overview, the views, and (for the admin) share links.
+ * the loaded page: header, overview, the views, and (for the admin) share links. private
+ * records (registration, insurance, billing) stay out of the main views; the admin sees them
+ * in their own tab. a share link never gets them from the backend at all.
  *
  * @param props.data - the records.
  * @param props.access - how they were loaded, for the zip.
@@ -116,15 +121,18 @@ function RecordsView({
   onAccessDenied: (err: unknown) => boolean;
 }) {
   const [view, setView] = useState<ViewId>("timeline");
+  const shared = withoutPrivate(data);
+  const privateRecords = data.records.filter((record) => record.private);
+  const tabs = privateRecords.length > 0 ? [...VIEWS, PRIVATE_VIEW] : VIEWS;
 
   return (
     <div className="min-h-dvh bg-stone-50 text-stone-900">
       <div className="mx-auto flex max-w-4xl flex-col gap-5 px-4 py-6 sm:py-10">
-        <Header data={data} access={access} onAdminLogout={onAdminLogout} />
-        <Overview data={data} />
+        <Header data={shared} access={access} onAdminLogout={onAdminLogout} />
+        <Overview data={shared} />
 
         <nav className="sticky top-0 z-10 -mx-4 flex gap-1 overflow-x-auto bg-stone-50/95 px-4 py-2 backdrop-blur print:hidden">
-          {VIEWS.map((item) => (
+          {tabs.map((item) => (
             <button
               key={item.id}
               type="button"
@@ -136,10 +144,18 @@ function RecordsView({
           ))}
         </nav>
 
-        {view === "timeline" && <DentalTimeline data={data} />}
-        {view === "imaging" && <DentalImaging data={data} />}
-        {view === "providers" && <DentalProviders data={data} />}
-        {view === "files" && <DentalFileList data={data} />}
+        {view === "timeline" && <DentalTimeline data={shared} />}
+        {view === "imaging" && <DentalImaging data={shared} />}
+        {view === "providers" && <DentalProviders data={shared} />}
+        {view === "files" && <DentalFileList data={shared} />}
+        {view === "private" && (
+          <>
+            <p className="text-sm text-stone-600">
+              Registration, insurance and billing paperwork. Only you see these: share links never get them, not even in the zip. Your own zip has them.
+            </p>
+            <DentalFileList data={{ ...data, records: privateRecords }} />
+          </>
+        )}
 
         {access.kind === "admin" && <DentalShares adminToken={access.token} onAccessDenied={onAccessDenied} />}
       </div>

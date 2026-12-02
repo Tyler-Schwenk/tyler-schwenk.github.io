@@ -8,6 +8,7 @@ import {
   imagingTeeth,
   readShareToken,
   shareLink,
+  withoutPrivate,
 } from "./dentalFormat";
 
 /** a record with sensible defaults. */
@@ -21,6 +22,7 @@ function record(overrides: Partial<DentalRecord>): DentalRecord {
     provider: null,
     teeth: [],
     notes: null,
+    private: false,
     ...overrides,
   };
 }
@@ -119,5 +121,23 @@ describe("share links", () => {
 
   it("finds nothing in an empty hash", () => {
     expect(readShareToken("")).toBeNull();
+  });
+});
+
+describe("withoutPrivate", () => {
+  it("drops private records and the visits' links to them", () => {
+    const data = {
+      patient: { name: "T", dob: null },
+      updated: "2026-12-01",
+      overview: { summary: "", good_to_know: [], open_items: [] },
+      providers: [],
+      visits: [visit({ records: ["xray", "reg"] })],
+      records: [record({ id: "xray" }), record({ id: "reg", private: true })],
+      viewer: { kind: "admin" as const, label: null, expires_at: null },
+    };
+    const shared = withoutPrivate(data);
+    expect(shared.records.map((r) => r.id)).toEqual(["xray"]);
+    expect(shared.visits[0].records).toEqual(["xray"]);
+    expect(data.records).toHaveLength(2);
   });
 });

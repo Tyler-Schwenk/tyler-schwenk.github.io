@@ -1,7 +1,7 @@
 """
 Dental records: nothing readable without the admin or a live share link, share links
-made, used, expired and revoked, files and the zip served, and a broken manifest turned
-into a clear 503.
+made, used, expired and revoked, files and the zip served, private records kept from share
+links, and a broken manifest turned into a clear 503.
 """
 
 import io
@@ -37,23 +37,25 @@ MANIFEST = {
             "summary": "Looked around.",
             "clinical_notes": "line one\nline two",
             "teeth": ["31"],
-            "records": ["np-report", "xray"],
+            "records": ["np-report", "xray", "registration"],
         }
     ],
     "records": [
         {"id": "np-report", "file": "np report.pdf", "title": "NP report", "category": "report", "date": "2025-11-05", "provider": "perio"},
         {"id": "xray", "file": "imaging/xray.jpg", "title": "PA #30-31", "category": "imaging", "date": "2025-11-05", "teeth": ["30", "31"]},
+        {"id": "registration", "file": "registration.jpg", "title": "Registration", "category": "registration", "private": True},
     ],
 }
 
 
 @pytest.fixture
 def records_on_disk():
-    """Writes the manifest and its two files into DENTAL_DIR."""
+    """Writes the manifest and its three files into DENTAL_DIR."""
     base = Path(settings.DENTAL_DIR)
     (base / "imaging").mkdir(parents=True, exist_ok=True)
     (base / "np report.pdf").write_bytes(PDF_BYTES)
     (base / "imaging" / "xray.jpg").write_bytes(JPG_BYTES)
+    (base / "registration.jpg").write_bytes(JPG_BYTES)
     (base / MANIFEST_FILENAME).write_text(json.dumps(MANIFEST), encoding="utf-8")
     yield base
     (base / MANIFEST_FILENAME).unlink(missing_ok=True)
@@ -85,6 +87,23 @@ def test_admin_reads_everything(client, admin_headers, records_on_disk):
     assert body["viewer"]["kind"] == "admin"
     assert body["visits"][0]["clinical_notes"] == "line one\nline two"
     assert body["records"][1]["teeth"] == ["30", "31"]
+    assert body["records"][2]["private"] is True
+    assert client.get("/dental/files/registration", headers=admin_headers).status_code == 200
+
+
+def test_share_links_never_see_private_records(client, admin_headers, records_on_disk):
+    share = {"X-Dental-Share": _make_share(client, admin_headers)}
+
+    body = client.get("/dental", headers=share).json()
+    assert [record["id"] for record in body["records"]] == ["np-report", "xray"]
+    assert body["visits"][0]["records"] == ["np-report", "xray"]
+    assert client.get("/dental/files/registration", headers=share).status_code == 404
+
+    with zipfile.ZipFile(io.BytesIO(client.get("/dental/download", headers=share).content)) as archive:
+        assert "records/registration.jpg" not in archive.namelist()
+        assert "Registration" not in archive.read(ZIP_SUMMARY_FILENAME).decode()
+    with zipfile.ZipFile(io.BytesIO(client.get("/dental/download", headers=admin_headers).content)) as archive:
+        assert "records/registration.jpg" in archive.namelist()
 
 
 def test_share_link_reads_files_and_zip(client, admin_headers, records_on_disk):

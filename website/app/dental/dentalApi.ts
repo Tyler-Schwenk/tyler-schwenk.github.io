@@ -49,7 +49,7 @@ export interface DentalVisit {
   records: string[];
 }
 
-/** one file. */
+/** one file. private ones (registration, insurance, billing) only ever reach the admin. */
 export interface DentalRecord {
   id: string;
   file: string;
@@ -59,6 +59,7 @@ export interface DentalRecord {
   provider: string | null;
   teeth: string[];
   notes: string | null;
+  private: boolean;
 }
 
 /** who's looking: the admin, or a share link (with who it's for and when it runs out). */
