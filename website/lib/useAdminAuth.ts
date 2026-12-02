@@ -36,31 +36,16 @@ export interface AdminAuth {
   logout: () => void;
 }
 
-/** A refused login: what to show, the status (null when the backend couldn't be reached), and the raw detail. */
+/** A refused login: what to show, and the status (null when the backend couldn't be reached). */
 export interface LoginFailure {
   error: string;
   status: number | null;
-  detail: unknown;
-}
-
-/**
- * Pulls a message out of an error response's detail: a string, or an object's `message`.
- *
- * @param {unknown} detail - The response's `detail`.
- * @returns {string | null} The message, or null if there isn't one.
- */
-function detailMessage(detail: unknown): string | null {
-  if (typeof detail === "string") return detail;
-  if (detail && typeof detail === "object" && "message" in detail && typeof detail.message === "string") {
-    return detail.message;
-  }
-  return null;
 }
 
 /**
  * Swaps a username and password for a token, without storing it. For pages that need to
- * act on why a login was refused (the guest dj booth, for a request that's still
- * waiting); the rest use the hook's login.
+ * act on why a login was refused (the dj booth, which offers making an account after a
+ * wrong one); the rest use the hook's login.
  *
  * @param {string} loginPath - Backend endpoint that hands out the token.
  * @param {string} username - The username (or admin email).
@@ -84,17 +69,16 @@ export async function requestLoginToken(
     return {
       error: `couldn't reach ${API_BASE} - check your connection, or whether the Pi is up (${API_BASE}/health)`,
       status: null,
-      detail: null,
     };
   }
 
   if (res.status === TOO_MANY_REQUESTS_STATUS) {
-    return { error: "too many login tries - wait a minute and try again", status: res.status, detail: null };
+    return { error: "too many login tries - wait a minute and try again", status: res.status };
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const error = detailMessage(data.detail) ?? "login failed - check your username and password";
-    return { error, status: res.status, detail: data.detail };
+    const error = typeof data.detail === "string" ? data.detail : "login failed - check your username and password";
+    return { error, status: res.status };
   }
   return { token: data.access_token };
 }

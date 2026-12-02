@@ -27,7 +27,7 @@ GUEST_GUIDE_PATH = f"{GUEST_AREA_PATH}/guide"
 DJ_ADMIN_PATH = "/opium-den/live/admin"
 
 REQUEST_SUBJECT = "{name} wants to dj in the den"
-REQUEST_TEXT = """{name} ({handle}) asked to dj in the den.
+REQUEST_TEXT = """{name} ({handle}) made an account to dj in the den.
 
 Email: {email}
 Their note: {note}
@@ -40,7 +40,7 @@ APPROVED_TEXT = """Hey {name},
 You're approved to dj in the den. Log in with your handle ({handle}) and the password you picked:
 {booth_url}
 
-Your booth has everything butt needs to stream, and the setup guide walks through it:
+Your booth's setup checklist has everything you need to stream. If you get stuck, the guide has fixes:
 {guide_url}
 {tailscale}
 See you on the decks."""

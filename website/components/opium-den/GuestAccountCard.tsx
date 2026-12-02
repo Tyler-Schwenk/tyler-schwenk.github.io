@@ -90,7 +90,8 @@ function newPasswordProblem(next: string, again: string): string | null {
 
 /**
  * for someone who's logged in but forgot their current password: emails them a reset
- * link, to the saved email. without one there's nowhere to send it, so it says to add one.
+ * link, to the saved email. without one there's nowhere to send it, so it says to add one;
+ * the backend doesn't send any while they're waiting on tyler, so it says to message him.
  *
  * @param {object} props
  * @param {DjGuestMe} props.me - the dj.
@@ -100,6 +101,9 @@ function ForgotCurrentPassword({ me }: { me: DjGuestMe }) {
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
   const [error, setError] = useState<string | null>(null);
 
+  if (me.is_waiting) {
+    return <p className="text-xs text-den-faint">Forgot it? Message Tyler. Reset links work once he&apos;s let you in.</p>;
+  }
   if (!me.email) {
     return <p className="text-xs text-den-faint">Forgot it? Add an email above so we can send you a reset link.</p>;
   }

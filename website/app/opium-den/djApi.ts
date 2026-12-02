@@ -29,9 +29,12 @@ export type DjGuestLink = {
   url: string;
 };
 
+/** the setup steps only the dj can say are done (DjGuestSetupStep in the backend). */
+export type DjSetupHandStep = "tailscale" | "sound" | "invite";
+
 /**
- * a guest dj's own profile, as their booth gets it: plus their login, email, links, and
- * what their butt needs to stream.
+ * a guest dj's own profile, as their booth gets it: plus their login, email, links, what
+ * their butt needs to stream, and how far their setup's got.
  */
 export type DjGuestMe = DjGuest & {
   username: string;
@@ -43,8 +46,16 @@ export type DjGuestMe = DjGuest & {
   stream_password: string | null;
   /** tyler's own profile, on the admin login: he streams to /live with icecast's own password. */
   is_admin_dj: boolean;
-  /** the reusable fart-pi share invite every guest gets, null while tyler hasn't set it. */
+  /** tyler hasn't approved them yet: no invite or stream password, and nothing of theirs is public. */
+  is_waiting: boolean;
+  /** the reusable fart-pi share invite every guest gets, null while tyler hasn't set it or they're waiting. */
   tailscale_invite_url: string | null;
+  /** the setup steps they've ticked off by hand. */
+  setup_done: DjSetupHandStep[];
+  /** when icecast first let their butt in, naive UTC, null until then. */
+  first_connected_at: string | null;
+  /** opens their photo while they're waiting, null otherwise. */
+  photo_key: string | null;
 };
 
 /** a guest dj's public page: who they are, their links and every set they've played. */
@@ -62,16 +73,16 @@ export type DjGuestAdmin = {
   email: string | null;
   signup_note: string | null;
   is_active: boolean;
-  /** null while their request's waiting. */
+  /** null while they're waiting. */
   approved_at: string | null;
   created_at: string;
   photo_id: number | null;
   has_stream_password: boolean;
-  /** the shared fart-pi invite (the same for everyone), null while it isn't set. */
+  /** the shared fart-pi invite (the same for everyone), null while it isn't set or they're waiting. */
   tailscale_invite_url: string | null;
 };
 
-/** someone asking to be a guest dj (POST /dj/guests/signup). */
+/** someone making a guest dj account (POST /dj/guests/signup). */
 export type DjGuestSignup = {
   name: string;
   handle: string;
@@ -120,6 +131,8 @@ export type DjLiveStream = {
   image_id: number | null;
   /** the dj on air, null for tyler's /live before he has a dj profile. */
   dj: DjGuest | null;
+  /** the djs playing with them, in the order added. optional: a backend from before b2b sets leaves it out. */
+  co_djs?: DjGuest[];
 };
 
 /** who's on air, as /dj/status sends it. */
@@ -146,11 +159,16 @@ export type DjSet = {
   image_id?: number | null;
   /** the guest dj who played it, null for tyler's. optional like image_id. */
   dj?: DjGuest | null;
-  /** hidden from everyone but its guest dj and tyler. only they ever get one that's private. */
+  /** the djs who played it with them, in the order added. optional like DjLiveStream's. */
+  co_djs?: DjGuest[];
+  /** hidden from everyone but its djs and tyler. only they ever get one that's private. */
   is_private?: boolean;
   /** opens a private set's audio and cover urls, null for a public one. */
   access_key?: string | null;
 };
+
+/** who played a set or is on a stream: its own dj, and any added to it. */
+export type DjCredits = Pick<DjSet, "dj" | "co_djs">;
 
 /** a message in the live room's chat. created_at is naive UTC. */
 export type DjChatMessage = {
@@ -313,6 +331,17 @@ export function djSetImagePath(setId: number): string {
 }
 
 /**
+ * the api path for one dj added to a set: PUT to add them, DELETE to take them off.
+ *
+ * @param {number} setId - the set's id.
+ * @param {number} djId - the dj's id.
+ * @returns {string} like "/dj/sets/3/djs/2".
+ */
+export function djSetCoDjPath(setId: number, djId: number): string {
+  return `${DJ_SETS_PATH}/${setId}/djs/${djId}`;
+}
+
+/**
  * a set's cover image. the image id goes in the query so each upload gets its own url,
  * which the backend lets browsers cache for good.
  *
@@ -328,8 +357,8 @@ export function djSetImageUrl(setId: number, imageId: number, thumbnail = false,
 }
 
 /**
- * the dj booth: one page for logging in or asking to join (then your booth), and the
- * setup guide. `?join` opens it on asking to join. tyler gets his booth through the
+ * the dj booth: one page for logging in or making an account (then your booth), and the
+ * setup guide. `?join` opens it on making an account. tyler gets his booth through the
  * admin login. it used to be /opium-den/live/guest, which forwards here.
  */
 export const BOOTH_PATH = `${LIVE_SECTION_PATH}/booth`;
@@ -355,8 +384,8 @@ export function djProfilePath(handle: string): string {
 /** the guest dj endpoints: signup, login, their own profile (/me), public profiles and photos (/{id}/photo). */
 export const DJ_GUESTS_PATH = "/dj/guests";
 export const DJ_GUEST_LOGIN_PATH = `${DJ_GUESTS_PATH}/login`;
-/** a refused guest login's detail.state while their request's waiting on tyler. */
-export const DJ_GUEST_LOGIN_STATE_WAITING = "waiting";
+/** a dj's own profile. */
+export const DJ_GUEST_ME_PATH = `${DJ_GUESTS_PATH}/me`;
 
 /**
  * a guest dj's photo. the photo id goes in the query so each upload gets its own url,
@@ -365,11 +394,22 @@ export const DJ_GUEST_LOGIN_STATE_WAITING = "waiting";
  * @param {number} guestId - the guest's id.
  * @param {number} photoId - the photo's id.
  * @param {boolean} [thumbnail] - the ~400 px version.
+ * @param {string | null} [key] - their photo_key, while they're waiting.
  * @returns {string} absolute url.
  */
-export function djGuestPhotoUrl(guestId: number, photoId: number, thumbnail = false): string {
-  const size = thumbnail ? "&thumbnail=true" : "";
-  return `${API_BASE}${DJ_GUESTS_PATH}/${guestId}/photo?v=${photoId}${size}`;
+export function djGuestPhotoUrl(guestId: number, photoId: number, thumbnail = false, key?: string | null): string {
+  const params = [`v=${photoId}`, ...(thumbnail ? ["thumbnail=true"] : []), ...accessKeyParams(key)];
+  return `${API_BASE}${DJ_GUESTS_PATH}/${guestId}/photo?${params.join("&")}`;
+}
+
+/**
+ * the logged-in dj's own photo thumbnail, which needs its key while they're waiting.
+ *
+ * @param {DjGuestMe} me - the dj.
+ * @returns {string | null} the url, or null without a photo.
+ */
+export function djOwnPhotoUrl(me: DjGuestMe): string | null {
+  return me.photo_id === null ? null : djGuestPhotoUrl(me.id, me.photo_id, true, me.photo_key);
 }
 
 /**
@@ -392,15 +432,38 @@ export function djSetThumbUrl(set: DjSet): string | null {
   return set.image_id == null ? djGuestThumbUrl(set.dj) : djSetImageUrl(set.id, set.image_id, true, set.access_key);
 }
 
+/** what goes between djs playing together in a byline. */
+export const DJ_B2B_SEPARATOR = " b2b ";
+
 /**
- * who played a set or the stream, for a byline. tyler's are his own den's, so they
- * don't get one.
+ * everyone who played a set or is on a stream, its own dj first, then the ones added.
  *
- * @param {DjGuest | null | undefined} dj - the guest dj, if it's a guest's.
- * @returns {string | null} like "Tracepoint", or null for tyler's.
+ * @param {DjCredits} credits - the set or live stream.
+ * @returns {DjGuest[]} the djs, none for a set from before its dj had a profile.
  */
-export function djByline(dj: DjGuest | null | undefined): string | null {
-  return dj?.name ?? null;
+export function djsOn(credits: DjCredits): DjGuest[] {
+  return [...(credits.dj ? [credits.dj] : []), ...(credits.co_djs ?? [])];
+}
+
+/**
+ * whether a dj played a set or is on a stream, on their own or added to someone else's.
+ *
+ * @param {DjCredits} credits - the set or live stream.
+ * @param {number} djId - the dj's id.
+ * @returns {boolean} true if they're one of its djs.
+ */
+export function isDjOn(credits: DjCredits, djId: number): boolean {
+  return djsOn(credits).some((dj) => dj.id === djId);
+}
+
+/**
+ * who played a set or the stream, for a byline.
+ *
+ * @param {DjCredits} credits - the set or live stream.
+ * @returns {string | null} like "Tracepoint" or "Tyler b2b Tracepoint", or null when it has no dj.
+ */
+export function djByline(credits: DjCredits): string | null {
+  return djsOn(credits).map((dj) => dj.name).join(DJ_B2B_SEPARATOR) || null;
 }
 
 /**
@@ -431,7 +494,7 @@ export function djSetTitle(set: DjSet): string {
  */
 export function djSetTrack(set: DjSet): PlayerTrack {
   const when = set.title ? formatDate(set.started_at) : "untitled set";
-  const byline = djByline(set.dj);
+  const byline = djByline(set);
   return {
     id: djSetTrackId(set.id),
     title: djSetTitle(set),
@@ -491,7 +554,7 @@ export type DjLiveListener = {
  * @returns {PlayerTrack} the track, djLiveTrackId of its room whatever set's on.
  */
 export function djLiveTrack(stream: DjLiveStream, listener: DjLiveListener): PlayerTrack {
-  const byline = djByline(stream.dj);
+  const byline = djByline(stream);
   const params = new URLSearchParams({ room: stream.room, listener: listener.id, name: listener.nickname });
   if ("photoId" in listener.look) params.set("photo", String(listener.look.photoId));
   else params.set("avatar", String(listener.look.avatar));
@@ -566,14 +629,14 @@ export function fetchDjProfiles(): Promise<DjGuest[]> {
 }
 
 /**
- * asks to be a guest dj. it waits for tyler to approve it.
+ * makes a guest dj account and logs it in. until tyler approves it, the login only opens
+ * their own profile and setup.
  *
- * @param {DjGuestSignup} signup - their name, handle, email, password and a note.
- * @returns {Promise<void>} resolves once the request's in.
- * @throws {ApiError} with a reason fit to show (handle taken, rate limited, bad email).
+ * @param {DjGuestSignup} signup - name, handle, email, password and a note.
+ * @returns {Promise<string>} their login's token. a taken handle throws an ApiError with a 409.
  */
-export async function signUpAsGuestDj(signup: DjGuestSignup): Promise<void> {
-  await submitRequest(
+export async function signUpAsGuestDj(signup: DjGuestSignup): Promise<string> {
+  const res = await submitRequest(
     `${API_BASE}${DJ_GUESTS_PATH}/signup`,
     { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(signup) },
     {
@@ -582,6 +645,8 @@ export async function signUpAsGuestDj(signup: DjGuestSignup): Promise<void> {
       fallback: "that didn't go through. check each field (the email especially) and try again.",
     }
   );
+  const body: { access_token: string } = await res.json();
+  return body.access_token;
 }
 
 const RESET_MESSAGES = {

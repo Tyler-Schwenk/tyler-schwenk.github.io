@@ -51,6 +51,7 @@ class DjLiveStream(BaseModel):
     set_id: int | None = None
     image_id: int | None = None
     dj: DjGuestPublic | None = Field(None, description="the dj on air, null for /live before tyler has a dj profile")
+    co_djs: list[DjGuestPublic] = Field(default_factory=list, description="the djs playing with them, in the order added")
 
 
 class DjStreamStatus(BaseModel):
@@ -65,7 +66,7 @@ class DjStreamStatus(BaseModel):
 
 class DjSetRead(BaseModel):
     """
-    A finished recorded set. A private one only ever goes to its guest dj and the admin,
+    A finished recorded set. A private one only ever goes to its djs and the admin,
     with access_key for its audio and cover urls (?key=).
     """
     id: int
@@ -77,6 +78,7 @@ class DjSetRead(BaseModel):
     size_bytes: int
     image_id: int | None = Field(None, description="its cover image, changes with every upload")
     dj: DjGuestPublic | None = Field(None, description="the guest dj who played it, null for tyler's")
+    co_djs: list[DjGuestPublic] = Field(default_factory=list, description="the djs who played it with them, in the order added")
     is_private: bool = False
     access_key: str | None = Field(None, description="opens a private set's audio and cover (?key=), null when it's public")
 

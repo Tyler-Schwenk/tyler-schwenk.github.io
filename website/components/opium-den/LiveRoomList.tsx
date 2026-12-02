@@ -34,7 +34,7 @@ export default function LiveRoomList({ title, streams, className = "" }: { title
               <SetArt src={djLiveThumbUrl(stream)} className="h-10 w-10 shrink-0" />
               <div className="min-w-0 flex-1">
                 <span className="block truncate font-extrabold tracking-[-0.02em] transition-colors group-hover:text-den-accent-soft">
-                  {djByline(stream.dj) ?? UNNAMED_ROOM}
+                  {djByline(stream) ?? UNNAMED_ROOM}
                 </span>
                 <LiveStatus streams={[stream]} className="text-[11px]" />
               </div>

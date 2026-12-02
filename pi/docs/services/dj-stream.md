@@ -4,8 +4,8 @@ Whatever's playing out of rekordbox on the DJ laptop streams live to the Opium D
 section (`tyler-schwenk.com/opium-den/live`), and every session gets recorded and listed
 there as a past set. Streaming starts by itself when there's sound and stops after a stretch of
 silence, so practicing is all it takes to go live. The den is where it's live from, and
-everyone who plays is a DJ there, Tyler included: anyone else asks to join on the site,
-Tyler approves them, and they get their own login, stream and page (see DJs below).
+everyone who plays is a DJ there, Tyler included: anyone else makes an account on the site,
+Tyler approves them, and they get their own stream and page (see DJs below).
 Several DJs can be on air at once, each in their own live room (see Live rooms below).
 
 ## How it fits together
@@ -67,8 +67,8 @@ problem, the fallback is moving icecast to a small VPS and having the laptop sen
 | `pi/services/website-backend/app/dj_guest_email.py` | The DJ emails: a new request (to Tyler), approved, and a password reset link (to them) |
 | `pi/services/website-backend/app/dj_password_reset.py` | Password reset links: signed, one hour, spent once the password changes |
 | `pi/services/website-backend/scripts/create_dj_guest.py` | Makes a DJ by hand, resets its password, sets its stream password, turns it off or on |
-| `website/components/opium-den/GuestBooth.tsx` | The DJ booth (`/opium-den/live/booth`): login, on air or not, stream setup, alerts, profile, their sets |
-| `website/components/opium-den/GuestEntry.tsx` | The DJ page before login: log in, ask to join, or where a waiting request stands |
+| `website/components/opium-den/GuestBooth.tsx` | The DJ booth (`/opium-den/live/booth`): login, setup checklist, on air or not, alerts, profile, their sets |
+| `website/components/opium-den/GuestEntry.tsx` | The DJ page before login: log in or make an account |
 | `website/app/opium-den/live/booth/guide` | The setup guide DJs follow |
 | `website/components/opium-den/DjProfile.tsx` | A DJ's public page (`/opium-den/live/dj?name=`) |
 | `website/app/admin/DjGuestsPanel.tsx` | Approving requests and managing DJs, on the DJ admin page |
@@ -168,16 +168,18 @@ docker exec -it website-backend-api python scripts/create_dj_guest.py --admin --
 
 ### How someone becomes one
 
-1. **They ask.** There's one link to send a DJ: `/opium-den/live/booth`, also linked from
-   the live section's DJs bit. It's log in or ask to join (`?join` opens on asking; a
-   login that doesn't work offers asking with that handle). Asking takes a DJ name, a handle
-   (their login, their page's address and their stream's mount), email, password and a
-   note. It's a `dj_guests` row that's off and waiting. If `DJ_GUEST_REQUEST_EMAIL` is set in
-   the backend's `.env`, Tyler gets an email about it. Logging in while it waits shows them
-   where it stands instead of an error.
-2. **Tyler approves.** DJ admin page (`/opium-den/live/admin`), DJs: Approve. Their login goes on, their
+1. **They make an account.** There's one link to send a DJ: `/opium-den/live/booth`, also
+   linked from the live section's DJs bit. It's log in or make an account (`?join` opens on
+   making one; a login that doesn't work offers making one with that handle). It takes a DJ
+   name, a handle (their login, their page's address and their stream's mount), email,
+   password and a note. It's a `dj_guests` row that's off and waiting. If
+   `DJ_GUEST_REQUEST_EMAIL` is set in the backend's `.env`, Tyler gets an email about it.
+   They're logged straight in, but until they're approved the login only opens their own
+   profile and setup ticks: no invite, no stream password, nothing public, and their photo
+   only loads with a key their booth has.
+2. **Tyler approves.** DJ admin page (`/opium-den/live/admin`), DJs: Approve. They're on, their
    stream password is made, and they get an email with their booth, the setup guide and the
-   Tailscale invite.
+   Tailscale invite. Turning one down deletes the account, and its login stops working.
 3. **The Tailscale invite is the same for everyone**: one reusable fart-pi share link, set
    once as `DJ_GUEST_TAILSCALE_INVITE_URL` in the backend's `.env` (Tailscale admin console,
    Machines, fart-pi, Share, copy a reusable invite link; then `docker compose up -d`). It's
@@ -186,10 +188,13 @@ docker exec -it website-backend-api python scripts/create_dj_guest.py --admin --
    30 days and a reusable one takes up to 1,000 accepts; make a new one and swap it in when
    it stops working. Port 8010 is open to everyone fart-pi's shared with (the
    `autogroup:shared` rule, `pi/docs/services/tailscale.md#acls`), so there's no per-DJ ACL.
-4. **They follow the guide** (`/opium-den/live/booth/guide`): accept the invite, get their
-   master into butt, and copy butt's settings out of their booth ("Your stream": address,
-   port, their mount and stream password). It's Tyler's laptop setup below in other words,
-   with Mac steps too.
+4. **They work through their booth's Setup tab**: install Tailscale, accept the invite, get
+   their master into butt, and copy butt's settings (address, port, their mount and stream
+   password). Only the invite and the settings need approval. It ticks the settings itself
+   once icecast lets their butt in (`first_connected_at`), since that proves Tailscale and the
+   settings work; what it can't see they tick by hand (`setup_done`). Both columns came with
+   the `m0010` migration. The guide (`/opium-den/live/booth/guide`) has the same
+   instructions plus fixes. It's Tyler's laptop setup below in other words, with Mac steps too.
 5. **They play something.** Their booth flips to "You're on air", the live section says
    they're on the decks, and once they stop for a minute the set's on their page.
 
@@ -211,14 +216,21 @@ Nothing about a DJ touches `dj-stream/.env` or needs a container rebuilt.
 - **Several at once**: someone else being on doesn't stop a DJ going live: they get their
   own room next to the other one (Live rooms above). Their booth says who else is on. If
   butt drops and reconnects between two polls, that's two sets in the same room.
-- **Their booth** (`/opium-den/live/booth`), in four tabs: Go live (on air or not, and who
-  else is; the live set's cover and alert; their stream setup: Tailscale invite, butt settings,
-  show or renew the stream password), their sets to title, describe, cover, make private or
+- **Their booth** (`/opium-den/live/booth`), in tabs: Setup (the checklist, with the Tailscale
+  invite, butt settings, and show or renew the stream password), Go live (on air or not, and
+  who else is; the live set's cover and alert), their sets to title, describe, cover, make private or
   delete, their page (name, bio, photo, links), and their account (email, login password).
   Website side: `website/docs/OPIUM_DEN.md#djs`. The middle part is the DJ admin
   page's pieces, limited to theirs.
+- **Playing together** (a b2b off one DJ's decks): whoever's stream it is adds the other DJs
+  to the set, from their booth while it's on ("On air now", Played with) or any time after
+  (Your sets); Tyler can on any set, from the DJ admin page. The set then names everyone
+  ("Tyler b2b Tracepoint") and is on all their pages. It stays the streaming DJ's: the
+  added ones can't edit or delete it, but can take themselves off from their own booth.
+  It's per set, so if butt drops and reconnects the new set needs them added again. Kept
+  in `dj_set_co_djs`. Details: `pi/docs/api.md#dj-stream`.
 - **Private sets**: "Make private" on one of their sets takes it out of the past sets and
-  their page, and its page, audio and cover stop working for anyone but them and Tyler
+  its DJs' pages, and its page, audio and cover stop working for anyone but its DJs and Tyler
   (the DJ admin page still lists it, marked Private). "Make public" puts it back. It's a
   flag on the set (`dj_sets.is_private`, added by the `m0006` migration); the file stays
   where it is. Details: `pi/docs/api.md#dj-stream`.

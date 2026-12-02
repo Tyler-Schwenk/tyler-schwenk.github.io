@@ -20,7 +20,7 @@ The opium den is the music section. It has two parts sharing one layout and look
     those emails' unsubscribe links land.
   - `/opium-den/live/dj?name=<handle>`: a DJ's page: their photo, bio, links and sets.
   - `/opium-den/live/booth`: the DJ booth, where DJs log in (Tyler with the admin login).
-    `?join` opens it on asking to be one, and `/guide` is the setup guide.
+    `?join` opens it on making an account, and `/guide` is the setup guide.
   - `/opium-den/live/guest` (with `/guide` and `/join`) and `/guest-dj` are where the booth
     used to be. They forward to the booth (`MovedPage`), keeping `?join` and `#step-n`.
   - `/opium-den/live/admin`: Tyler's DJ admin (sets, alerts, DJs, chat, room
@@ -100,8 +100,14 @@ name:
 - their bio shows under "about this set" on their sets' pages, after the description,
   with their name in front
 
+A set can have **several DJs** (a b2b off one pair of decks): its own `dj`, plus `co_djs`
+added from the booth. Everywhere above names them all, its own DJ first (`djByline`:
+"Tyler b2b Tracepoint"; `DjLinks` where each name links), shows each one's bio, and stands
+in with its own DJ's photo. It's on every one of their pages, where it's named even
+though the other sets there aren't.
+
 Between the live monitors and the past sets, "DJs" (`GuestDjsSection`, in `DjBooth`) lists every approved DJ who's on, Tyler too, each
-linking to their page, with the way in for new ones: "Ask to join or log in" (the booth)
+linking to their page, with the way in for new ones: "Make a DJ account or log in" (the booth)
 and the setup guide.
 
 - **Header**: an "Opium Den" back link, "Live from the den." and a line on what it is.
@@ -130,7 +136,7 @@ and the setup guide.
   instead.
 - **Past sets** (`SetList`, `SetTrace`): under the heading, once more than one DJ has a set,
   a row of pills to filter by DJ (`DjFilter`): "All" and each DJ who's played one, most sets
-  first, each with its count. Sets with no DJ only show under All. Picking one narrows the
+  first, each with its count (a set with several DJs counts for each). Sets with no DJ only show under All. Picking one narrows the
   list and the stats to theirs; the waveforms keep the whole list's scale, so rows don't
   jump. It's just this page view's state, not in the url (a DJ's own page is the link to
   send). A DJ whose last set goes drops it back to All. Then three stats (how many sets, how
@@ -300,13 +306,9 @@ The backend side (`/dj/chat`, limits, moderation) is in
 How someone becomes a DJ, and what's on the server side, is in
 `pi/docs/services/dj-stream.md#djs`.
 
-The booth and the guide show the **onboarding track** (`GuestOnboardingTrack`): the five
-stages from asking to a first set (ask to join, Tyler lets you in, join the network, set up
-butt, play), as numbered stops on a line, across on wider screens and down on phones (or
-always down, `vertical`, as the way in's sidebar). Each
-says whose turn it is ("you" or "Tyler") and links to its step in the guide (`#step-n`).
-Given a `current` stage, earlier ones show done and that one's marked "you're here" or
-"waiting on Tyler"; without one it's a plain overview. The stages are `ONBOARDING_STAGES`.
+Anyone can make an account; Tyler approves it. Setting up to stream happens after that, as
+a checklist in their booth, and the parts that don't need approval can be done while they
+wait.
 
 The pages:
 
@@ -315,20 +317,19 @@ The pages:
   BlackHole, other software), butt's settings, checking it works, what they can do while on,
   and troubleshooting. It's generic: their own stream password and Tailscale invite are in
   their booth, which it points to. The server address and port come from `DJ_STREAM_SERVER`
-  in `djApi.ts`. The track sits under the intro as an overview, and its steps carry
-  `#step-n` ids for the track's links.
+  in `djApi.ts`. The instructions are `DjSetupSteps.tsx`, shared with the booth's checklist.
+  Its steps carry `#step-n` ids to link to.
 - **The booth** (`/opium-den/live/booth`, `GuestBooth`), the one link to send a DJ.
   Signed in as the admin (the `/admin` login, `adminToken`), it's Tyler's own booth: his
   DJ profile is the admin account's, so there's no second login. It's the same booth as
-  everyone's, with a "DJ admin" link, no password form (his is the admin's), no onboarding,
+  everyone's, with a "DJ admin" link, no password form (his is the admin's), no Setup tab,
   and "Your stream" saying he streams to `/live` (`is_admin_dj`). The admin login wins if
   both are stored. Every page of it is headed "DJ booth." under links back to the live
   section and to the guide.
 
   Logged out, it's the way in (`GuestEntry`): a line on what it is, then two tabs, "Log in"
-  and "Ask to join", with the form under them and "How it works" (the track, always one
-  column) beside it on desktop, under it on phones. The tab is in the url (`?join` is ask to
-  join, `BOOTH_JOIN_PATH`), so a refresh, the back button or a shared link keeps it. If a
+  and "Make an account". The tab is in the url (`?join` is making an
+  account, `BOOTH_JOIN_PATH`), so a refresh, the back button or a shared link keeps it. If a
   login ran out while the booth was open (a `401` from any request), it lands back here
   saying so. A reset email's link (`?reset=<token>`, `BOOTH_RESET_PARAM`) opens "Set a new
   password." in place of the tabs, logged in or not (`ResetPasswordPanel`): the new one
@@ -340,42 +341,57 @@ The pages:
     (`PasswordInput`) and a "Forgot your password?" that opens asking for a reset link under
     the form (`ResetLinkRequest`): their handle or email, then "check your email", the same
     whether or not anyone matched. A wrong handle or password shows the backend's
-    message and "Ask to join as <handle>". A request that's still waiting (a `403` whose
-    `detail.state` is `waiting`) shows where it stands instead, with the track on Tyler.
-  - **Ask to join** (`GuestJoinForm`): DJ name, handle, email, password and an optional
+    message and "Make an account as <handle>". A waiting account logs in like any other.
+  - **Make an account** (`GuestJoinForm`): DJ name, handle, email, password and an optional
     note for Tyler. The handle follows the name (lowercased, dashes for anything else) until
     they type their own, with the page address it makes shown under it. Its shape is
     checked as they type; the other fields once they've left them, and everything when they
     send, which jumps to the first wrong field. The button's never greyed out for a wrong
     field: it says what's wrong instead. A taken handle (`409`) comes back as the handle's
-    error. Once sent it says what happens next (Tyler approves, they get an email, then log
-    in with their handle), with the guide and the way back to logging in. The track moves
-    from "ask to join" to Tyler.
+    error. It answers with their login, so they land straight in their booth.
 
   Logged in, it's their booth. Under the heading, who they are: photo (or their initial),
   name, `@handle`, a blinking "On air" while their set's live, and links to their page, the
-  DJ admin (Tyler) and Log out. Then the onboarding track until they've played
-  (`BoothOnboarding`): on Tyler while the shared Tailscale invite isn't set, then on joining
-  the network with a note on what's left (the booth can't see whether Tailscale and butt are
-  set up). It goes once they've a set or are on air. Then four tabs (`?tab=` in the url, the
-  first tab without one). All four stay mounted while hidden, so an unsaved edit on one
+  DJ admin (Tyler) and Log out. **While they're waiting on Tyler** a banner says so, there are
+  only Setup, Your page and Account, nothing of theirs is public (the links to their page are
+  hidden), and their photo loads with its `photo_key` (`djOwnPhotoUrl`). Then the tabs
+  (`?tab=` in the url, the first tab without one): Setup comes first until they've a set of
+  their own, and sits before Account after that. Until then the booth also reloads their
+  profile and sets every 10 s, so being approved, butt connecting and the set landing show up
+  on their own. All of them stay mounted while hidden, so an unsaved edit on one
   survives flipping to another. The cards are the DJ admin page's, in the den's look
   (`UiLookProvider value="den"`, see `website/docs/ADMIN.md`):
-  - **Go live**: whether they're on air (with a link to their own room), others are (they
-    can go on too, in a room of their own), or nobody is; while they're on air the "On air now" card for the live set's cover; live
-    alerts (`GuestAlertsPanel`: how many it'll go to, and the form, usable only while
-    they're on air, once per set, which the backend enforces), shown once they've played;
-    and "Your stream setup" (`GuestStreamCard`): the shared Tailscale invite (or that it's
-    coming), and butt's server settings, each with its own copy button that says "Copied"
-    for a moment: address, port, their mount, their stream password (dotted out with its
-    own Show) and user. "New stream password" asks in place first, since butt stops
+  - **Setup** (`GuestSetup`, not Tyler's): the checklist, each item opening to its own
+    instructions. What's done, locked and next is worked out in `djSetup.ts`.
+
+    | Item | Opens | Ticked |
+    |---|---|---|
+    | Fill in your page (optional) | right away | by the booth: a photo or a bio |
+    | Install Tailscale | right away | by hand, or butt connecting |
+    | Get your sound into butt | right away | by hand, or having played |
+    | Accept the Tailscale invite | once approved | by hand, or butt connecting |
+    | Put your settings in butt | once approved | by the booth: butt connected |
+    | Play your first set | once butt's connected | by the booth: on air, or a set of their own |
+
+    Hand ticks are kept on their account (`PUT /dj/guests/me/setup`), so they carry between
+    phone and laptop. Butt having connected is `first_connected_at`, and having played counts
+    as connected. The settings (`GuestButtSettings`) each have a copy button that says
+    "Copied" for a moment: address, port, their mount, their stream password (dotted out with
+    its own Show) and user. "New stream password" asks in place first, since butt stops
     connecting until the new one's pasted in.
+  - **Go live**: whether they're on air (with a link to their own room), others are (they
+    can go on too, in a room of their own), or nobody is; while they're on air the "On air now" card for the live set's cover and who else is playing
+    (in someone else's set they've been added to, it says so and has "Take me off"); live
+    alerts (`GuestAlertsPanel`: how many it'll go to, and the form, usable only while
+    they're on air, once per set, which the backend enforces), shown once they've played.
   - **Your sets** (with how many): the DJ admin page's set cards (see
     `website/docs/ADMIN.md#dj-admin`). The list comes from `GET /dj/sets` with their login,
     so it has their private sets too; a private set's audio and cover add its `access_key`
     as `?key=` (`djSetAudioUrl`, `djSetImageUrl`), since an `<audio>` or `<img>` can't send
     a login. Private sets never reach the public pages: the live
     section and their page don't get them.
+    A set someone else added them to is here too, counted, as a smaller card
+    (`JoinedSetCard`): who played it, a player and "Take me off".
   - **Your page** (`GuestProfileCard`), everything on it public: the photo, a round tile
     you tap (or drop an image on) to change (`CoverPicker`), which saves as soon as it's
     picked, with Remove beside it, then DJ name, a bit about them (with a counter near the limit) and
@@ -394,8 +410,8 @@ The pages:
   (`pi/docs/api.md#dj-stream`). Kept out of search engines. The player bar stays on, like
   the rest of the den.
 - **A DJ's page** (`/opium-den/live/dj?name=<handle>`, `DjProfile`): their photo, name,
-  bio and links, then their sets as the live section's to-scale list ("Sets", without the
-  DJ's name on each), playing through the shared player. It reads the handle on the client
+  bio and links, then their sets, the ones they were added to too, as the live section's to-scale list ("Sets", without the
+  DJ's name on each unless several played it), playing through the shared player. It reads the handle on the client
   and polls once a minute, so new DJs and sets need no rebuild.
 
 ## Live Alerts
@@ -578,14 +594,17 @@ along the bottom of every other page.
 | `website/components/opium-den/AlertSignup.tsx` | The live alerts signup: a link that opens an email box |
 | `website/components/opium-den/AlertsLanding.tsx` | The alerts page: unsubscribes from an email's link, or the signup |
 | `website/components/opium-den/DjLink.tsx` | A DJ's name linking to their page, for bylines |
+| `website/components/opium-den/DjLinks.tsx` | Everyone on a set or stream, each name linked, "b2b" between |
 | `website/components/opium-den/DjProfile.tsx` | A DJ's page: header, links and their sets |
 | `website/components/opium-den/GuestDjsSection.tsx` | The live section's DJ list and the way in for DJs |
-| `website/components/opium-den/GuestEntry.tsx` | The booth logged out: log in or ask to join tabs (in the url), the track beside them, and a waiting request |
-| `website/components/opium-den/GuestJoinForm.tsx` | The join form, and what happens next once it's sent |
-| `website/components/opium-den/GuestOnboardingTrack.tsx` | The onboarding track on the booth's way in, the booth and the guide (`ONBOARDING_STAGES`); across, or always one column |
+| `website/components/opium-den/GuestEntry.tsx` | The booth logged out: log in or make an account tabs (in the url) |
+| `website/components/opium-den/GuestJoinForm.tsx` | Making an account, which logs them in |
+| `website/components/opium-den/GuestSetup.tsx` | The booth's "Setup": the checklist |
+| `website/components/opium-den/djSetup.ts` | What's on the setup checklist, done, locked and next (tested in `djSetup.test.ts`) |
+| `website/components/opium-den/DjSetupSteps.tsx` | The setup instructions the checklist and the guide share |
 | `website/components/opium-den/DenForm.tsx` | Den-styled form pieces for the booth: `DEN_INPUT_CLASS`, `DenField` (with its error, `fieldErrorProps`), `PasswordInput`, `CharCount`, `DenButton`, and the tab bar (`DenTabs`, `tabPanelProps`) |
-| `website/components/opium-den/GuestBooth.tsx` | The booth: the way in or their booth, the header and who's logged in, the onboarding, and the four tabs |
-| `website/components/opium-den/GuestStreamCard.tsx` | The booth's "Your stream setup": Tailscale invite and butt's settings |
+| `website/components/opium-den/GuestBooth.tsx` | The booth: the way in or their booth, the header and who's logged in, the waiting banner, and the tabs |
+| `website/components/opium-den/GuestButtSettings.tsx` | The checklist's butt server settings, and renewing the stream password |
 | `website/components/opium-den/GuestProfileCard.tsx` | The booth's "Your page": photo, name, bio, links |
 | `website/components/opium-den/GuestAccountCard.tsx` | The booth's "Account": handle, email, login password (with emailing a reset link), log out |
 | `website/components/opium-den/GuestPasswordReset.tsx` | Asking for a password reset link (`ResetLinkRequest`) and setting a new password from one (`ResetPasswordPanel`) |

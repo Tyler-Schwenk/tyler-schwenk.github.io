@@ -9,8 +9,8 @@ import { Badge, Button, Card, FlashMessage, Muted, Toolbar, useFlash } from "./u
 
 /**
  * Guest DJs on the DJ admin page. Requests from the site's guest dj page wait at the top:
- * approve one and their login goes on, their stream password's made, and they get an
- * email with the shared Tailscale invite; or turn it down, which deletes it. Below are the
+ * approve one and they're on, their stream password's made, and they get an
+ * email with the shared Tailscale invite (until then they can only fill in their profile); or turn it down, which deletes it. Below are the
  * approved guests: their login on or off (off stops their stream connecting too), and a
  * new login password for one who forgot theirs. The invite is one reusable link for
  * everyone, set in the backend's .env (DJ_GUEST_TAILSCALE_INVITE_URL). See
@@ -196,7 +196,7 @@ export default function DjGuestsPanel() {
       </Toolbar>
       <FlashMessage flash={flash} />
       {!guests.data && <Muted>{guests.error ?? "Loading..."}</Muted>}
-      {guests.data && guests.data.length > 0 && guests.data[0].tailscale_invite_url === null && (
+      {approved.length > 0 && approved[0].tailscale_invite_url === null && (
         <p className="mb-2 border border-den-accent p-2 text-xs text-den-accent-soft">
           No Tailscale invite set, so approved djs can&apos;t reach the stream yet. In the Tailscale console, share
           fart-pi with a reusable invite link and put it in the backend&apos;s .env as DJ_GUEST_TAILSCALE_INVITE_URL.

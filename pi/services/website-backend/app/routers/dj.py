@@ -15,11 +15,13 @@ chatted), and can have a cover
 image, uploaded while it's still recording or any time after. A dj's sets (and the
 live status while they're on) say who played them. Reads are public; renaming, deleting,
 setting cover images and making a set private are for the admin, or a dj on their
-own sets.
+own sets. They can also add other djs who played it with them (a b2b off one pair of
+decks), live or after: the set then names them too and is on their pages, but stays its
+own dj's to change. A dj who's been added can take themselves off.
 
 A dj can make one of their finished sets private: then it's left out of every
-public list and its reads 404 for anyone but them and the admin. Those two get it with
-their login, plus its access_key, which opens its audio and cover as ?key= (an <audio>
+public list and its reads 404 for anyone but them, the djs added to it and the admin. They
+get it with their login, plus its access_key, which opens its audio and cover as ?key= (an <audio>
 or <img> can't send a login).
 """
 
@@ -45,12 +47,14 @@ from app.dj_stream import (
 from app.dj_waveform import WaveformError, get_waveform, waveform_path
 from app.file_streaming import ranged_file_response
 from app.image_utils import store_photo
+from app.kiln_firings import utc_now_naive
 from app.models import (
     DjChatMessage,
     DjGuest,
     DjRoomVisit,
     DjRoomVisitPhoto,
     DjSet,
+    DjSetCoDj,
     DjSetGuest,
     DjSetImage,
 )
@@ -304,7 +308,7 @@ def get_any_set(db: Session, set_id: int) -> DjSet:
 def can_see(dj_set: DjSet, actor: DjActor | None, key: str | None) -> bool:
     """
     Whether someone can see a set. Public ones and one still recording (it's live for
-    everyone) anybody can; a private one only its dj, the admin, or whoever has its
+    everyone) anybody can; a private one only its djs, the admin, or whoever has its
     access key.
 
     Args:
@@ -317,7 +321,7 @@ def can_see(dj_set: DjSet, actor: DjActor | None, key: str | None) -> bool:
     """
     if not dj_set.is_private or dj_set.ended_at is None:
         return True
-    if actor is not None and (actor.is_admin or (dj_set.dj is not None and dj_set.dj.id == actor.guest.id)):
+    if actor is not None and (actor.is_admin or dj_set.is_played_by(actor.guest)):
         return True
     # bytes, since compare_digest won't take a str with non-ascii characters in it
     return key is not None and hmac.compare_digest(key.encode(), dj_set_access_key(dj_set.id).encode())
@@ -364,7 +368,7 @@ def get_visible_set(db: Session, set_id: int, actor: DjActor | None, key: str | 
 def live_stream_status(db: Session, stream: LiveStream) -> DjLiveStream:
     """
     A live stream's status with what the watcher doesn't keep filled in: its recording
-    set's cover image and the dj on air.
+    set's cover image, the dj on air and the djs playing with them.
 
     Args:
         db: Database session.
@@ -378,6 +382,8 @@ def live_stream_status(db: Session, stream: LiveStream) -> DjLiveStream:
     stream_status.image_id = recording.image_id if recording is not None else None
     guest = db.get(DjGuest, stream.guest_id) if stream.guest_id is not None else None
     stream_status.dj = DjGuestPublic.model_validate(guest) if guest is not None else None
+    co_djs = recording.co_djs if recording is not None else []
+    stream_status.co_djs = [DjGuestPublic.model_validate(co_dj) for co_dj in co_djs]
     return stream_status
 
 
@@ -393,7 +399,8 @@ def get_stream_status(db: Session = Depends(get_db)) -> DjStreamStatus:
     Returns:
         DjStreamStatus: whether anyone's live, how many are listening through /dj/live in
             all, and each live stream: its room, since when, its listeners, the set being
-            recorded with its cover image's id, and the dj on (null if it has none).
+            recorded with its cover image's id, the dj on (null if it has none), and the
+            djs playing with them.
     """
     return DjStreamStatus(
         live=watcher.live,
@@ -535,7 +542,8 @@ async def relay_stream(
 def list_sets(actor: DjActor | None = Depends(optional_dj_actor), db: Session = Depends(get_db)) -> list[DjSet]:
     """
     Every finished set, newest first. One still recording isn't listed until it's done.
-    Private sets are left out, except for the admin (all of them) and a dj (their own).
+    Private sets are left out, except for the admin (all of them) and a dj (the ones
+    they played, their own or added to).
 
     Args:
         actor: The admin or a dj, from an optional login; None for the public.
@@ -549,7 +557,11 @@ def list_sets(actor: DjActor | None = Depends(optional_dj_actor), db: Session = 
         query = query.filter(DjSet.is_private.is_(False))
     elif not actor.is_admin:
         query = query.outerjoin(DjSetGuest, DjSetGuest.set_id == DjSet.id).filter(
-            or_(DjSet.is_private.is_(False), DjSetGuest.guest_id == actor.guest.id)
+            or_(
+                DjSet.is_private.is_(False),
+                DjSetGuest.guest_id == actor.guest.id,
+                DjSet.co_dj_links.any(DjSetCoDj.guest_id == actor.guest.id),
+            )
         )
     return query.order_by(DjSet.started_at.desc()).all()
 
@@ -833,6 +845,89 @@ def delete_set(
     db.delete(dj_set)
     db.commit()
     logger.info(f"dj sets: deleted set {set_id} ({path.name})")
+
+
+@router.put("/sets/{set_id}/djs/{guest_id}", response_model=list[DjGuestPublic])
+def add_co_dj(
+    set_id: int,
+    guest_id: int,
+    actor: DjActor = Depends(require_dj_or_admin),
+    db: Session = Depends(get_db),
+) -> list[DjGuest]:
+    """
+    Adds another dj to a set (the admin, or a dj on their own set), so it names them and is
+    on their page too. Works while the set's still recording. Does nothing if they're on it
+    already.
+
+    Args:
+        set_id: The set's id.
+        guest_id: The dj to add.
+        actor: Who's asking.
+        db: Database session.
+
+    Returns:
+        list[DjGuest]: Every dj added to the set, in the order they were.
+
+    Raises:
+        HTTPException: 401 without a valid token, 403 if it's not their set, 404 if there's
+            no such set or no such dj on the site, 409 if the set has no dj to add one to,
+            or they're its own dj.
+    """
+    dj_set = get_any_set(db, set_id)
+    check_can_edit(actor, dj_set)
+    if dj_set.dj is None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"dj set {set_id} has no dj of its own to add one to -- claim it with scripts/create_dj_guest.py --admin first",
+        )
+    co_dj = db.get(DjGuest, guest_id)
+    if co_dj is None or co_dj.approved_at is None or not co_dj.is_active:
+        raise HTTPException(status_code=404, detail=f"no dj {guest_id} to add -- reload the page and pick again")
+    if co_dj.id == dj_set.dj.id:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"it's already {co_dj.name}'s set -- pick someone else")
+    if not dj_set.is_played_by(co_dj):
+        dj_set.co_dj_links.append(DjSetCoDj(guest_id=co_dj.id, added_at=utc_now_naive()))
+        db.commit()
+        db.refresh(dj_set)
+        logger.info(f"dj sets: added {co_dj.username} to set {set_id}")
+    return dj_set.co_djs
+
+
+@router.delete("/sets/{set_id}/djs/{guest_id}", response_model=list[DjGuestPublic])
+def remove_co_dj(
+    set_id: int,
+    guest_id: int,
+    actor: DjActor = Depends(require_dj_or_admin),
+    db: Session = Depends(get_db),
+) -> list[DjGuest]:
+    """
+    Takes an added dj off a set: the admin, the set's own dj, or the added dj themselves.
+    Does nothing if they're not on it.
+
+    Args:
+        set_id: The set's id.
+        guest_id: The dj to take off.
+        actor: Who's asking.
+        db: Database session.
+
+    Returns:
+        list[DjGuest]: The djs still added to the set, in the order they were.
+
+    Raises:
+        HTTPException: 401 without a valid token, 403 if it's neither their set nor
+            themselves, 404 if there's no such set.
+    """
+    dj_set = get_any_set(db, set_id)
+    removing_self = actor.guest is not None and dj_set.is_played_by(actor.guest) and actor.guest.id == guest_id
+    if not removing_self:
+        check_can_edit(actor, dj_set)
+    link = next((link for link in dj_set.co_dj_links if link.guest_id == guest_id), None)
+    if link is not None:
+        dj_set.co_dj_links.remove(link)
+        db.commit()
+        db.refresh(dj_set)
+        logger.info(f"dj sets: took dj {guest_id} off set {set_id}")
+    return dj_set.co_djs
 
 
 @router.put("/sets/{set_id}/image", response_model=DjSetImageRead)

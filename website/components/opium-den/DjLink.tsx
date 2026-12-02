@@ -2,7 +2,7 @@ import Link from "next/link";
 import { djProfilePath, type DjGuest } from "@/app/opium-den/djApi";
 
 /**
- * a guest dj's name, linking to their public page. used in the den's bylines (the live
+ * a guest dj's name, linking to their public page. used in the den's bylines (DjLinks: the live
  * monitor, the set list, a set's page), so anyone can click through to who's playing.
  *
  * @param {object} props

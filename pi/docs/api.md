@@ -24,7 +24,7 @@ Four kinds of credential. Every token below is a JWT signed with `JWT_SECRET`, s
 |---|---|---|---|
 | Admin (Tyler) | `POST /auth/login`, form fields `username` (the email) and `password` | no `scope` | everything; on the DJ endpoints it's also Tyler's own DJ profile (the one linked to the admin account) |
 | Kiln editor (Jude) | `POST /kiln/auth/login` | `scope: kiln`, `sub: kiln-editor:<username>` | the kiln journal's write endpoints, and reads that include private notes and photos |
-| DJ | `POST /dj/guests/login`, once Tyler's approved their request | `scope: dj`, `sub: dj-guest:<id>` | their own profile, their own sets, live alerts while they're on air |
+| DJ | `POST /dj/guests/login`, or `POST /dj/guests/signup` | `scope: dj`, `sub: dj-guest:<id>` | their own profile, their own sets, live alerts while they're on air; only their own profile and setup until Tyler approves them (`require_dj_profile`) |
 | Device token | a shared secret in the backend's `.env`, sent in a header (table below) | none | one machine-to-backend endpoint group each |
 
 - There's one admin account and no registration or `/auth/me` endpoint. Make or reset it with
@@ -377,19 +377,31 @@ times are naive UTC. Operations side: `pi/docs/services/dj-stream.md`; the page:
 **Who can change a set.** The admin (any set) and a DJ (their own). A DJ gets `403`
 on someone else's set.
 
+**Several DJs on one set** (a b2b off one pair of decks). A set has its own `dj`, whose
+stream it was on, and `co_djs`, the DJs added to it, in the order they were (the public
+shape, empty for none; kept in `dj_set_co_djs`).
+- `PUT /dj/sets/{id}/djs/{dj_id}` adds one, `DELETE` takes one off. Both answer with the
+  set's `co_djs`, work while it's still recording, and change nothing if they're already
+  on (or off) it.
+- Adding is for whoever can change the set. `404` for a DJ who isn't approved and on, `409`
+  for the set's own DJ or a set with no DJ. Taking off is for them too, and the added DJ
+  can take themselves off; `403` for anyone else.
+- An added DJ has the set on their public page and sees it when it's private, but can't
+  change it. Live alerts are still the set's own DJ's, to their followers.
+
 **Private sets.** A DJ can make one of their finished sets private (`PATCH /dj/sets/{id}`
 with `{"is_private": true}`, `false` to undo). A set with no DJ can't be (`409`). A private
-set is left out of `GET /dj/sets` and the DJ's public page, and every read of it
+set is left out of `GET /dj/sets` and its DJs' public pages, and every read of it
 (`GET /dj/sets/{id}`, `/audio`, `/waveform`, `/chat`, `/people`, `/image`) is `404`, as if
 it didn't exist, unless the request comes from:
-- its DJ or the admin, logged in (an optional `Authorization` header on those reads;
+- one of its DJs (added ones too) or the admin, logged in (an optional `Authorization` header on those reads;
   a bad or expired token just means the public view), or
 - `?key=<access_key>`, for an `<audio>` or `<img>` that can't send a login. `access_key` is
   an HMAC-SHA256 of the set's id with `JWT_SECRET` (`dj_set_access_key` in
   `app/models/dj.py`), so it can't be guessed and changes if the secret does. It's on a set
-  (null when public) only in answers to the DJ or the admin.
+  (null when public) only in answers to its DJs or the admin.
 
-`GET /dj/sets` with the DJ's login lists the public sets plus their own private ones; with
+`GET /dj/sets` with the DJ's login lists the public sets plus the private ones they played; with
 the admin's, every set. A set still recording is live for everyone, so private only counts
 once it ends. A private set's cover is sent `Cache-Control: private, no-store` so Cloudflare
 never keeps it.
@@ -399,7 +411,8 @@ never keeps it.
   on), `listeners` (every room together), and `streams`, one per live room, the earliest to go
   live first. Each has `room`; `started_at`, when butt connected; `listeners`; `set_id` and
   `image_id`, the set being recorded and its cover (null for the moment before it starts
-  recording); and `dj`, the DJ on air (Tyler's profile for `/live`), null without one.
+  recording); `dj`, the DJ on air (Tyler's profile for `/live`), null without one; and
+  `co_djs`, the DJs added to the set being recorded.
 - `GET /dj/live?room=<room>&listener=<id>&name=<name>&avatar=<n>` (or `&photo=<id>` for a
   picture) is the endless `audio/mpeg` stream of that room's mount. Only for someone in that
   room, and the url is what brings them in: `listener` is the sha256 hex of the browser's chat
@@ -418,7 +431,7 @@ never keeps it.
 - `GET /dj/sets` lists finished sets only, newest first (public ones only, unless logged in;
   see Private sets). `title` and `description` are null until set; without a title the site
   shows the date. Max 200 and 5000 characters, blank or null clears. Each set has
-  `is_private` and `access_key`.
+  `dj`, `co_djs`, `is_private` and `access_key`.
 - `GET /dj/sets/{id}/audio` is the mp3 with `Range` support (`206`, `416` for a bad range).
 - `GET /dj/sets/{id}/waveform` is about 1000 RMS peaks (`WAVEFORM_BUCKETS`), computed by
   ffmpeg when the set finishes and cached as `<set>.waveform.json` beside the mp3. A set
@@ -457,24 +470,30 @@ up end to end: `pi/docs/services/dj-stream.md#djs`.
   `409` for it, `GET /dj/guests` (the admin's list) leaves it out, and `/me` has
   `is_admin_dj: true`.
 
-- **Asking to join.** `POST /dj/guests/signup` (public, `204`) with `name` (1 to 40, one
+- **Making an account.** `POST /dj/guests/signup` (public, `201` with `access_token` and
+  `token_type`, like the login) with `name` (1 to 40, one
   line), `handle` (2 to 30, lowercase letters, digits and dashes, no dash at either end; it's
   lowercased), `email`, `password` (8 to 128) and an optional `note` (max 1000). The handle
   becomes their username and mount. `409` if the handle is someone's username or mount, or
   Tyler's (`live`). The row is made with `is_active` off and no `approved_at`, and
   `DJ_GUEST_REQUEST_EMAIL` gets an email about it when that's set.
+- **Waiting on Tyler.** Until they're approved, their token opens `GET` and `PATCH /me`,
+  `/me/setup`, `/me/password` and `/me/photo`; every other DJ endpoint is `403`.
+  `tailscale_invite_url` and `stream_password` are null, they've no public page, and their
+  photo is `404` without `?key=<photo_key>` (an hmac, in their own `/me` only). DJ tokens carry
+  `iat`, and one older than the account it names is `401`: turning someone down deletes their
+  row, and SQLite reuses its id for the next account.
 - **Approving** (admin). `GET /dj/guests` lists everyone (`DjGuestAdminRead`: email, note,
   on or off, `approved_at`, `has_stream_password`, and the shared `tailscale_invite_url`),
-  waiting requests first. `POST /dj/guests/{id}/approve` (no body) turns the login on,
+  waiting requests first. `POST /dj/guests/{id}/approve` (no body) turns them on,
   sets `approved_at`, makes a stream password (32 hex characters) and emails the DJ; `409`
   if already approved. `DELETE /dj/guests/{id}` turns a waiting request down (deletes it);
   `409` for an approved DJ, whose sets point at them. `PATCH /dj/guests/{id}` sets
   `is_active` (`409` turning on a waiting request).
   `POST /dj/guests/{id}/password` gives them a new random login password and returns it once.
 - **Logging in.** `POST /dj/guests/login`: username isn't case sensitive. `401` for a wrong
-  handle or password (it doesn't say which). `403` while their request is waiting, or if the
-  login is turned off; its `detail` is `{"state": "waiting" | "off", "message": ...}`, so the
-  site can show a waiting request where it stands.
+  handle or password (it doesn't say which), `403` if the login's been turned off. A waiting
+  account logs in too.
 - **Forgotten password.** `POST /dj/guests/password-reset` (public, `204`) with `login`
   (their handle, an `@` in front is fine, or their email; any case) emails a link to the
   booth with `?reset=<token>`. It answers `204` whether or not anyone matched, and only
@@ -488,12 +507,14 @@ up end to end: `pi/docs/services/dj-stream.md#djs`.
 - **Their profile.** `/dj/guests/me` is the public shape plus `username`, `mount`, `email`,
   `links`, `stream_password` and `tailscale_invite_url` (the one reusable fart-pi invite every
   DJ gets, `DJ_GUEST_TAILSCALE_INVITE_URL` in the backend's `.env`; null while it isn't
-  set). `403` for the admin, who has no
+  set or they're waiting), `is_waiting`, `setup_done`, `first_connected_at` and `photo_key`. `403` for the admin, who has no
   profile. `PATCH` changes only what's sent: name (max 40, not blank), bio (max 1000, line
   breaks kept), email (null clears), links (up to 6 `{label, url}`, label max 40, url max 500
   and made absolute like recipe links; an empty list clears).
 - `POST /dj/guests/me/stream-password` makes them a new stream password (the old one stops
   working on butt's next connect).
+- `PUT /dj/guests/me/setup` with `step` (`tailscale`, `sound` or `invite`) and `done` ticks one
+  of the by-hand steps of their booth's setup checklist on or off.
 - `PUT /dj/guests/me/password`: new password 8 to 128 characters, `403` if the current one is
   wrong. Tokens already issued keep working until they expire.
 - `PUT /dj/guests/me/photo` replaces their photo (max 40 MB); the site shows it on their page
@@ -501,13 +522,14 @@ up end to end: `pi/docs/services/dj-stream.md#djs`.
   `photo_id`.
 - **Public pages.** `GET /dj/guests/profiles` lists approved DJs who are on, by name.
   `GET /dj/guests/profiles/{handle}` is one DJ's page (`DjGuestProfile`: the public shape
-  plus `links` and their finished `sets`, newest first), still there once they're turned off;
+  plus `links` and the finished public `sets` they played, their own or added to, newest first), still there once they're turned off;
   `404` for a waiting request or no such handle. The public shape (`DjGuestPublic`, also on
   sets and `/dj/status`) is `id`, `name`, `handle`, `bio`, `photo_id`.
 - **Stream password check** (icecast's url auth). `POST /dj/guests/stream-auth`, form fields
   `mount` and `pass` (icecast also sends `action`, `user`, `ip`, `server`, `port`). Always
   `200`; it carries `icecast-auth-user: 1` only when the mount is an active DJ's and the
-  password is their stream password. Public on purpose: the passwords are random 128-bit
+  password is their stream password. The first time it does sets their `first_connected_at`.
+  Public on purpose: the passwords are random 128-bit
   values, so asking it is no better than guessing. `/live` never comes here.
 
 **Live room chat** (`app/routers/dj_chat.py`). Each live room has its own. Anonymous like the
