@@ -33,7 +33,14 @@ says so (a 503 with the reason) and the backend log has the details.
 | `overview` | `summary` (a paragraph), `good_to_know` (things any new dentist should know), `open_items` (still to do or watch) |
 | `providers` | Each dentist, practice or lab: `id`, `name`, `role`, optional `practice`, `address`, `phone`, `fax`, `email`, `website` |
 | `visits` | Each appointment: `date`, `provider` (an id), `kind` (`exam`, `procedure`, `follow-up`, `cleaning`, `consult`, `other`), `title`, `summary` (plain words), `clinical_notes` (the chart notes as written, newlines kept), `teeth`, `records` (ids of that day's files) |
-| `records` | Each file: `id` (lowercase letters, digits, dashes; used in its url), `file` (path under the folder, forward slashes), `title`, `category`, optional `date`, `provider`, `teeth`, `notes` |
+| `records` | Each file: `id` (lowercase letters, digits, dashes; used in its url), `file` (path under the folder, forward slashes), `title`, `category`, optional `date`, `provider`, `teeth`, `notes`, `private` |
+
+`private: true` is for paperwork that isn't about care: registration and health history
+forms, insurance claims and EOBs, front-desk visit forms (contact details and fees), office
+policies and consent forms. Only the admin sees those (in the page's Private tab); share
+links never get them, not even in the zip. Anything a dentist would want (notes, reports,
+charts, imaging, treatment plans, prescriptions, lab slips) stays shared. Duplicate copies
+an office sends twice are left out of the manifest altogether.
 
 Teeth are universal numbers as strings (`"24"`). Imaging is compared tooth by tooth, so tag
 every x-ray and photo with the teeth it shows.
@@ -75,6 +82,7 @@ and how many days it works (1-365, default 30). The link is
 `https://tyler-schwenk.com/dental#share=<token>`. The token is in the hash, so browsers never
 send it to a server or put it in a referrer.
 
+- A link sees everything except records marked `private`.
 - The token is shown once. Only its sha256 is stored (`dental_share_links`), so a leaked
   database doesn't leak working links.
 - The list shows when each link was last opened (updated at most every 5 minutes).

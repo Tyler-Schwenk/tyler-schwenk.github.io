@@ -1,4 +1,4 @@
-import type { DentalRecord, DentalRecordCategory, DentalVisit, DentalVisitKind } from "./dentalApi";
+import type { DentalRecord, DentalRecordCategory, DentalRecords, DentalVisit, DentalVisitKind } from "./dentalApi";
 
 /**
  * the dental page's pure logic: reading dates, building the timeline, filtering files,
@@ -25,6 +25,20 @@ export const VISIT_KIND_NAMES: Record<DentalVisitKind, string> = {
   cleaning: "Cleaning",
   other: "Visit",
 };
+
+/**
+ * the records without the private paperwork, so the main views only show what's about care.
+ * the admin gets the private ones in their own tab; share links never get them at all.
+ *
+ * @param {DentalRecords} data - everything that was loaded.
+ * @returns {DentalRecords} a copy with no private records, and visits no longer pointing at them.
+ */
+export function withoutPrivate(data: DentalRecords): DentalRecords {
+  const records = data.records.filter((record) => !record.private);
+  const sharedIds = new Set(records.map((record) => record.id));
+  const visits = data.visits.map((visit) => ({ ...visit, records: visit.records.filter((id) => sharedIds.has(id)) }));
+  return { ...data, records, visits };
+}
 
 /** what each record category is called, in the order the files view groups them. */
 export const CATEGORY_LABELS: Record<DentalRecordCategory, string> = {

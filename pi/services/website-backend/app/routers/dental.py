@@ -5,7 +5,8 @@ Nothing here is public. Two ways in:
 
 - admin (JWT): everything, including making and revoking share links
 - share link (X-Dental-Share header, the token from the link): reading the records, the
-  files and the zip, until the link expires or is revoked
+  files and the zip, until the link expires or is revoked. Records marked private
+  (registration, insurance, billing) are left out everywhere, as if they didn't exist
 
 The records themselves are files plus records.json on the SSD (app/dental_records.py).
 See pi/docs/services/dental-records.md and website/docs/DENTAL.md.
@@ -146,6 +147,24 @@ def _manifest_or_503() -> DentalManifest:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
 
 
+def _manifest_for(viewer: DentalViewer) -> DentalManifest:
+    """
+    The manifest as this viewer may see it: all of it for the admin, no private records for
+    a share link.
+
+    Args:
+        viewer: Who's looking.
+
+    Returns:
+        DentalManifest: What they get.
+
+    Raises:
+        HTTPException: 503 if it can't be loaded.
+    """
+    manifest = _manifest_or_503()
+    return manifest if viewer.kind == "admin" else manifest.without_private()
+
+
 def _share_read(link: DentalShareLink) -> DentalShareRead:
     """
     A share link as the admin sees it.
@@ -170,7 +189,8 @@ def _share_read(link: DentalShareLink) -> DentalShareRead:
 @limiter.limit(DENTAL_READ_RATE_LIMIT)
 def get_records(request: Request, viewer: DentalViewer = Depends(require_dental_viewer)) -> DentalRecordsRead:
     """
-    The overview, providers, timeline and file list, plus who's looking.
+    The overview, providers, timeline and file list, plus who's looking. Share links don't
+    get private records.
 
     Args:
         request: Incoming request, used by the rate limiter.
@@ -182,13 +202,18 @@ def get_records(request: Request, viewer: DentalViewer = Depends(require_dental_
     Raises:
         HTTPException: 503 if the manifest is missing or broken.
     """
-    manifest = _manifest_or_503()
+    manifest = _manifest_for(viewer)
     return DentalRecordsRead(**manifest.model_dump(), viewer=viewer)
 
 
-@router.get("/files/{record_id}", dependencies=[Depends(require_dental_viewer)])
+@router.get("/files/{record_id}")
 @limiter.limit(DENTAL_READ_RATE_LIMIT)
-def get_record_file(request: Request, record_id: str, download: bool = False) -> FileResponse:
+def get_record_file(
+    request: Request,
+    record_id: str,
+    download: bool = False,
+    viewer: DentalViewer = Depends(require_dental_viewer),
+) -> FileResponse:
     """
     One record's file.
 
@@ -196,15 +221,16 @@ def get_record_file(request: Request, record_id: str, download: bool = False) ->
         request: Incoming request, used by the rate limiter.
         record_id: The record's id from the manifest.
         download: Send it as an attachment (save) rather than inline (view).
+        viewer: The admin or a share link.
 
     Returns:
         FileResponse: The file, never cached.
 
     Raises:
-        HTTPException: 404 if there's no such record or its file is missing, 503 if the
-            manifest is missing or broken.
+        HTTPException: 404 if there's no such record (a private one, for a share link) or
+            its file is missing, 503 if the manifest is missing or broken.
     """
-    record = _manifest_or_503().record(record_id)
+    record = _manifest_for(viewer).record(record_id)
     if record is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"no dental record with id {record_id}")
     path = record_path(record)
@@ -223,15 +249,17 @@ def get_record_file(request: Request, record_id: str, download: bool = False) ->
     )
 
 
-@router.get("/download", dependencies=[Depends(require_dental_viewer)])
+@router.get("/download")
 @limiter.limit(DENTAL_READ_RATE_LIMIT)
-def download_all(request: Request) -> FileResponse:
+def download_all(request: Request, viewer: DentalViewer = Depends(require_dental_viewer)) -> FileResponse:
     """
-    Every record's file in one zip, with a README.txt summary at the top. Records whose
-    file is missing are left out (and logged) rather than failing the download.
+    Every record's file this viewer may see in one zip, with a README.txt summary at the
+    top. Records whose file is missing are left out (and logged) rather than failing the
+    download.
 
     Args:
         request: Incoming request, used by the rate limiter.
+        viewer: The admin (everything) or a share link (no private records).
 
     Returns:
         FileResponse: The zip. Its temp file is deleted once it's sent.
@@ -239,7 +267,7 @@ def download_all(request: Request) -> FileResponse:
     Raises:
         HTTPException: 503 if the manifest is missing or broken.
     """
-    zip_path, _missing = build_zip(_manifest_or_503())
+    zip_path, _missing = build_zip(_manifest_for(viewer))
     return FileResponse(
         path=str(zip_path),
         media_type="application/zip",

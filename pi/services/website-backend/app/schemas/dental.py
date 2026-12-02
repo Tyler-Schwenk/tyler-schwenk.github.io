@@ -108,6 +108,8 @@ class DentalRecord(BaseModel):
         teeth: Universal tooth numbers it shows or is about, so imaging can be compared
             tooth by tooth over time.
         notes: Anything worth saying about it ("duplicate of ...", "page 1 of 2").
+        private: Paperwork that's not about care (registration, insurance, billing). Only
+            the admin sees it; share links don't, not even in the zip.
     """
     id: str = Field(pattern=r"^[a-z0-9-]+$")
     file: str
@@ -117,6 +119,7 @@ class DentalRecord(BaseModel):
     provider: str | None = None
     teeth: list[str] = Field(default_factory=list)
     notes: str | None = None
+    private: bool = False
 
     @model_validator(mode="after")
     def _file_stays_inside(self) -> "DentalRecord":
@@ -177,6 +180,22 @@ class DentalManifest(BaseModel):
             DentalRecord | None: The record, or None if there isn't one.
         """
         return next((record for record in self.records if record.id == record_id), None)
+
+    def without_private(self) -> "DentalManifest":
+        """
+        The manifest as a share link sees it: no private records, and visits no longer
+        point at them.
+
+        Returns:
+            DentalManifest: A copy without the private records.
+        """
+        shared = [record for record in self.records if not record.private]
+        shared_ids = {record.id for record in shared}
+        visits = [
+            visit.model_copy(update={"records": [record_id for record_id in visit.records if record_id in shared_ids]})
+            for visit in self.visits
+        ]
+        return self.model_copy(update={"records": shared, "visits": visits})
 
 
 def _ensure_unique(ids: list[str], what: str) -> None:

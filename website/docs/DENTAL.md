@@ -23,6 +23,10 @@ Where the records come from, the manifest's format and share links:
   (a zip of every file plus a `README.txt` summary with the timeline and clinical notes), Print
   summary, and Log out for the admin. A share link sees who it's for and when it runs out.
 - **Overview**: the summary, "Good to know", and "Still open / to watch".
+- Records marked `private` (registration, insurance, billing paperwork) are kept out of
+  everything below and out of the header's counts (`withoutPrivate`). A share link never gets
+  them from the backend; the admin sees them in a fifth tab, **Private**, shown only when
+  there are some. The admin's zip has them, a share link's doesn't.
 - Four views, picked by the sticky tab bar:
   - **Timeline**: every visit in date order. Filter chips by kind (only the kinds there are),
     "X-rays and photos" mixes each dated image in on its own date (after that day's visit),
@@ -53,7 +57,7 @@ expanded.
 |------|---------|
 | `app/dental/page.tsx`, `layout.tsx` | Route, metadata |
 | `app/dental/dentalApi.ts` | Types and calls (`fetchDentalRecords`, `fetchRecordFile`, `fetchAllRecordsZip`, share links) |
-| `app/dental/dentalFormat.ts` | Pure logic: dates (read by hand so they don't shift a day), `buildTimeline`, `imagingRecords`, `imagingTeeth`, `groupRecords`, share link building and reading. Tested in `dentalFormat.test.ts` |
+| `app/dental/dentalFormat.ts` | Pure logic: dates (read by hand so they don't shift a day), `buildTimeline`, `imagingRecords`, `imagingTeeth`, `groupRecords`, `withoutPrivate`, share link building and reading. Tested in `dentalFormat.test.ts` |
 | `components/dental/DentalRecordsPage.tsx` | Access gate, loading, header, overview, tabs |
 | `components/dental/useDentalAccess.ts` | Share token or admin login |
 | `components/dental/DentalFiles.tsx` | Blob cache, viewer, `RecordThumb`, `saveBlobUrl` |
