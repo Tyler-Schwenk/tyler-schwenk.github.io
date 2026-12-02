@@ -13,26 +13,13 @@ import {
   useHoverFraction,
   WaveBars,
 } from "./Waveform";
+import { traceWidth } from "./traceScale";
 
 const PERCENT = 100;
 
 /**
- * how wide a set's trace is, as a css length: its share of the longest set's length,
- * times --den-trace-scale (set by the list, so the longest one leaves room for its
- * length label).
- *
- * @param {number} durationS - this set's length.
- * @param {number} longestS - the longest listed set's length.
- * @returns {string} a css calc().
- */
-export function traceWidth(durationS: number, longestS: number): string {
-  const share = longestS > 0 ? Math.min(1, durationS / longestS) : 1;
-  return `calc(var(--den-trace-scale) * ${share.toFixed(4)})`;
-}
-
-/**
  * one set drawn to scale in the live section's list, like a seismograph's trace: its
- * waveform at a width set by its length (so every set compares at a glance), a tick above
+ * waveform at a width set by its length (traceScale.ts, so every set compares at a glance), a tick above
  * it for each chat message, and its length just past its end. it's a seek bar too: click
  * or drag anywhere to play from there, hover to see where you'd land. while it's the one
  * loaded, the played stretch is red with a playhead and the time under it.
