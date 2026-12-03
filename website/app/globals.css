@@ -1200,3 +1200,20 @@ body:has(.den-page) {
 .pac-map a.leaflet-popup-close-button:hover {
   color: var(--color-pac-ink);
 }
+
+/*
+ * the map while it's full screen (addFullscreenControl in components/pac-tyler/mapLayers.ts).
+ * in the browser's fullscreen the wrapper already fills the screen; where that isn't
+ * available it's pinned over the page, above the floating nav.
+ */
+.pac-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  background: var(--color-pac-bg);
+}
+.pac-fullscreen .pac-map {
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+}
