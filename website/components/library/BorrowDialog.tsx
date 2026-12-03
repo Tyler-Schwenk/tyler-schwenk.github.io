@@ -114,7 +114,7 @@ export default function BorrowDialog({ book, onClose }: { book: OwnedBook; onClo
                 value={contact}
                 onChange={(event) => setContact(event.target.value)}
                 maxLength={MAX_BORROWER_CONTACT_LENGTH}
-                placeholder="email, phone, instagram..."
+                placeholder="email, phone, carrier pidgeon..."
                 required
               />
             </label>

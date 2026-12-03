@@ -20,7 +20,7 @@ class LibraryBorrowRequest(BaseModel):
     book_title: str = Field(..., max_length=MAX_BOOK_TITLE_LENGTH)
     book_author: str = Field(..., max_length=MAX_BOOK_AUTHOR_LENGTH)
     name: str = Field(..., max_length=MAX_BORROWER_NAME_LENGTH)
-    contact: str = Field(..., max_length=MAX_BORROWER_CONTACT_LENGTH, description="email, phone, instagram, whatever works")
+    contact: str = Field(..., max_length=MAX_BORROWER_CONTACT_LENGTH, description="email, phone, carrier pidgeon, whatever works")
     note: str | None = Field(None, max_length=MAX_BORROW_NOTE_LENGTH)
 
     @field_validator("book_title", "book_author", "name", "contact", mode="before")

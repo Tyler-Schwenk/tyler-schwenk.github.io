@@ -25,7 +25,7 @@ Strava restricted API access to premium members only in June 2026, breaking the 
 
 Top to bottom, on one centered column (`max-w-6xl`):
 
-1. **Header**: a small "San Diego, 2023 to 2026" line, the logo as the `<h1>`, a one-line pitch, and a note that rides stop at June 30, 2026 (the Strava cutoff, see Status above)
+1. **Header**: the logo as the `<h1>`, a one-line pitch, and a note that rides stop at June 30, 2026 (the Strava cutoff, see Status above)
 2. **Streets eaten**: the three coverage tiers side by side (stacked on phones), each with its percent, ridden/total miles and a pac-man progress bar, plus when coverage was last counted
 3. **Every ride**: the map, with zoom and "show my location" buttons top right and a layer panel bottom left
 4. **Ride log**: range picker, the range's totals, and a bar chart of its miles
