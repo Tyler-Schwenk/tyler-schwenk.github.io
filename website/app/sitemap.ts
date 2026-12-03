@@ -20,7 +20,6 @@ const STATIC_ROUTES = [
   "/library",
   "/flies",
   "/monitor",
-  "/mic",
   "/opium-den",
   "/opium-den/live",
   "/opium-den/live/room",

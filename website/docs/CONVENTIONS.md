@@ -14,6 +14,14 @@ A new feature gets its calls in `app/<feature>/<feature>Api.ts` and everything e
 hooks up in `components/<feature>/`. If a hook or helper starts being used by a second feature
 and doesn't mention either one, move it to `lib/`.
 
+## Dev-only pages
+
+A page that isn't ready to ship is named `page.dev.tsx` instead of `page.tsx`. `next.config.ts`
+only adds `dev.tsx` to `pageExtensions` under `next dev`, so the page works locally but the
+production build doesn't see it as a route and the static export leaves it out. The rest of the
+feature's files build and type-check as normal. Keep it out of the sitemap and the home menu
+until it's renamed back to `page.tsx`.
+
 ## Talking to the backend
 
 - Components and hooks never call `fetch` directly. They call functions from the feature's
