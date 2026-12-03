@@ -204,9 +204,7 @@ export const WORLD_OBJECTS: WorldObject[] = [
  * pages that are only in the list view, not the pixel world. a page sits here
  * while it's waiting on its sprite, then moves into WORLD_OBJECTS.
  */
-export const LIST_ONLY_ENTRIES: MenuEntry[] = [
-  { id: "mic", label: "THE MILITARY-INDUSTRIAL COMPLEX", href: "/mic" },
-];
+export const LIST_ONLY_ENTRIES: MenuEntry[] = [];
 
 /** every list-view row, in order: the world objects, then the list-only pages. */
 export const MENU_ENTRIES: MenuEntry[] = [...WORLD_OBJECTS, ...LIST_ONLY_ENTRIES];

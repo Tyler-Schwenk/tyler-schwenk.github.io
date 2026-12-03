@@ -16,7 +16,7 @@ It's fully static: no backend, and all content lives in one data file.
 
 | File | What it does |
 |---|---|
-| `app/mic/page.tsx` | Route and metadata |
+| `app/mic/page.dev.tsx` | Route and metadata. Dev-only for now (see Links) |
 | `app/mic/micData.ts` | All content: nodes, flows, groups, page copy, and both layouts |
 | `app/mic/micGeometry.ts` | Works out flow curves, arrowheads, label spots, and group boxes. No React |
 | `components/mic/MicExplainer.tsx` | Page layout: header, legend, both diagrams, the panel, and selection state |
@@ -77,6 +77,11 @@ type.
 
 ## Links
 
-It's in the sitemap and in the home page's list view (`LIST_ONLY_ENTRIES` in
-`components/home/worldObjects.ts`), but not in the pixel world or the "I'm feeling lucky" routes
-yet, since it doesn't have a sprite.
+It's still a work in progress, so it isn't deployed. The page is `page.dev.tsx`, which only
+counts as a route under `next dev` (see "Dev-only pages" in `CONVENTIONS.md`), so
+`localhost:3000/mic` works but the static export has no `/mic`. Nothing links to it: it's not in
+the sitemap, the home page's list view, the pixel world, or the "I'm feeling lucky" routes.
+
+To launch it, rename the page back to `page.tsx`, add `"/mic"` to `STATIC_ROUTES` in
+`app/sitemap.ts`, and add it to `LIST_ONLY_ENTRIES` in `components/home/worldObjects.ts` (or
+`WORLD_OBJECTS` once it has a sprite).
