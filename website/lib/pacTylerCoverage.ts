@@ -10,8 +10,11 @@ import { API_BASE } from "@/lib/api";
 
 const COVERAGE_URL = `${API_BASE}/pac-tyler/coverage`;
 
-/** Pac-Man ghost colors, one per tier (inky, pinky, clyde, blinky). Gold is taken by the routes. */
-const TIER_COLORS = ["#00FFFF", "#FFB8FF", "#FFB852", "#FF0000"];
+/**
+ * Pac-Man ghost colors, one per tier (inky, pinky, clyde, blinky), pulled back from arcade
+ * neon so they sit on the dark map without buzzing. Gold is taken by the routes.
+ */
+const TIER_COLORS = ["#5fd0e3", "#f2a5d3", "#f0a35e", "#e8605a"];
 
 /** GeoJSON polygon geometry for a tier outline. */
 export interface TierOutline {

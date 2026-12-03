@@ -21,14 +21,12 @@ export const GRANULARITY_WEEKLY = "weekly";
 export const DAYS_PER_WEEK = 7;
 export const DAY_INCREMENT = 1;
 export const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
-export const CHART_VIEWBOX_WIDTH = 1000;
-export const CHART_VIEWBOX_HEIGHT = 320;
-export const CHART_PADDING = 48;
-export const CHART_POINT_RADIUS = 3;
-export const CHART_STROKE_WIDTH = 2;
 export const CHART_X_TICK_COUNT = 6;
-export const CHART_Y_TICK_COUNT = 4;
-export const CHART_MIN_RANGE_MILES = 1;
+// the y axis aims for about this many gridlines, then rounds to a friendly step
+export const CHART_Y_TICK_TARGET = 5;
+// friendly y axis steps within each power of ten: 1, 2, 2.5, 5 then 10, 20, 25, 50...
+export const CHART_NICE_STEPS = [1, 2, 2.5, 5, 10];
+export const CHART_MIN_AXIS_MILES = 1;
 export const MONTH_LABEL_FORMATTER = new Intl.DateTimeFormat("en-US", {
   month: "short",
   year: "numeric",
@@ -42,10 +40,48 @@ export const DAY_LABEL_FORMATTER = new Intl.DateTimeFormat("en-US", {
 export const MONTH_KEY_PATTERN = /^\d{4}-\d{2}$/;
 export const MONTH_LABEL_INTERVAL = 1;
 export const MONTH_INDEX_OFFSET = 1;
+export const SPAN_DATE_FORMATTER = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+  timeZone: "UTC",
+});
+export const MILES_FORMATTER = new Intl.NumberFormat("en-US", {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+});
+export const COUNT_FORMATTER = new Intl.NumberFormat("en-US");
+// ride dates are strava's local wall clock with no offset, so they're shown in local time
+export const ROUTE_DATE_FORMATTER = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+});
+// strava's type names that don't read as plain words. anything else is shown as is
+export const ACTIVITY_TYPE_LABELS: Record<string, string> = {
+  EBikeRide: "E-bike ride",
+};
+
+// the map's frame, shared by the map and its loading placeholder so nothing jumps on load
+export const MAP_FRAME_CLASS =
+  "h-[clamp(380px,68vh,760px)] w-full overflow-hidden rounded-xl border border-pac-line bg-pac-bg";
+
+// downtown san diego, until the tier outlines load and the map frames the outermost one
+export const MAP_CENTER: [number, number] = [32.7157, -117.1611];
+export const MAP_INITIAL_ZOOM = 11;
+export const MAP_MAX_ZOOM = 20;
+// breathing room around the outermost tier when the map frames it
+export const MAP_FIT_PADDING_PX = 24;
+export const ROUTE_COLOR = "#e3b800";
+export const ROUTE_WEIGHT_PX = 1.75;
+export const ROUTE_OPACITY = 0.7;
+export const ROUTE_HOVER_WEIGHT_PX = 4;
+export const ROUTE_HOVER_OPACITY = 1;
 export const USER_LOCATION_DOT_COLOR = "#4A90D9";
 export const USER_LOCATION_DOT_BORDER_COLOR = "#ffffff";
-export const USER_LOCATION_DOT_RADIUS_PX = 8;
+export const USER_LOCATION_DOT_RADIUS_PX = 7;
 export const USER_LOCATION_DOT_OPACITY = 0.9;
-export const TIER_OUTLINE_WEIGHT_PX = 2;
-export const TIER_OUTLINE_DASH = "6 6";
-export const TIER_OUTLINE_OPACITY = 0.8;
+export const USER_LOCATION_ZOOM = 14;
+export const TIER_OUTLINE_WEIGHT_PX = 1.5;
+export const TIER_OUTLINE_DASH = "5 5";
+export const TIER_OUTLINE_OPACITY = 0.85;

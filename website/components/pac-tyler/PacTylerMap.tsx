@@ -1,36 +1,24 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { MAP_FRAME_CLASS } from "./constants";
+
+// leaflet needs window and document, which don't exist during static generation, so the
+// real map (PacTylerMapClient.tsx) only loads in the browser
+const MapComponent = dynamic(() => import("./PacTylerMapClient"), {
+  ssr: false,
+  loading: () => (
+    <div className={`${MAP_FRAME_CLASS} flex items-center justify-center`}>
+      <p className="animate-pulse font-pac-mono text-xs text-pac-muted">Loading map</p>
+    </div>
+  ),
+});
 
 /**
- * Pac-Tyler Map Wrapper Component
+ * The ride map, loaded client side only, with a same-sized placeholder until it arrives.
  *
- * Dynamically loads the Leaflet map to avoid SSR issues.
- * Leaflet requires browser APIs (window, document) which aren't
- * available during Next.js static generation.
- *
- * @remarks
- * The actual map implementation is in PacTylerMapClient.tsx
+ * @returns The map.
  */
-
-// Dynamically import Leaflet map to avoid SSR issues
-const MapComponent = dynamic(
-  () => import("./PacTylerMapClient").then((mod) => mod.default),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="w-full h-[600px] rounded-lg border-4 border-[#E3B800] bg-[#1a1a1a] flex items-center justify-center">
-        <div className="text-center">
-          <div className="inline-block animate-pulse text-[#E3B800] text-xl font-mono">
-            Loading map...
-          </div>
-        </div>
-      </div>
-    ),
-  }
-);
-
 export default function PacTylerMap() {
   return <MapComponent />;
 }
-

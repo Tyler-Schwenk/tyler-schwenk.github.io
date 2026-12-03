@@ -1,7 +1,7 @@
 # Pac-Tyler Implementation Guide
 
 ## Overview
-Pac-Tyler is a modern, interactive web page showcasing a gamified biking challenge where the goal is to bike every street in San Diego. The implementation integrates with Strava activity data served by the Pi backend.
+Pac-Tyler is the page for a gamified biking challenge where the goal is to bike every street in San Diego. The implementation integrates with Strava activity data served by the Pi backend.
 
 ### Status: Data Updates Paused (June 2026)
 Strava restricted API access to premium members only in June 2026, breaking the free-tier token this project authenticates with. The daily `pac-tyler-updater.timer` on fart-pi has been disabled — data is frozen as of the last successful run (activities through 2026-06-30). The plan is to run `main.py` manually one more time when Tyler moves out of San Diego to capture the tail end of the challenge, then leave the page as a static archive. See `pi/services/pac-tyler-updater/README.md` for details.
@@ -11,7 +11,7 @@ Strava restricted API access to premium members only in June 2026, breaking the 
 ### Frontend (This Repository)
 - **Framework**: Next.js 16 with App Router
 - **Language**: TypeScript for type safety
-- **Styling**: Tailwind CSS with retro Pac-Man theme
+- **Styling**: Tailwind CSS with the page's own tokens (see Styling)
 - **Mapping**: Leaflet.js for interactive maps
 - **Data Fetching**: Client-side fetch from `https://api.tyler-schwenk.com`
 
@@ -21,76 +21,53 @@ Strava restricted API access to premium members only in June 2026, breaking the 
 - **Data Source**: Strava API (via refresh token, no browser needed)
 - **Output**: GeoJSON + activity dataset written to `/home/tyler/pac-tyler-data/` on the Pi
 
-## Component Structure
+## Page Layout
 
-### 1. `app/pac-tyler/page.tsx`
-Main page component containing:
-- Header with Pac-Tyler logo
-- Retro arcade-style title bar (1UP, PAC-TYLER, HI SCORE)
-- Project description
-- Pac-Tom inspiration credit
-- PacTylerCoverage panel (streets ridden % per tier)
-- PacTylerMap component integration
-- Technical details section
+Top to bottom, on one centered column (`max-w-6xl`):
 
-**Key Features**:
-- Server component (statically generated)
-- Optimized images with Next.js Image component
-- Responsive layout with Tailwind
+1. **Header**: a small "San Diego, 2023 to 2026" line, the logo as the `<h1>`, a one-line pitch, and a note that rides stop at June 30, 2026 (the Strava cutoff, see Status above)
+2. **Streets eaten**: the three coverage tiers side by side (stacked on phones), each with its percent, ridden/total miles and a pac-man progress bar, plus when coverage was last counted
+3. **Every ride**: the map, with zoom and "show my location" buttons top right and a layer panel bottom left
+4. **Ride log**: range picker, the range's totals, and a bar chart of its miles
+5. **Why** and **How it works**: the Jeff and Pac-Tom story, and a short description of the pipeline with a link to the code
 
-### 2. `components/pac-tyler/PacTylerCoverage.tsx`
-"Streets Eaten" panel above the map: one row per coverage tier (Central, Coast & College, Greater San Diego) with the tier's percent ridden, ridden/total miles, and a progress bar whose unridden part is a row of pac-dots. Each tier's label and bar border use its ghost color (`tierColor()`), matching its outline on the map. If the request fails it shows a one-line "isn't available" message instead, so the rest of the page is unaffected.
+## Files
 
-The data comes from `lib/pacTylerCoverage.ts`, which fetches `GET /pac-tyler/coverage` once per page load and shares the result with the map. The numbers and tier shapes are computed on the Pi by `pi/services/pac-tyler-updater/update_coverage.py` from the hand-drawn `coverage-tiers.geojson` -- see that README for how to redraw the tiers and what counts as a street.
-
-### 3. `components/pac-tyler/PacTylerMap.tsx`
-Wrapper component that dynamically loads the map to avoid SSR issues.
-
-**Why Dynamic Import?**
-Leaflet requires browser APIs (`window`, `document`) which aren't available during Next.js static site generation. The dynamic import with `ssr: false` ensures the map only loads on the client side.
-
-**Loading State**:
-Shows a loading indicator with the same styling as the final map.
-
-### 4. `components/pac-tyler/PacTylerMapClient.tsx` and its helpers
-Client-side map implementation with full Leaflet integration. Everything for the page is in `components/pac-tyler/`:
+Everything for the page is in `app/pac-tyler/` and `components/pac-tyler/`, apart from the shared coverage fetch in `lib/pacTylerCoverage.ts` (the coverage section and the map both use it).
 
 | File | What it does |
 |------|--------------|
-| `PacTylerMapClient.tsx` | The map, its loading/error states and legend, then `ActivityStatsPanel` |
-| `ActivityStatsPanel.tsx` | Range pickers, stat cards and the distance chart; loads the activity dataset |
-| `MonthlyDistanceChart.tsx`, `StatCard.tsx` | The chart and a stat tile |
+| `app/pac-tyler/page.tsx` | The page: header, section order, the story and the how-it-works list. Static |
+| `app/pac-tyler/layout.tsx` | Title and link preview |
+| `PacTylerCoverage.tsx` | "Streets eaten": a score per tier, the pac-man progress bar, and a placeholder the same size while it loads |
+| `PacTylerMap.tsx` | Loads `PacTylerMapClient` with `next/dynamic` and no SSR (Leaflet needs `window`), showing a same-sized placeholder until then |
+| `PacTylerMapClient.tsx` | Creates the Leaflet map, loads rides and tier outlines onto it, and renders the loading/error overlay and the layer panel |
+| `mapLayers.ts` | Leaflet helpers: tier outlines, the ride layer (hover highlight, popups), the locate button, and click-to-enable scroll zoom |
+| `ActivityStatsPanel.tsx` | The ride log: loads the activity dataset, range picker, stats row and chart, and opening a month from its bar |
+| `DistanceChart.tsx` | Bar chart of miles per month, day or week, with tooltips. Built from HTML elements so its labels stay crisp at any width |
+| `SegmentedControl.tsx`, `RangeStepper.tsx`, `Stat.tsx` | The toggle button group, the previous/dropdown/next picker, and one figure in the stats row |
 | `activityData.ts` | Fetches `/pac-tyler/activities` and `/pac-tyler/geojson` |
 | `geo.ts` | Haversine distance, and merging nearby route segments for display |
 | `ranges.ts` | Year/month options, range filtering and range stats |
-| `series.ts` | Daily, weekly and monthly distance series, and the chart's point/path math |
-| `mapLayers.ts` | Draws the coverage tier outlines |
-| `constants.ts`, `types.ts` | Named constants and the dataset types |
+| `series.ts` | Daily, weekly and monthly distance series, and the chart's axis scale and label positions |
+| `constants.ts`, `types.ts` | Named constants (map, chart, formatters) and the dataset types |
 
-**Responsibilities**:
-- Initialize Leaflet map centered on San Diego
-- Fetch GeoJSON data from `https://api.tyler-schwenk.com/pac-tyler/geojson`
-- Fetch derived activity dataset from `https://api.tyler-schwenk.com/pac-tyler/activities`
-- Calculate statistics from activity data
-- Render GPS tracks in Pac-Man gold (#E3B800)
-- Draw each coverage tier's outline as a dashed line in its ghost color (cyan, pink, orange, red by tier), with legend entries. Outlines don't take clicks, so route popups still work
-- Display interactive popups with activity details
-- Show retro-styled statistics dashboard
-- Render a monthly distance chart
+## Behavior
 
-**Data Flow**:
-```
-1. Component mounts → useEffect triggers
-2. Initialize Leaflet map with dark tiles
-3. Fetch GeoJSON from Pi API
-4. Fetch derived activity dataset from Pi API
-5. Parse and validate data
-6. Calculate statistics (distance, activities, dates)
-7. Render GeoJSON layer on map
-8. Build monthly distance series
-9. Update state with stats and chart data
-10. Display dashboard, chart, and legend
-```
+### Map
+- Starts on downtown San Diego, then frames the outermost tier as soon as the tier outlines load
+- Rides are gold lines drawn on a canvas (`preferCanvas`), which keeps panning smooth with hundreds of them. A ride thickens while hovered, and clicking it opens a popup with its name, date, distance and type. Popups are built from DOM nodes, so a ride name is always shown as text
+- Tier outlines are dashed lines in their tier color. They don't take clicks, so rides underneath still open
+- The layer panel turns the rides and each tier outline on and off
+- The scroll wheel scrolls the page until the map is clicked, then zooms the map until the pointer leaves it, so scrolling past the map doesn't get stuck
+- The browser only asks for location when the locate button is pressed. It then drops a blue dot and flies there
+
+### Ride log
+- **All time** and **Year** chart miles per month. Clicking a month's bar switches to **Month** for that month
+- **Month** charts miles per day, or per week with the Daily/Weekly toggle
+- The year and month pickers step through the years and months that have rides, with previous/next buttons either side of a dropdown
+- Stats: distance, activity count, longest activity, daily average (over the days from the range's first to last activity), and the date span
+- The y axis rounds up to a friendly step (1, 2, 2.5 or 5 times a power of ten) aiming for about five gridlines. Axis labels at the ends are pinned inside the chart, and the last one moves rather than crowding the one before it
 
 ## Data Structure
 
@@ -165,18 +142,31 @@ interface CoverageSummary {
 
 ## Styling
 
-### Color Scheme
-- **Primary Gold**: `#E3B800` - Pac-Man inspired signature color
-- **Background**: `#1a1a1a` - Off-black for retro feel
-- **Dark Theme**: CARTO's Dark Matter basemap tiles (`dark_all`), fetched with our free CARTO key (`CARTO_BASEMAP_KEY` in `components/pac-tyler/constants.ts`). Without a key CARTO serves an "API key required" watermark instead of the map. The key is free for non-commercial use up to 5M requests a month, and CARTO emails at 80%. It's in the page on purpose: CARTO's terms don't allow fetching tiles through our own server, so the browser has to send it. To restrict it to the site's domain, revoke it or make a new one, sign in at carto.com/basemaps/apikey with Tyler's email (no password). A new key only needs swapping into that constant.
-- **Accents**: Gold shadows and borders for glow effect
+The page has its own look, like the other sections of the site: a night map. Near black with hairline rules between sections instead of boxed cards, warm off-white text, and pac-man gold kept for the rides and progress only. The arcade identity comes from the logo, the ghost-colored tiers, and the progress bars, where a small pac-man has eaten the ridden part and dots are left for the rest.
 
-### Retro Elements
-- Monospace fonts (Courier New, font-mono)
-- Text labels for stat icons
-- Border glow effects with CSS box-shadow
-- Arcade-style stat cards
-- "1UP" and "HI SCORE" references
+### Tokens
+Registered as Tailwind colors in `app/globals.css` (`bg-pac-bg`, `text-pac-muted`, `border-pac-line`, ...):
+
+| Token | Value | Use |
+|-------|-------|-----|
+| `pac-bg` | `#0c0c0d` | Page and map background |
+| `pac-raised` | `#161618` | Map overlays, popups, tooltips, controls |
+| `pac-line` | `#26262a` | Hairlines and borders |
+| `pac-ink` | `#ecebe6` | Main text |
+| `pac-muted` | `#a19f97` | Secondary text |
+| `pac-faint` | `#6e6d68` | Labels, captions, axis text |
+| `pac-gold` | `#e3b800` | Rides, progress, chart bars, focus outlines |
+
+Tier colors are the four ghosts (Inky, Pinky, Clyde, Blinky) pulled back from arcade neon, in `TIER_COLORS` in `lib/pacTylerCoverage.ts`.
+
+### Type
+`font-pac` is Inter Tight for text and `font-pac-mono` is JetBrains Mono for figures, dates and small labels. They're the same fonts the opium den uses, so the page adds no font downloads of its own. Big numbers use `tabular-nums`.
+
+### Leaflet
+Leaflet's light controls and popups are restyled for the dark page by the `.pac-map` rules at the end of `app/globals.css`, so other Leaflet maps on the site keep the defaults.
+
+### Basemap
+CARTO's Dark Matter tiles (`dark_all`), fetched with our free CARTO key (`CARTO_BASEMAP_KEY` in `components/pac-tyler/constants.ts`). Without a key CARTO serves an "API key required" watermark instead of the map. The key is free for non-commercial use up to 5M requests a month, and CARTO emails at 80%. It's in the page on purpose: CARTO's terms don't allow fetching tiles through our own server, so the browser has to send it. To restrict it to the site's domain, revoke it or make a new one, sign in at carto.com/basemaps/apikey with Tyler's email (no password). A new key only needs swapping into that constant.
 
 ## Technical Decisions
 
@@ -230,41 +220,26 @@ The `pac-tyler-updater` service on fart-pi previously ran every day at 3am via s
 See `pi/services/pac-tyler-updater/README.md` for setup and first-time auth instructions.
 
 ### Error Handling
+Each section loads its own data and fails on its own, so one failed request never blanks the page:
 
-### Network Errors
-If the Pi API is unreachable:
-- Displays error message with details
-- Maintains page layout
-- Suggests user to refresh
+- **Coverage** fails: the section says coverage isn't available, with the reason. The map still loads, without tier outlines
+- **Rides GeoJSON** fails or is empty: a message over the map says so. The basemap still works
+- **Activity dataset** fails: the ride log says it couldn't load, with the reason
+- While loading, each section shows a placeholder the same size as its content, so the page doesn't jump
 
-### Empty Data
-If GeoJSON is empty:
-- Shows friendly message: "No activity data available yet. Start biking!"
-- Map still loads and can be interacted with
-- Graceful degradation
-
-### Invalid Data
-If GeoJSON structure is incorrect:
-- TypeScript prevents most type errors at compile time
-- Runtime validation with try/catch
-- Console logs for debugging
+The API only sends CORS headers for the live site, so on `localhost` every request fails and the page shows those error states. To see real data locally, point a browser with web security off (a throwaway profile) at the dev server.
 
 ## Performance Optimizations
 
 ### Image Optimization
-- Next.js Image component with `priority` flag for logo
-- Automatic WebP conversion
-- Responsive sizing
+- The logo uses the Next.js Image component with `priority`
 
 ### Code Splitting
-- Dynamic import reduces initial bundle size
-- Leaflet only loads when map is needed
-- Separate client/server components
+- Leaflet and the map only load in the browser, through the dynamic import
 
 ### Data Processing
-- Statistics calculated once after data fetch
-- Memoized in component state
-- No redundant calculations on re-renders
+- Range stats and chart series are memoized, and only recalculated when the range changes
+- Rides are drawn on a canvas rather than as hundreds of SVG paths
 
 ### Data Cleaning
 - Activity `type` values are normalized (e.g., `root='Run'` becomes `Run`)
@@ -277,14 +252,10 @@ If GeoJSON structure is incorrect:
 ### Potential Improvements
 1. **Unridden Streets Layer**: draw `pac-tyler-street-status.geojson` (already written by the updater) on the map, highlighting streets not yet ridden. It's ~45 MB, so it'd need trimming or tiling first
 2. **Activity Heatmap**: Show most frequently biked areas
-3. **Time Range Filter**: Filter activities by date range
-4. **Activity Type Toggle**: Show/hide different activity types
-5. **Pac-Man Animations**: Add animated Pac-Man following recent routes
-6. **Milestone Markers**: Add ghost icons for specific achievements
-7. **Social Sharing**: Generate shareable images of stats
+3. **Activity Type Toggle**: Show/hide different activity types
+4. **Map follows the ride log**: show only the rides in the picked year or month
 
 ### Technical Debt
-- Add unit tests for statistics calculation
 - Add E2E tests for map interaction
 - Implement better error boundaries
 - Add retry logic for failed fetches
@@ -325,9 +296,9 @@ If GeoJSON structure is incorrect:
 **Issue**: Blank screen or loading spinner forever  
 **Solution**: Check browser console for errors, verify GeoJSON URL is accessible
 
-### Statistics Not Showing
-**Issue**: Map loads but no stats dashboard  
-**Solution**: Check GeoJSON has valid features array, verify data structure matches interfaces
+### Ride Log Not Showing
+**Issue**: Map loads but the ride log says it couldn't load  
+**Solution**: Check `GET /pac-tyler/activities` responds, and that its entries match `ActivityDatasetEntry`
 
 ### Build Errors
 **Issue**: "window is not defined"  
@@ -350,7 +321,7 @@ If GeoJSON structure is incorrect:
 - Check GitHub Actions for failed deployments
 - Monitor bundle size in build output
 - Verify map loads on live site
-- Test data fetching from GitHub API
+- Check the Pi API responds at `/pac-tyler/geojson`, `/activities` and `/coverage`
 
 ## Contact
 

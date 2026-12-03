@@ -2,13 +2,15 @@ import { describe, expect, it } from "vitest";
 import { FILTER_MODE_ALL, FILTER_MODE_MONTH, FILTER_MODE_YEAR } from "./constants";
 import { haversineMeters } from "./geo";
 import { buildRangeOptions, buildRangeStats, filterActivitiesByRange, formatIsoDate, parseIsoDate } from "./ranges";
-import { buildChartPath, buildTickIndices, getMonthKey } from "./series";
+import { buildAxisScale, buildTickIndices, getMonthKey } from "./series";
 import type { ActivityDatasetEntry } from "./types";
 
 const METERS_PER_MILE = 1609.34;
 const METERS_PER_DEGREE_LAT_MIN = 110_000;
 const METERS_PER_DEGREE_LAT_MAX = 112_000;
 const TICK_TEST_POINT_COUNT = 40;
+// three years of months: the regular spacing lands one short of the end
+const TICK_CROWDED_POINT_COUNT = 37;
 
 const ride = (date: string, distanceMi: number): ActivityDatasetEntry => ({
   activity_id: date,
@@ -92,18 +94,27 @@ describe("buildRangeStats", () => {
 });
 
 describe("chart helpers", () => {
-  it("draws no path for no points", () => {
-    expect(buildChartPath([])).toBe("");
+  it("rounds the axis up to a friendly step", () => {
+    expect(buildAxisScale(470)).toEqual({ max: 500, ticks: [0, 100, 200, 300, 400, 500] });
   });
 
-  it("moves to the first point and lines to the rest", () => {
-    expect(buildChartPath([{ x: 1, y: 2 }, { x: 3, y: 4 }])).toBe("M1 2 L3 4");
+  it("keeps an axis for an empty series", () => {
+    const scale = buildAxisScale(0);
+    expect(scale.max).toBeGreaterThan(0);
+    expect(scale.ticks[0]).toBe(0);
   });
 
   it("puts a tick on the first and last point", () => {
     const ticks = buildTickIndices(TICK_TEST_POINT_COUNT);
     expect(ticks[0]).toBe(0);
     expect(ticks[ticks.length - 1]).toBe(TICK_TEST_POINT_COUNT - 1);
+  });
+
+  it("moves the last regular tick instead of crowding the end", () => {
+    const ticks = buildTickIndices(TICK_CROWDED_POINT_COUNT);
+    const gaps = ticks.slice(1).map((tick, index) => tick - ticks[index]);
+    expect(ticks[ticks.length - 1]).toBe(TICK_CROWDED_POINT_COUNT - 1);
+    expect(Math.min(...gaps)).toBeGreaterThan(1);
   });
 
   it("ticks the only point of a one point chart", () => {
