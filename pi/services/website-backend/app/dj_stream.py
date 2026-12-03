@@ -24,6 +24,7 @@ pi/docs/services/dj-stream.md.
 import asyncio
 import logging
 import time
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urlparse
@@ -63,6 +64,23 @@ METER_RETRY_S = 30.0
 
 # finished sets' waveform analyses, held so they aren't garbage collected mid-run
 _waveform_tasks: set[asyncio.Task] = set()
+
+
+@dataclass(frozen=True)
+class Recording:
+    """
+    The set a live stream's recording right now, for listening to it from earlier on
+    (app/dj_rewind.py).
+
+    Attributes:
+        set_id: Its dj_sets row.
+        path: The mp3 ffmpeg's writing.
+        started_at: When ffmpeg started on it (naive UTC), where the file's 0 s is.
+    """
+
+    set_id: int
+    path: Path
+    started_at: datetime
 
 
 def guest_mount_path(mount: str) -> str:
@@ -294,6 +312,7 @@ class LiveStream:
         self._recorder: asyncio.subprocess.Process | None = None
         self._recorder_output: asyncio.Task | None = None
         self._set_id: int | None = None
+        self._recording: Recording | None = None
 
     def stream_url(self) -> str:
         """
@@ -318,6 +337,11 @@ class LiveStream:
     def recording_set_id(self) -> int | None:
         """the dj_sets row being recorded right now, None when nothing is."""
         return self._set_id if self._recorder is not None else None
+
+    @property
+    def current_recording(self) -> Recording | None:
+        """the set being recorded right now and its file, None when nothing is."""
+        return self._recording if self._recorder is not None else None
 
     def status(self) -> DjLiveStream:
         """
@@ -379,6 +403,7 @@ class LiveStream:
             db.add(dj_set)
             db.commit()
             self._set_id = dj_set.id
+            self._recording = Recording(set_id=dj_set.id, path=path, started_at=started_at)
 
         self._recorder = process
         self._recorder_output = asyncio.create_task(log_ffmpeg_output(process, path.name))
@@ -423,6 +448,7 @@ class LiveStream:
         self._recorder = None
         self._recorder_output = None
         self._set_id = None
+        self._recording = None
         if set_id is None:
             return
 

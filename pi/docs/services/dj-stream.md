@@ -21,6 +21,7 @@ rekordbox (DDJ-400 master, also sent to the laptop's own output by PC MASTER OUT
        - ffmpeg copies the stream to /mnt/ssd/dj-sets/<start time>_<room>.mp3
        - a second ffmpeg (the meter) measures its loudness -> GET /dj/live/trace?room=
        - relays the stream to listeners, bringing each into its live room -> GET /dj/live?room=&listener=&name=&avatar= (through the existing tunnel)
+       - or plays it from earlier on in the set, out of the recording as it grows -> GET /dj/live?...&at_s=
        - serves finished sets -> GET /dj/sets, GET /dj/sets/{id}/audio
        - works out each finished set's waveform (ffmpeg) -> GET /dj/sets/{id}/waveform
        - keeps the room's chat, replayed per set -> GET /dj/sets/{id}/chat
@@ -56,6 +57,7 @@ problem, the fallback is moving icecast to a small VPS and having the laptop sen
 | `pi/services/website-backend/app/dj_stream.py` | The watcher: a `LiveStream` per live mount, each with its recording, meter, room and listener count |
 | `pi/services/website-backend/app/routers/dj.py` | The `/dj` endpoints (see `pi/docs/api.md#dj-stream`) |
 | `pi/services/website-backend/app/dj_waveform.py` | Works out and caches each set's waveform with ffmpeg |
+| `pi/services/website-backend/app/dj_rewind.py` | Listening from earlier on in a live set: reads the recording from a point and follows it as it grows |
 | `pi/services/website-backend/app/dj_live_meter.py` | The live meter: the set's loudness while it's on, for the live trace |
 | `pi/services/website-backend/app/routers/dj_chat.py` | Each live room's chat, `/dj/chat` (open only while that room's live, admin can delete) |
 | `pi/services/website-backend/app/routers/dj_room.py` | Who's in each live room, `/dj/room` (check-ins and leaving, saved as visits; uploaded pictures under `DJ_SETS_DIR/room-photos`) |
@@ -111,7 +113,15 @@ problem, the fallback is moving icecast to a small VPS and having the laptop sen
   `pi/docs/api.md#dj-stream`).
 
 Listeners hear the stream roughly 5-15 s behind the decks (butt's buffer, icecast's
-burst, the browser's buffer). The relay caps listeners at 25 (`MAX_LIVE_LISTENERS`),
+burst, the browser's buffer).
+
+Listeners can also go back in a live set and play it from earlier on (`?at_s=` on
+`/dj/live`). That reads the recording being written above, from the byte that matches
+the moment (the file's size over how long it's been recording, so any bitrate works), and
+keeps reading as ffmpeg adds to it, so they stay that far behind until they go back to
+live. Each one is a file read off the SSD, sent a little faster than real time, so it
+costs the Pi about what a live listener or a past set does, and counts toward the same
+cap. The relay caps listeners at 25 (`MAX_LIVE_LISTENERS`),
 every room together, since they all share the Pi's upload.
 
 ## Live rooms

@@ -205,7 +205,8 @@ the live alert emails point (the sender's room).
   bar when a past set's playing, via the `--den-bar-clearance` variable `PlayerBar` sets on
   the body), so the page itself never scrolls and the message box sits at the bottom where
   a thumb is. On top, a compact header panel: the set's cover, "Live room", the status
-  line, the red play button, and volume on desktop. A red edge down its left while live,
+  line, the red play button, "Go live" while you're listening from earlier on, and volume
+  on desktop. A red edge down its left while live,
   greyed out off air. Under it while live, the stage (below), then the chat panel filling the rest; off air it's just the chat. "Live from the den" at the top goes back to the section,
   and while the stream's loaded a **Minimize** button next to it shrinks the room back to the player bar.
 - **Coming in** (`RoomEntry`): while live, you pick a name and a look before you're in,
@@ -231,6 +232,11 @@ the live alert emails point (the sender's room).
   leave the room's people the floor along the bottom (they can stand over its bottom edge),
   with the chat ticks along the top but no pinned messages. The same people show up again
   on the set's page when it's played back (Set Page below).
+  - **Going back** (`TraceSeek` in `LiveTrace`): the set so far is a seek bar. Click or
+    drag to play from there (it starts the stream if it wasn't playing); hover shows how
+    far behind live you'd land. While you're behind, the trace is red up to a red playhead
+    and the header has "Go live". Near the pen is live. The people and chat stay live
+    either way: it's only the music that's behind.
   - **People** (`RoomAvatar`, `roomCharacters.ts`): each one is a little dancing kid from
     the disco flier (`public/video/disco/dancers/`, `DANCERS` in
     `components/disco/constants.ts`), the looping webp, or its still png under reduced
@@ -454,8 +460,17 @@ player bar when it's showing.
 - **Header**: the cover, the title (or date), "date · length · N messages" in mono, the red play
   button, and an "about this set" toggle when it has a description. Once this set's loaded
   in the player, back 15 s and forward 30 s sit either side of play, and volume next to
-  them on desktop. "All sets" at the top goes back to the section, and while this set's
-  loaded a **Minimize** button next to it shrinks the page back to the player bar.
+  them on desktop, and a cast button when there's somewhere to send it. "All sets" at the
+  top goes back to the section, and while this set's loaded a **Minimize** button next to
+  it shrinks the page back to the player bar.
+- **Where it starts**: `?t=1:23:45` (also `23:45`, or plain seconds; `momentLinks.ts`)
+  opens the page ready to play from there: the waveform's playhead and the chat replay sit
+  at that moment, a note says "starts at 1:23:45, from the link", and play starts there.
+  Browsers won't play audio before a tap, so it waits for play. Without `?t=`, a set
+  you've played before picks up where you left off ("picks up at 1:02:13 · start over").
+- **Copy link** ("copy link at 12:34", `CopyMomentLink`): copies the set's link with `?t=`
+  at wherever it's got to (where it'll start, before it's playing), or the plain link
+  under a second in.
 - **Cover**: when the set has one, tapping it opens it full screen (`CoverViewer`) over
   everything. A tap anywhere, the close button or Escape closes it.
 - **Waveform** (`Waveform`): the set's loudness as bars (from `GET /dj/sets/{id}/waveform`),
@@ -506,20 +521,57 @@ along the bottom of every other page.
   playing a set stops the stream and vice versa. It isn't in the page and the root layout
   never unmounts, so it keeps going as you move around the whole site (all internal links
   are `next/link`, so nothing reloads the page), with the tab in the background, or the
-  phone locked. Pausing the live stream hangs up instead of buffering, and playing it
-  again reconnects at the live edge. A full page reload stops it.
+  phone locked. A full page reload stops it.
+- **Picking up where you left off** (`setPositions.ts`): a playing set's place is saved
+  in localStorage (`den-set-positions`) every 10 s and wherever it's paused or seeked to.
+  Playing it again from anywhere (the list, its page, a DJ's page) starts there, unless it's
+  started at a particular spot. A place under 30 s in, or within 30 s of the end (finished),
+  isn't kept, and only the 50 most recent sets are.
+- **Reconnecting**: losing the connection mid-play gets it back on its own. That's an
+  error, the stream cutting off, or waiting on data for 10 s (`STALL_TIMEOUT_MS`), which is
+  what a phone hopping between wifi and cellular usually does. It retries after 1, 2, 4, 8
+  and 15 s (`RECONNECT_DELAYS_MS`), or straight away when the browser says it's back
+  online. It picks up where it was: a set's time, a rewound stream's place, or the live edge
+  for live. Meanwhile the notice line (`PlayerNotice`) says it's reconnecting. If none of
+  the retries work, it stops and says to check the connection. A failure before anything
+  played (the Pi's down, the stream's full) isn't retried; it says so straight away.
+- **Keyboard** (`usePlayerShortcuts`), on `/opium-den` pages while something's loaded:
+  space or k plays and pauses, left and right skip back 15 s and forward 30 s, m mutes. It
+  leaves keys alone when you're typing, a control has focus (a focused slider's arrows,
+  a focused button's space), or a dialog's open. Other pages keep their own keys (the
+  gallery's arrows, the console).
+- **AirPlay and Cast** (`castTarget.ts`, `CastButton`): in Safari it's AirPlay, to an Apple
+  TV, an AirPlay speaker, or the den TV's castpi. Elsewhere it's the Remote Playback API,
+  which is Chromecast from Chrome on Android. The button only shows once the browser has
+  seen somewhere to send it: in the player bar, and in the live room's and set page's
+  headers while that's what's loaded. It opens the browser's own list. A Chromecast
+  fetches the stream's url itself, so it's still you listening in the room.
+- **Live, or from earlier on**: the live stream can play from any point in the set so
+  far. The Pi serves the set's recording from there and keeps reading it as it grows
+  (`GET /dj/live?at_s=`), so you stay that far behind until you go back to live
+  ("rewound" in `useAudioPlayer`). Its clock is seconds since the stream's `started_at`, the
+  same as the trace's. A seek within a few seconds of what live sounds like (`LIVE_SNAP_S`,
+  counting the relay's ~8 s lag, `LIVE_LISTENER_LAG_S`) just plays live. Pausing the live
+  stream hangs up instead of buffering; playing it again picks up where you paused if you
+  were behind, or at the live edge if you weren't. When the set ends, a rewound stream
+  plays to the end of the recording and stops.
 - **Tracks** (`PlayerTrack`, built by `djSetTrack` and `djLiveTrack` in `djApi.ts`) carry
   their full view's link (`href`) and cover thumbnail (`artSrc`) along with the title and
   audio url. A live room's stream is always the one track id (`djLiveTrackId(room)`),
-  whatever set's on, and carries its room (`liveRoom`, null for a set).
+  whatever set's on, and carries its room (`liveRoom`, null for a set) and when it started
+  (`liveStartedMs`), the clock its seeking counts from.
 - **Lock screen**: it sets the media session, so phones show the title, the cover (the
   site's icon without one), play/pause, skip back/forward and a scrubber (position state).
-  Recorded sets only; the stream gets play/pause.
+  The stream gets play/pause and skip back/forward, but no scrubber.
 - **Player bar** (`PlayerBar`): pinned to the bottom of every page once anything plays, a
   black strip (`.den-invert`) wherever on the site it shows. Cover, title, red play/pause, back 15 s / forward 30 s, a seek bar with elapsed and total
-  time, volume, and an X. For the live stream the seek bar is a LIVE pill. The cover and
+  time, cast (when there's somewhere to send it), volume, and an X. For the live stream (`LiveProgress`) the seek bar runs from the
+  set's start to now, full while it's live. On the left is how long it's been on, or while
+  you're behind, how far (-2:15). On the right is a blinking LIVE, or while you're behind a
+  "Go live" button (`GoLiveButton`). Skipping back from live goes 15 s back from what you
+  were hearing. The cover and
   title open the full view. On phones it folds down to a mini player (cover, title,
-  play/pause, the X, a thin progress line) and tapping anywhere but the buttons opens the
+  play/pause, cast, the X, a thin progress line) and tapping anywhere but the buttons opens the
   full view. The X is for when you're done listening (`stop`): it stops and unloads the
   audio, clears the track and takes the controls off the lock screen, and the bar's gone
   until something's played again. While
@@ -560,7 +612,7 @@ along the bottom of every other page.
 | `website/components/opium-den/LiveSectionLink.tsx` | The den's link over to the live section, with the live status |
 | `website/components/opium-den/DjBooth.tsx` | The live section: the stats, and wires the live monitor and set list to the shared player |
 | `website/components/opium-den/LiveHero.tsx` | A live monitor on the section (one per DJ on air), the way into their room: the on air readout, buttons and time axis |
-| `website/components/opium-den/LiveTrace.tsx` | The monitor's chart paper: the set so far traced with the room's chat, the latest messages pinned on; and the live room's stage (`LiveRoomStage`) |
+| `website/components/opium-den/LiveTrace.tsx` | The monitor's chart paper: the set so far traced with the room's chat, the latest messages pinned on; and the live room's stage (`LiveRoomStage`), whose trace is a seek bar (`TraceSeek`) |
 | `website/components/opium-den/RoomEntry.tsx` | The live room's way in: name, character picker, picture upload |
 | `website/components/opium-den/RoomAvatar.tsx` | How someone looks in the room: their character or their picture |
 | `website/components/opium-den/roomCharacters.ts` | The room's twelve characters, and which one an avatar number is |
@@ -577,7 +629,7 @@ along the bottom of every other page.
 | `website/components/opium-den/SetTrace.tsx` | One set's waveform drawn to scale in the list, with its chat ticks; a seek bar |
 | `website/components/opium-den/SetArt.tsx` | A set's cover, or the placeholder tile |
 | `website/components/opium-den/CoverViewer.tsx` | A cover full screen, from the set page |
-| `website/components/opium-den/SetReplay.tsx` | The set page: header, waveform, chat replay |
+| `website/components/opium-den/SetReplay.tsx` | The set page: header, where it starts (`?t=` or where you left off), copy link, waveform, chat replay |
 | `website/components/opium-den/Waveform.tsx` | The set page's waveform seek bar with chat markers, plus the shared bars (`WaveBars`) and helpers |
 | `website/components/opium-den/ChatLine.tsx` | One chat line, shared by the room and the replay |
 | `website/components/opium-den/useDjSetTraces.ts` | Loads each listed set's waveform and chat once, for the to-scale list |
@@ -590,7 +642,11 @@ along the bottom of every other page.
 | `website/components/opium-den/SliderBar.tsx` | Seek and volume slider, and `RangeOverlay` (the invisible range input the slider and waveform sit under) |
 | `website/components/opium-den/EqBars.tsx` | The bouncing equalizer (`.den-eq-bar` in `globals.css`) |
 | `website/components/opium-den/playerIcons.tsx` | Play, pause, skip, volume, chevron, send, external link, record and spinner icons |
-| `website/components/opium-den/useAudioPlayer.ts` | The audio element: play/pause/seek/volume state, live-edge reconnects, media session |
+| `website/components/opium-den/useAudioPlayer.ts` | The audio element: play/pause/seek/volume state, playing the live stream from earlier on, reconnecting, resuming sets, cast targets, media session |
+| `website/components/opium-den/setPositions.ts` | Where each set was left off, in localStorage (tested in `setPositions.test.ts`) |
+| `website/components/opium-den/momentLinks.ts` | `?t=` links to a moment in a set: reading, writing and building them (tested in `momentLinks.test.ts`) |
+| `website/components/opium-den/castTarget.ts` | AirPlay (Safari) and Remote Playback (Chromecast): watching for targets and opening the picker |
+| `website/components/opium-den/usePlayerShortcuts.ts` | The player's keyboard shortcuts on den pages |
 | `website/lib/useScrub.ts` | Holds a slider's drag position and commits it on release |
 | `website/lib/usePoll.ts` | Fetch now and every so often while the tab's visible; used by the hooks below and the room's status |
 | `website/components/opium-den/useDjStream.ts` | Polls `/dj/status` and `/dj/sets` for the live section |

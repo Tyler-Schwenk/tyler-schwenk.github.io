@@ -7,6 +7,7 @@ import { useAudioPlayer, type AudioPlayer } from "@/components/opium-den/useAudi
 import { useChatNickname } from "@/components/opium-den/useDjChat";
 import { useDjRoom, type DjRoomPresence } from "@/components/opium-den/useDjRoom";
 import { useListenerId } from "@/components/opium-den/useListenerId";
+import { usePlayerShortcuts } from "@/components/opium-den/usePlayerShortcuts";
 import { useRoomLook } from "@/components/opium-den/useRoomLook";
 import PlayerBar from "./PlayerBar";
 
@@ -17,11 +18,11 @@ export type ListenAs = { nickname: string; look: NonNullable<DjRoomLook> };
 export type DenRoom = DjRoomPresence & {
   /**
    * starts a live room's stream as you (your saved name and look, or `as`), straight from
-   * the tap: the stream's url brings you into that room. with no name or look yet, or one
-   * the pi turned away, it takes you to that room's way in instead, which starts it once
-   * you're in.
+   * the tap: the stream's url brings you into that room. atS plays it from that far into
+   * the set instead of live. with no name or look yet, or one the pi turned away, it takes
+   * you to that room's way in instead, which starts it (live) once you're in.
    */
-  listenLive: (stream: DjLiveStream, as?: ListenAs) => void;
+  listenLive: (stream: DjLiveStream, as?: ListenAs, atS?: number) => void;
 };
 
 /**
@@ -43,7 +44,8 @@ const BAR_HIDDEN_PATH_PREFIXES = ["/display", "/admin"];
 
 /**
  * the opium den's one audio player, for the whole site. it lives in the root layout, so
- * a set or the stream keeps playing wherever you go. renders the minimized player (the
+ * a set or the stream keeps playing wherever you go, with keyboard shortcuts on the den's
+ * pages (usePlayerShortcuts). renders the minimized player (the
  * bar along the bottom) whenever something's loaded, except while that track's own full
  * view is open (its set page, or the live room), which has the controls already.
  *
@@ -61,6 +63,7 @@ const BAR_HIDDEN_PATH_PREFIXES = ["/display", "/admin"];
  */
 export default function DenPlayerProvider({ children }: { children: ReactNode }) {
   const player = useAudioPlayer();
+  usePlayerShortcuts(player);
   const [coveredTrackId, setCoveredTrackId] = useState<string | null>(null);
   const pathname = usePathname() ?? "";
   const hiddenHere = BAR_HIDDEN_PATH_PREFIXES.some((prefix) => pathname.startsWith(prefix));
@@ -80,10 +83,10 @@ export default function DenPlayerProvider({ children }: { children: ReactNode })
   const { turnedAway } = presence;
 
   const listenLive = useCallback(
-    (stream: DjLiveStream, as?: ListenAs) => {
+    (stream: DjLiveStream, as?: ListenAs, atS?: number) => {
       const listenAs = as ?? (nickname && look && turnedAway === null ? { nickname, look } : null);
       if (listenerId && listenAs) {
-        play(djLiveTrack(stream, { id: listenerId, ...listenAs }));
+        play(djLiveTrack(stream, { id: listenerId, ...listenAs }), atS);
         return;
       }
       if (openRoom !== stream.room) router.push(liveRoomPath(stream.room));

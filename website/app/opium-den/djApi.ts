@@ -218,6 +218,9 @@ export type DjLiveTrace = {
 /** a live room's stream, for an <audio> element. it only plays for someone in that room (see djLiveTrack). */
 export const DJ_LIVE_URL = `${API_BASE}/dj/live`;
 
+/** the live stream url's param for playing it from earlier on in the set: seconds since it started. */
+export const DJ_LIVE_AT_PARAM = "at_s";
+
 /**
  * a live room's stream's player id, so every page agrees which room's stream is playing.
  *
@@ -502,6 +505,7 @@ export function djSetTrack(set: DjSet): PlayerTrack {
     src: djSetAudioUrl(set.id, set.access_key),
     live: false,
     liveRoom: null,
+    liveStartedMs: null,
     href: djSetPagePath(set.id),
     artSrc: djSetThumbUrl(set),
   };
@@ -565,6 +569,7 @@ export function djLiveTrack(stream: DjLiveStream, listener: DjLiveListener): Pla
     src: `${DJ_LIVE_URL}?${params}`,
     live: true,
     liveRoom: stream.room,
+    liveStartedMs: djLiveStartedMs(stream),
     href: liveRoomPath(stream.room),
     artSrc: djLiveThumbUrl(stream),
   };
@@ -578,10 +583,18 @@ export type PlayerTrack = {
   /** second line, like the date or "live from the den". */
   subtitle: string;
   src: string;
-  /** the live stream: no seeking, and resuming jumps back to the live edge. */
+  /**
+   * the live stream: endless, with no length of its own. it can be played from earlier
+   * on in the set (useAudioPlayer's seek), from the set's recording.
+   */
   live: boolean;
   /** the live room it's the stream of, null for a recorded set. */
   liveRoom: string | null;
+  /**
+   * when the live stream started (ms since the epoch), the clock its seeking counts from:
+   * the live edge is now minus this. null for a recorded set, and when the status didn't say.
+   */
+  liveStartedMs: number | null;
   /** the site page that's this track's full view (a set's replay, the live room). */
   href: string;
   /** cover art, square-ish, null for none (the player shows a placeholder). */
