@@ -61,6 +61,7 @@ Everything for the page is in `app/pac-tyler/` and `components/pac-tyler/`, apar
 - The layer panel turns the rides and each tier outline on and off
 - The scroll wheel scrolls the page until the map is clicked, then zooms the map until the pointer leaves it, so scrolling past the map doesn't get stuck
 - The browser only asks for location when the locate button is pressed. It then drops a blue dot and flies there
+- The full screen button (under locate) makes the map and its layer panel fill the screen, using the browser's fullscreen. iPhone Safari only allows that for video, so there the map is pinned over the page instead (`.pac-fullscreen` in `app/globals.css`), and the button or Escape puts it back. While it's full screen the scroll wheel always zooms the map
 
 ### Ride log
 - **All time** and **Year** chart miles per month. Clicking a month's bar switches to **Month** for that month

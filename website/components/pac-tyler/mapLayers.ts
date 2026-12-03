@@ -34,6 +34,17 @@ const LOCATE_ICON_SVG =
   '<circle cx="8" cy="8" r="5"/><circle cx="8" cy="8" r="1.5" fill="currentColor"/>' +
   '<path d="M8 0.5v2.5M8 13v2.5M0.5 8h2.5M13 8h2.5"/></svg>';
 
+// marks the map's wrapper while it fills the screen, by either route. styled in globals.css
+const FULLSCREEN_CLASS = "pac-fullscreen";
+const ENTER_FULLSCREEN_LABEL = "Full screen";
+const EXIT_FULLSCREEN_LABEL = "Exit full screen";
+const ENTER_FULLSCREEN_ICON_SVG =
+  '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">' +
+  '<path d="M1 5V1h4M9 1h4v4M13 9v4H9M5 13H1V9"/></svg>';
+const EXIT_FULLSCREEN_ICON_SVG =
+  '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">' +
+  '<path d="M5 1v4H1M13 5H9V1M9 13V9h4M1 9h4v4"/></svg>';
+
 /**
  * Draw each coverage tier's outline on the map as a dashed line in its tier color.
  *
@@ -169,6 +180,84 @@ function createLocationMarker(): L.CircleMarker {
 }
 
 /**
+ * Add a button under the locate button that makes the map, and its overlays, fill the
+ * screen. Uses the browser's fullscreen where it can; iphone safari only allows that for
+ * video, so there the wrapper is pinned over the page instead, and escape or the button
+ * puts it back. The scroll wheel zooms the map the whole time it's full screen.
+ *
+ * @param map - Leaflet map to add the button to.
+ * @param wrapper - The element to fill the screen with: the map plus its layer panel.
+ * @returns Cleanup that leaves full screen and removes the document listeners.
+ */
+export function addFullscreenControl(map: L.Map, wrapper: HTMLElement): () => void {
+  const control = new L.Control({ position: "topright" });
+  const bar = L.DomUtil.create("div", "leaflet-bar");
+  const button = L.DomUtil.create("button", "", bar);
+  button.type = "button";
+  L.DomEvent.disableClickPropagation(bar);
+  control.onAdd = () => bar;
+  control.addTo(map);
+
+  const usesBrowserFullscreen = document.fullscreenEnabled;
+
+  /**
+   * Match the class, button, scroll zoom and page scroll to whether the map is full screen.
+   *
+   * @param on - Whether the map now fills the screen.
+   */
+  const apply = (on: boolean): void => {
+    wrapper.classList.toggle(FULLSCREEN_CLASS, on);
+    const label = on ? EXIT_FULLSCREEN_LABEL : ENTER_FULLSCREEN_LABEL;
+    button.title = label;
+    button.setAttribute("aria-label", label);
+    button.setAttribute("aria-pressed", String(on));
+    button.innerHTML = on ? EXIT_FULLSCREEN_ICON_SVG : ENTER_FULLSCREEN_ICON_SVG;
+    if (on) {
+      map.scrollWheelZoom.enable();
+    } else {
+      map.scrollWheelZoom.disable();
+    }
+    // the pinned fallback leaves the page underneath, which mustn't scroll behind it
+    if (!usesBrowserFullscreen) {
+      document.documentElement.style.overflow = on ? "hidden" : "";
+    }
+    map.invalidateSize();
+  };
+
+  const isOn = (): boolean => wrapper.classList.contains(FULLSCREEN_CLASS);
+  const onFullscreenChange = (): void => apply(document.fullscreenElement === wrapper);
+  const onKeyDown = (event: KeyboardEvent): void => {
+    if (event.key === "Escape" && isOn()) apply(false);
+  };
+
+  button.addEventListener("click", () => {
+    if (!usesBrowserFullscreen) {
+      apply(!isOn());
+      return;
+    }
+    const request = isOn() ? document.exitFullscreen() : wrapper.requestFullscreen();
+    request.catch((err) => console.error("Couldn't toggle full screen for the map:", err));
+  });
+
+  if (usesBrowserFullscreen) {
+    document.addEventListener("fullscreenchange", onFullscreenChange);
+  } else {
+    document.addEventListener("keydown", onKeyDown);
+  }
+  apply(false);
+
+  return () => {
+    document.removeEventListener("fullscreenchange", onFullscreenChange);
+    document.removeEventListener("keydown", onKeyDown);
+    if (document.fullscreenElement === wrapper) {
+      document.exitFullscreen().catch(() => undefined);
+    }
+    wrapper.classList.remove(FULLSCREEN_CLASS);
+    document.documentElement.style.overflow = "";
+  };
+}
+
+/**
  * Keep the scroll wheel scrolling the page until the map is clicked, then let it zoom
  * the map until the pointer leaves. otherwise scrolling down the page gets stuck zooming.
  *
@@ -176,5 +265,9 @@ function createLocationMarker(): L.CircleMarker {
  */
 export function enableScrollZoomOnClick(map: L.Map): void {
   map.on("click", () => map.scrollWheelZoom.enable());
-  map.on("mouseout", () => map.scrollWheelZoom.disable());
+  map.on("mouseout", () => {
+    // full screen there's no page to scroll, so the wheel always zooms
+    if (map.getContainer().closest(`.${FULLSCREEN_CLASS}`)) return;
+    map.scrollWheelZoom.disable();
+  });
 }

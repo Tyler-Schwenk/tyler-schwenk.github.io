@@ -95,15 +95,12 @@ export default function PacTyler() {
                     Jeff
                   </a>
                   . One day, as I was moving back to San Diego and Jeff was looking to move away,
-                  he described part of his motivation to leave.
+                  he described part of his motivation to leave. He compared living in a city for
+                  a long time to being in a cottage in the woods after a snowfall. At first the
+                  options are limitless, as you must blaze a trail in every direction. But after
+                  some time you stamp down your main paths, and end up sticking to them out of
+                  convenience. This is an attempt to continue exploring throughout my daily life.
                 </p>
-                <p className="border-l-2 border-pac-gold/60 pl-5 text-pac-ink">
-                  He compared living in a city for a long time to being in a cottage in the woods
-                  after a snowfall. At first the options are limitless, as you must blaze a trail
-                  in every direction. But after some time you stamp down your main paths, and end
-                  up sticking to them out of convenience.
-                </p>
-                <p>This is an attempt to continue exploring throughout my daily life.</p>
                 <p>
                   Also inspired by Tom7&apos;s{" "}
                   <a href="https://www.youtube.com/watch?v=1c8i5SABqwU" target="_blank" rel="noopener noreferrer" className={LINK_CLASS}>

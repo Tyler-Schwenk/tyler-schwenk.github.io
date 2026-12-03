@@ -16,6 +16,7 @@ import {
 } from "./constants";
 import { buildDisplayGeoJson } from "./geo";
 import {
+  addFullscreenControl,
   addLocateControl,
   addRouteLayer,
   addTierOutlines,
@@ -27,13 +28,14 @@ const BASEMAP_ATTRIBUTION =
 const ROUTES_LAYER_KEY = "routes";
 
 /**
- * The ride map: every ride in gold over a dark basemap, the coverage tier outlines, and a
- * panel for turning each of those on and off. Leaflet touches `window`, so this only
+ * The ride map: every ride in gold over a dark basemap, the coverage tier outlines, a
+ * panel for turning each of those on and off, and a full screen button. Leaflet touches `window`, so this only
  * renders on the client (PacTylerMap loads it with next/dynamic and no SSR).
  *
  * @returns The map.
  */
 export default function PacTylerMapClient() {
+  const wrapperRef = useRef<HTMLDivElement>(null);
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   // every toggleable layer, by "routes" or a tier number
@@ -45,8 +47,9 @@ export default function PacTylerMapClient() {
   const [hidden, setHidden] = useState<Set<string | number>>(new Set());
 
   useEffect(() => {
+    const wrapper = wrapperRef.current;
     const container = mapContainerRef.current;
-    if (!container || mapRef.current) return;
+    if (!wrapper || !container || mapRef.current) return;
 
     const map = L.map(container, {
       center: MAP_CENTER,
@@ -61,6 +64,7 @@ export default function PacTylerMapClient() {
 
     L.control.zoom({ position: "topright" }).addTo(map);
     addLocateControl(map);
+    const removeFullscreen = addFullscreenControl(map, wrapper);
     enableScrollZoomOnClick(map);
     L.tileLayer(DARK_BASEMAP_TILE_URL, {
       attribution: BASEMAP_ATTRIBUTION,
@@ -101,6 +105,7 @@ export default function PacTylerMapClient() {
       .finally(() => setLoading(false));
 
     return () => {
+      removeFullscreen();
       map.remove();
       mapRef.current = null;
       layers.clear();
@@ -130,7 +135,7 @@ export default function PacTylerMapClient() {
 
   return (
     // isolate keeps leaflet's own z-indexes from stacking above the site's floating nav
-    <div className="relative isolate">
+    <div ref={wrapperRef} className="relative isolate">
       <div ref={mapContainerRef} className={`pac-map ${MAP_FRAME_CLASS}`} />
 
       {(loading || error) && (
