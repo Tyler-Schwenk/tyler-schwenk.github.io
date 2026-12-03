@@ -1,5 +1,6 @@
 """
-Outgoing email over SMTP, for the opium den's live alerts.
+Outgoing email over SMTP: the opium den's live alerts and dj login emails, and the
+library's borrow requests.
 
 Any provider with SMTP works (resend, gmail with an app password, ...), set through the
 SMTP_* and MAIL_FROM settings. Each email goes out on its own (never one email with

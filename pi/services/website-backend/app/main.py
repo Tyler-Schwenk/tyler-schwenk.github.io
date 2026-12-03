@@ -32,6 +32,7 @@ from app.routers import (
     gallery,
     kiln,
     kiln_journal,
+    library,
     mallard,
     monitor,
     pac_tyler,
@@ -141,3 +142,4 @@ app.include_router(dj_alerts.router)
 app.include_router(dj_guests.router)
 app.include_router(monitor.router)
 app.include_router(dental.router)
+app.include_router(library.router)

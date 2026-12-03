@@ -103,7 +103,8 @@ class Settings(BaseSettings):
 
     # Outgoing email, for the opium den's live alerts (see pi/docs/services/dj-stream.md,
     # "Live alerts"). Any SMTP provider works; port 465 means implicit TLS, anything else
-    # STARTTLS. An empty SMTP_HOST turns alerts off (signing up answers 503).
+    # STARTTLS. An empty SMTP_HOST turns alerts and the library's borrow form off (both
+    # answer 503).
     SMTP_HOST: str = ""
     SMTP_PORT: int = 587
     SMTP_USERNAME: str = ""
@@ -114,6 +115,9 @@ class Settings(BaseSettings):
     # where a new guest dj request gets emailed (Tyler's own address). Empty sends
     # nothing; the request still waits in the DJ admin page.
     DJ_GUEST_REQUEST_EMAIL: str = ""
+    # where "can I borrow this?" requests from the /library shelf get emailed (Tyler's own
+    # address). Empty turns the borrow form off (it answers 503).
+    LIBRARY_BORROW_EMAIL: str = ""
     # the one reusable fart-pi share invite every approved guest dj gets (Tailscale admin
     # console, fart-pi, Share, reusable link). Empty means their booth says it's coming.
     DJ_GUEST_TAILSCALE_INVITE_URL: str = ""
