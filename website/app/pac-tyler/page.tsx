@@ -40,14 +40,13 @@ export default function PacTyler() {
       <main className="min-h-screen bg-pac-bg font-pac text-pac-ink">
         <div className="mx-auto max-w-6xl px-5 pb-28 pt-24 sm:px-8 sm:pt-28">
           <header className="max-w-3xl">
-            <p className="font-pac-mono text-xs text-pac-faint">San Diego, 2023 to 2026</p>
-            <h1 className="mt-6">
+            <h1>
               <Image
                 src="/images/logo-Pac-Tyler.png"
                 alt="Pac-Tyler"
                 width={1024}
                 height={251}
-                className="h-auto w-full max-w-[520px]"
+                className="h-auto w-full max-w-[760px]"
                 priority
               />
             </h1>
