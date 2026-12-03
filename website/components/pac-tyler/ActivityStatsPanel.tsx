@@ -3,297 +3,209 @@
 import { useEffect, useMemo, useState } from "react";
 import { fetchActivityDataset } from "./activityData";
 import {
+  COUNT_FORMATTER,
   FILTER_MODE_ALL,
   FILTER_MODE_MONTH,
   FILTER_MODE_YEAR,
   GRANULARITY_DAILY,
   GRANULARITY_WEEKLY,
+  MILES_FORMATTER,
   MONTH_KEY_PATTERN,
+  SPAN_DATE_FORMATTER,
 } from "./constants";
-import { MonthlyDistanceChart } from "./MonthlyDistanceChart";
+import { DistanceChart } from "./DistanceChart";
+import { RangeStepper } from "./RangeStepper";
 import { buildRangeOptions, buildRangeStats, filterActivitiesByRange } from "./ranges";
-import { buildDailyDistanceSeries, buildMonthlyDistanceSeries, buildWeeklyDistanceSeries, formatMonthKeyLabel } from "./series";
-import { StatCard } from "./StatCard";
+import { type SegmentOption, SegmentedControl } from "./SegmentedControl";
+import {
+  buildDailyDistanceSeries,
+  buildMonthlyDistanceSeries,
+  buildWeeklyDistanceSeries,
+  formatMonthKeyLabel,
+} from "./series";
+import { Stat } from "./Stat";
 import type { ActivityDatasetEntry, FilterMode, MonthGranularity, MonthlyDistancePoint } from "./types";
 
+const AVERAGE_DECIMALS = 2;
+const RANGE_OPTIONS: SegmentOption<FilterMode>[] = [
+  { value: FILTER_MODE_ALL, label: "All time" },
+  { value: FILTER_MODE_YEAR, label: "Year" },
+  { value: FILTER_MODE_MONTH, label: "Month" },
+];
+const GRANULARITY_OPTIONS: SegmentOption<MonthGranularity>[] = [
+  { value: GRANULARITY_DAILY, label: "Daily" },
+  { value: GRANULARITY_WEEKLY, label: "Weekly" },
+];
+
 /**
- * The "Activity Stats & Distance" section: range pickers, stat cards and the
- * distance chart. It loads the activity dataset itself and drills from the
- * monthly chart into a month when a point is clicked.
+ * The ride log: a range picker (all time, a year or a month), the range's totals, and a
+ * bar chart of its miles. Clicking a month's bar opens that month day by day.
  *
- * @returns The stats section.
+ * @returns The ride log section.
  */
 export default function ActivityStatsPanel() {
-  const [activityDataset, setActivityDataset] = useState<ActivityDatasetEntry[]>(
-    []
-  );
-  const [availableYears, setAvailableYears] = useState<number[]>([]);
-  const [availableMonths, setAvailableMonths] = useState<string[]>([]);
+  const [activities, setActivities] = useState<ActivityDatasetEntry[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [filterMode, setFilterMode] = useState<FilterMode>(FILTER_MODE_ALL);
   const [selectedYear, setSelectedYear] = useState<number | null>(null);
   const [selectedMonth, setSelectedMonth] = useState<string | null>(null);
-  const [monthGranularity, setMonthGranularity] = useState<MonthGranularity>(
-    GRANULARITY_DAILY
-  );
-  const [datasetError, setDatasetError] = useState<string | null>(null);
-
-  const filteredActivities = useMemo(
-    () =>
-      filterActivitiesByRange(
-        activityDataset,
-        filterMode,
-        selectedYear,
-        selectedMonth
-      ),
-    [activityDataset, filterMode, selectedYear, selectedMonth]
-  );
-
-  const rangeStats = useMemo(
-    () => buildRangeStats(filteredActivities),
-    [filteredActivities]
-  );
-
-  const chartDistance = useMemo(() => {
-    if (filterMode === FILTER_MODE_MONTH) {
-      return monthGranularity === GRANULARITY_WEEKLY
-        ? buildWeeklyDistanceSeries(filteredActivities, selectedMonth)
-        : buildDailyDistanceSeries(filteredActivities, selectedMonth);
-    }
-
-    return buildMonthlyDistanceSeries(filteredActivities);
-  }, [filteredActivities, filterMode, monthGranularity, selectedMonth]);
-
-  const chartTitle = useMemo(() => {
-    if (filterMode === FILTER_MODE_MONTH) {
-      return monthGranularity === GRANULARITY_WEEKLY
-        ? "Distance Per Week"
-        : "Distance Per Day";
-    }
-
-    return "Distance Per Month";
-  }, [filterMode, monthGranularity]);
-
-  /**
-   * Drill down into a month when a chart point is selected.
-   *
-   * @param point - Selected chart point.
-   */
-  const handlePointSelect = (point: MonthlyDistancePoint): void => {
-    if (filterMode === FILTER_MODE_MONTH) {
-      return;
-    }
-
-    if (!MONTH_KEY_PATTERN.test(point.monthKey)) {
-      return;
-    }
-
-    setFilterMode(FILTER_MODE_MONTH);
-    setSelectedMonth(point.monthKey);
-    setMonthGranularity(GRANULARITY_DAILY);
-  };
+  const [granularity, setGranularity] = useState<MonthGranularity>(GRANULARITY_DAILY);
 
   useEffect(() => {
-    /**
-     * Fetch the derived activity dataset used by analytics charts.
-     *
-     * @returns Promise that resolves when the dataset is loaded.
-     */
-    const loadActivityDataset = async (): Promise<void> => {
-      try {
-        const activities = await fetchActivityDataset();
-        setActivityDataset(activities);
-        const options = buildRangeOptions(activities);
-        setAvailableYears(options.years);
-        setAvailableMonths(options.months);
-        setSelectedYear((previous) => {
-          if (previous !== null && options.years.includes(previous)) {
-            return previous;
-          }
-          return options.years.length > 0
-            ? options.years[options.years.length - 1]
-            : null;
-        });
-        setSelectedMonth((previous) => {
-          if (previous && options.months.includes(previous)) {
-            return previous;
-          }
-          return options.months.length > 0
-            ? options.months[options.months.length - 1]
-            : null;
-        });
-      } catch (err) {
+    fetchActivityDataset()
+      .then((loaded) => {
+        setActivities(loaded);
+        // start the year and month pickers on the latest ones
+        const options = buildRangeOptions(loaded);
+        setSelectedYear(options.years.at(-1) ?? null);
+        setSelectedMonth(options.months.at(-1) ?? null);
+      })
+      .catch((err) => {
         console.error("Error loading activity dataset:", err);
-        setDatasetError(
-          err instanceof Error ? err.message : "Failed to load activity dataset"
-        );
-      }
-    };
-
-    loadActivityDataset();
+        const reason = err instanceof Error ? err.message : "the request failed";
+        setError(`Couldn't load the ride log (${reason}). Try refreshing the page.`);
+      });
   }, []);
 
+  const rangeOptions = useMemo(() => buildRangeOptions(activities ?? []), [activities]);
+
+  const filtered = useMemo(
+    () => filterActivitiesByRange(activities ?? [], filterMode, selectedYear, selectedMonth),
+    [activities, filterMode, selectedYear, selectedMonth]
+  );
+  const stats = useMemo(() => buildRangeStats(filtered), [filtered]);
+
+  const isMonth = filterMode === FILTER_MODE_MONTH;
+  const chartData = useMemo(() => {
+    if (!isMonth) return buildMonthlyDistanceSeries(filtered);
+    return granularity === GRANULARITY_WEEKLY
+      ? buildWeeklyDistanceSeries(filtered, selectedMonth)
+      : buildDailyDistanceSeries(filtered, selectedMonth);
+  }, [filtered, isMonth, granularity, selectedMonth]);
+  const chartTitle = !isMonth
+    ? "Miles per month"
+    : granularity === GRANULARITY_WEEKLY
+      ? "Miles per week"
+      : "Miles per day";
+
+  /**
+   * Open a month day by day when its bar is clicked.
+   *
+   * @param point - The clicked month.
+   */
+  const openMonth = (point: MonthlyDistancePoint): void => {
+    if (isMonth || !MONTH_KEY_PATTERN.test(point.monthKey)) return;
+    setFilterMode(FILTER_MODE_MONTH);
+    setSelectedMonth(point.monthKey);
+    setGranularity(GRANULARITY_DAILY);
+  };
+
   return (
-    <details
-      className="bg-[#1a1a1a] border-2 border-[#E3B800] rounded-lg p-6 shadow-[0_0_20px_rgba(227,184,0,0.2)]"
-      open
-    >
-      <summary className="cursor-pointer font-mono text-[#E3B800] text-lg">
-        Activity Stats &amp; Distance
-      </summary>
-      <div className="mt-6 space-y-6">
-        <div className="flex flex-wrap items-end gap-4">
-          <div className="flex flex-col gap-2">
-            <label className="text-xs uppercase tracking-wider text-gray-400 font-mono">
-              Range
-            </label>
-            <select
-              className="bg-black/40 border border-[#E3B800]/60 text-[#E3B800] font-mono text-sm rounded px-3 py-2"
+    <section aria-labelledby="pac-log-heading">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-pac-line pb-3">
+        <h2 id="pac-log-heading" className="text-sm font-medium text-pac-ink">
+          Ride log
+        </h2>
+        {activities && (
+          <div className="flex flex-wrap items-center gap-2">
+            <SegmentedControl
+              label="Range"
+              options={RANGE_OPTIONS}
               value={filterMode}
-              onChange={(event) => {
-                const nextMode = event.target.value as FilterMode;
-                setFilterMode(nextMode);
-                if (nextMode === FILTER_MODE_YEAR && selectedYear === null) {
-                  setSelectedYear(
-                    availableYears.length > 0
-                      ? availableYears[availableYears.length - 1]
-                      : null
-                  );
-                }
-                if (nextMode === FILTER_MODE_MONTH && selectedMonth === null) {
-                  setSelectedMonth(
-                    availableMonths.length > 0
-                      ? availableMonths[availableMonths.length - 1]
-                      : null
-                  );
-                }
-              }}
-            >
-              <option value={FILTER_MODE_ALL}>All Time</option>
-              <option value={FILTER_MODE_YEAR}>Year</option>
-              <option value={FILTER_MODE_MONTH}>Month</option>
-            </select>
+              onChange={setFilterMode}
+            />
+            {filterMode === FILTER_MODE_YEAR && selectedYear !== null && (
+              <RangeStepper
+                label="Year"
+                options={rangeOptions.years.map((year) => ({ value: String(year), label: String(year) }))}
+                value={String(selectedYear)}
+                onChange={(year) => setSelectedYear(Number(year))}
+              />
+            )}
+            {isMonth && selectedMonth && (
+              <RangeStepper
+                label="Month"
+                options={rangeOptions.months.map((month) => ({
+                  value: month,
+                  label: formatMonthKeyLabel(month),
+                }))}
+                value={selectedMonth}
+                onChange={setSelectedMonth}
+              />
+            )}
           </div>
-
-          {filterMode === FILTER_MODE_YEAR && (
-            <div className="flex flex-col gap-2">
-              <label className="text-xs uppercase tracking-wider text-gray-400 font-mono">
-                Year
-              </label>
-              <select
-                className="bg-black/40 border border-[#E3B800]/60 text-[#E3B800] font-mono text-sm rounded px-3 py-2"
-                value={selectedYear ?? ""}
-                onChange={(event) =>
-                  setSelectedYear(
-                    event.target.value ? Number(event.target.value) : null
-                  )
-                }
-              >
-                {availableYears.map((year) => (
-                  <option key={`year-${year}`} value={year}>
-                    {year}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          {filterMode === FILTER_MODE_MONTH && (
-            <>
-              <div className="flex flex-col gap-2">
-                <label className="text-xs uppercase tracking-wider text-gray-400 font-mono">
-                  Month
-                </label>
-                <select
-                  className="bg-black/40 border border-[#E3B800]/60 text-[#E3B800] font-mono text-sm rounded px-3 py-2"
-                  value={selectedMonth ?? ""}
-                  onChange={(event) =>
-                    setSelectedMonth(event.target.value || null)
-                  }
-                >
-                  {availableMonths.map((monthKey) => (
-                    <option key={`month-${monthKey}`} value={monthKey}>
-                      {formatMonthKeyLabel(monthKey)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="flex flex-col gap-2">
-                <label className="text-xs uppercase tracking-wider text-gray-400 font-mono">
-                  Detail
-                </label>
-                <select
-                  className="bg-black/40 border border-[#E3B800]/60 text-[#E3B800] font-mono text-sm rounded px-3 py-2"
-                  value={monthGranularity}
-                  onChange={(event) =>
-                    setMonthGranularity(event.target.value as MonthGranularity)
-                  }
-                >
-                  <option value={GRANULARITY_DAILY}>Daily</option>
-                  <option value={GRANULARITY_WEEKLY}>Weekly</option>
-                </select>
-              </div>
-            </>
-          )}
-        </div>
-
-        {datasetError && (
-          <div className="bg-red-900/20 border border-red-500 text-red-200 px-4 py-3 rounded font-mono">
-            <strong>Error:</strong> {datasetError}
-          </div>
-        )}
-
-        {!datasetError && rangeStats && (
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-            <StatCard
-              label="Total Miles"
-              value={rangeStats.totalMiles.toFixed(1)}
-              icon="Miles"
-            />
-            <StatCard
-              label="Activities"
-              value={rangeStats.activityCount.toString()}
-              icon="Count"
-            />
-            <StatCard
-              label="Longest Ride"
-              value={`${rangeStats.longestRide.toFixed(1)} mi`}
-              icon="Max"
-            />
-            <StatCard
-              label="Avg Miles/Day"
-              value={rangeStats.averageMilesPerDay.toFixed(2)}
-              icon="Avg"
-            />
-            <StatCard
-              label="Start Date"
-              value={rangeStats.startDate}
-              icon="Start"
-              small
-            />
-            <StatCard
-              label="End Date"
-              value={rangeStats.endDate}
-              icon="End"
-              small
-            />
-          </div>
-        )}
-
-        {!datasetError && !rangeStats && (
-          <div className="text-sm text-gray-400 font-mono">
-            No activity data available for the selected range.
-          </div>
-        )}
-
-        {!datasetError && chartDistance.length > 0 && (
-          <MonthlyDistanceChart
-            data={chartDistance}
-            title={chartTitle}
-            onPointSelect={handlePointSelect}
-            isPointSelectable={filterMode !== FILTER_MODE_MONTH}
-          />
         )}
       </div>
-    </details>
+
+      {error && <p className="py-6 text-sm text-pac-muted">{error}</p>}
+
+      {!error && !activities && (
+        <div aria-hidden className="h-[124px] animate-pulse border-b border-pac-line" />
+      )}
+
+      {activities && !stats && (
+        <p className="py-6 text-sm text-pac-muted">No rides in this range.</p>
+      )}
+
+      {stats && (
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-6 border-b border-pac-line py-6 sm:grid-cols-4 lg:grid-cols-5">
+          <Stat label="Distance" value={MILES_FORMATTER.format(stats.totalMiles)} unit="mi" />
+          <Stat label="Activities" value={COUNT_FORMATTER.format(stats.activityCount)} />
+          <Stat label="Longest" value={MILES_FORMATTER.format(stats.longestRide)} unit="mi" />
+          <Stat
+            label="Daily average"
+            value={stats.averageMilesPerDay.toFixed(AVERAGE_DECIMALS)}
+            unit="mi"
+          />
+          <Stat
+            label="Span"
+            className="col-span-2 sm:col-span-4 lg:col-span-1"
+            value={
+              <span className="block text-base font-normal leading-snug text-pac-muted">
+                {formatSpanDate(stats.startDate)}
+                <span className="text-pac-faint"> to </span>
+                {formatSpanDate(stats.endDate)}
+              </span>
+            }
+          />
+        </dl>
+      )}
+
+      {chartData.length > 0 && (
+        <div className="pt-8">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <h3 className="text-sm text-pac-muted">{chartTitle}</h3>
+            {isMonth ? (
+              <SegmentedControl
+                label="Chart detail"
+                options={GRANULARITY_OPTIONS}
+                value={granularity}
+                onChange={setGranularity}
+              />
+            ) : (
+              <span className="font-pac-mono text-xs text-pac-faint">
+                Click a month to see its days
+              </span>
+            )}
+          </div>
+          <DistanceChart
+            data={chartData}
+            label={chartTitle}
+            isPointSelectable={!isMonth}
+            onPointSelect={openMonth}
+          />
+        </div>
+      )}
+    </section>
   );
+}
+
+/**
+ * Format a YYYY-MM-DD day for the span stat, like "Jun 16, 2023".
+ *
+ * @param isoDay - Day from buildRangeStats.
+ * @returns The readable date.
+ */
+function formatSpanDate(isoDay: string): string {
+  return SPAN_DATE_FORMATTER.format(new Date(isoDay));
 }

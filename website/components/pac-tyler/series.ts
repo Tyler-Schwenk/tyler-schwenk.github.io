@@ -1,4 +1,4 @@
-import { CHART_MIN_RANGE_MILES, CHART_PADDING, CHART_VIEWBOX_HEIGHT, CHART_VIEWBOX_WIDTH, CHART_X_TICK_COUNT, DAYS_PER_WEEK, DAY_INCREMENT, DAY_LABEL_FORMATTER, MONTH_INDEX_OFFSET, MONTH_LABEL_FORMATTER, MONTH_LABEL_INTERVAL } from "./constants";
+import { CHART_MIN_AXIS_MILES, CHART_NICE_STEPS, CHART_X_TICK_COUNT, CHART_Y_TICK_TARGET, DAYS_PER_WEEK, DAY_INCREMENT, DAY_LABEL_FORMATTER, MONTH_INDEX_OFFSET, MONTH_LABEL_FORMATTER, MONTH_LABEL_INTERVAL } from "./constants";
 import { formatIsoDate, parseIsoDate } from "./ranges";
 import { ActivityDatasetEntry, MonthlyDistancePoint } from "./types";
 
@@ -209,7 +209,7 @@ export const buildWeeklyDistanceSeries = (
 
     series.push({
       monthKey: `week-${formatIsoDate(weekStart)}`,
-      label: `Week of ${DAY_LABEL_FORMATTER.format(weekStart)}`,
+      label: `${DAY_LABEL_FORMATTER.format(weekStart)}–${weekEnd.getUTCDate()}`,
       miles,
     });
   }
@@ -275,48 +275,27 @@ export const buildMonthlyDistanceSeries = (
 };
 
 /**
- * Build chart points mapped to the SVG viewbox.
+ * Pick a y axis for a bar chart: a round top value and evenly spaced gridlines up to it.
  *
- * @param data - Monthly distance series.
- * @param maxMiles - Maximum miles value.
- * @returns Mapped chart points.
- */
-export const buildChartPoints = (
-  data: MonthlyDistancePoint[],
-  maxMiles: number
-): { x: number; y: number; label: string; miles: number }[] => {
-  const chartWidth = CHART_VIEWBOX_WIDTH - CHART_PADDING * 2;
-  const chartHeight = CHART_VIEWBOX_HEIGHT - CHART_PADDING * 2;
-  const safeMaxMiles = maxMiles > 0 ? maxMiles : CHART_MIN_RANGE_MILES;
-
-  return data.map((point, index) => {
-    const divisor = data.length > 1 ? data.length - 1 : 1;
-    const x = CHART_PADDING + (index / divisor) * chartWidth;
-    const yValue = point.miles / safeMaxMiles;
-    const y = CHART_PADDING + (1 - yValue) * chartHeight;
-    return {
-      x,
-      y,
-      label: point.label,
-      miles: point.miles,
-    };
-  });
-};
-
-/**
- * Build an SVG path string for chart points.
+ * the step is the smallest friendly one (1, 2, 2.5 or 5 times a power of ten) that covers
+ * the data in about CHART_Y_TICK_TARGET steps, so labels read 0, 100, 200 rather than
+ * 0, 94, 188.
  *
- * @param points - Chart points in viewbox coordinates.
- * @returns SVG path string.
+ * @param maxMiles - Largest value in the series.
+ * @returns The axis top and its tick values, starting at 0.
  */
-export const buildChartPath = (points: { x: number; y: number }[]): string => {
-  if (points.length === 0) {
-    return "";
-  }
+export const buildAxisScale = (maxMiles: number): { max: number; ticks: number[] } => {
+  const safeMax = Math.max(maxMiles, CHART_MIN_AXIS_MILES);
+  const roughStep = safeMax / CHART_Y_TICK_TARGET;
+  const magnitude = 10 ** Math.floor(Math.log10(roughStep));
+  const multiplier =
+    CHART_NICE_STEPS.find((candidate) => candidate * magnitude >= roughStep) ??
+    CHART_NICE_STEPS[CHART_NICE_STEPS.length - 1];
+  const step = multiplier * magnitude;
+  const tickCount = Math.ceil(safeMax / step);
+  const ticks = Array.from({ length: tickCount + 1 }, (_, index) => index * step);
 
-  return points
-    .map((point, index) => `${index === 0 ? "M" : "L"}${point.x} ${point.y}`)
-    .join(" ");
+  return { max: tickCount * step, ticks };
 };
 
 /**
@@ -338,8 +317,14 @@ export const buildTickIndices = (count: number): number[] => {
     indices.push(index);
   }
 
-  if (indices[indices.length - 1] !== count - 1) {
-    indices.push(count - 1);
+  // the last point always gets a tick. if the regular spacing already landed close to it,
+  // move that tick rather than adding one, or the two labels overlap
+  const lastIndex = count - 1;
+  const lastTick = indices[indices.length - 1];
+  if (lastTick !== lastIndex && lastIndex - lastTick < step / 2 && indices.length > 1) {
+    indices[indices.length - 1] = lastIndex;
+  } else if (lastTick !== lastIndex) {
+    indices.push(lastIndex);
   }
 
   return indices;
