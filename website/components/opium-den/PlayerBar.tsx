@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useEffect } from "react";
-import type { AudioPlayer } from "@/components/opium-den/useAudioPlayer";
+import { liveEdgeS, type AudioPlayer } from "@/components/opium-den/useAudioPlayer";
+import { useNow } from "@/lib/useNow";
 import EqBars from "./EqBars";
-import { PlayerProgress, PlayPauseButton, SkipButton, VolumeControl } from "./PlayerControls";
+import { CastButton, PlayerNotice, PlayerProgress, PlayPauseButton, SkipButton, VolumeControl } from "./PlayerControls";
 import SetArt from "./SetArt";
 import { ChevronIcon, CloseIcon } from "./playerIcons";
 
@@ -12,11 +13,31 @@ import { ChevronIcon, CloseIcon } from "./playerIcons";
 const BAR_CLEARANCE = "calc(6rem + env(safe-area-inset-bottom))";
 // screen-height layouts (the live room, set pages) subtract this so the bar doesn't cover their bottom
 const BAR_CLEARANCE_VAR = "--den-bar-clearance";
+// a rewound live stream's progress line moves as the edge does
+const LIVE_CLOCK_TICK_MS = 1000;
+const PERCENT = 100;
+
+/**
+ * how far along the phone's progress line is.
+ *
+ * @param {AudioPlayer} player - the shared player, with something loaded.
+ * @param {number} nowMs - now, for the live stream's edge.
+ * @returns {number} 0 to 100: a set's position, or for the live stream full unless it's rewound.
+ */
+function progressPercent(player: AudioPlayer, nowMs: number): number {
+  const { track } = player;
+  if (!track) return 0;
+  if (track.live) {
+    const edge = liveEdgeS(track, nowMs);
+    return player.rewound && edge ? Math.min(PERCENT, (player.currentTimeS / edge) * PERCENT) : PERCENT;
+  }
+  return player.durationS > 0 ? (player.currentTimeS / player.durationS) * PERCENT : 0;
+}
 
 /**
  * the minimized player, pinned to the bottom of every page once something's playing,
  * as a black strip like a recorder's transport: what's playing on the left, transport and progress in the middle,
- * volume and an x to close it on the right. the cover and title open the track's full
+ * cast (when there's somewhere to send it), volume and an x to close it on the right. the cover and title open the track's full
  * view (a set's waveform and chat, or the live room). on a phone it folds down to a mini
  * player (cover, title, play/pause, the x, a thin progress line along the top) and
  * tapping anywhere but the buttons opens the full view. closing stops the audio and the
@@ -31,6 +52,7 @@ const BAR_CLEARANCE_VAR = "--den-bar-clearance";
 export default function PlayerBar({ player }: { player: AudioPlayer }) {
   const { track } = player;
   const visible = track !== null;
+  const nowMs = useNow(LIVE_CLOCK_TICK_MS, player.rewound);
 
   // the bar floats over the page, so pad the bottom of the page to keep the end of it reachable
   useEffect(() => {
@@ -45,15 +67,15 @@ export default function PlayerBar({ player }: { player: AudioPlayer }) {
   }, [visible]);
 
   if (!track) return null;
-  const progressPct = !track.live && player.durationS > 0 ? (player.currentTimeS / player.durationS) * 100 : 0;
-  const canSeek = !track.live;
+  // the live stream skips back into its recording, once it's known when it started
+  const canSeek = !track.live || track.liveStartedMs !== null;
 
   return (
     // .den-invert: ink on black, the den's colours flipped, wherever on the site it shows
     <div className="den-font den-invert fixed inset-x-0 bottom-0 z-[9998] border-t border-den-line bg-den-bg pb-[env(safe-area-inset-bottom)] text-den-ink">
       {/* phone-only progress line along the top edge */}
       <div className="h-0.5 bg-den-ink/10 md:hidden" aria-hidden="true">
-        <div className="h-full bg-den-accent" style={{ width: `${track.live ? 100 : progressPct}%` }} />
+        <div className="h-full bg-den-accent" style={{ width: `${progressPercent(player, nowMs)}%` }} />
       </div>
 
       <div className="relative mx-auto flex max-w-6xl items-center gap-3 px-4 py-2.5 md:grid md:grid-cols-[1fr_minmax(0,2fr)_1fr] md:gap-6 md:py-3">
@@ -97,6 +119,7 @@ export default function PlayerBar({ player }: { player: AudioPlayer }) {
 
         {/* relative so the close button sits above the phone's open-the-full-view link */}
         <div className="relative flex shrink-0 items-center justify-end gap-4">
+          <CastButton player={player} className="p-1" />
           <VolumeControl player={player} className="hidden md:flex" />
           <button
             type="button"
@@ -110,9 +133,7 @@ export default function PlayerBar({ player }: { player: AudioPlayer }) {
         </div>
       </div>
 
-      {player.error && (
-        <p className="border-t border-den-line px-4 py-1.5 text-center text-xs text-den-accent">{player.error}</p>
-      )}
+      <PlayerNotice player={player} className="border-t border-den-line px-4 py-1.5 text-center text-xs text-den-accent" />
     </div>
   );
 }

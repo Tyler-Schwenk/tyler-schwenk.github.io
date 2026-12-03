@@ -120,6 +120,37 @@ export function CloseIcon(props: { className?: string }) {
   );
 }
 
+/** a screen with a triangle under it, for sending the audio to a speaker or tv (AirPlay, Cast). */
+export function CastIcon(props: { className?: string }) {
+  return (
+    <Icon {...props}>
+      <path
+        d="M7 17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+      <path d="M12 14l5 6H7z" />
+    </Icon>
+  );
+}
+
+/** a chain link, for copying a link. */
+export function LinkIcon({ className = "h-4 w-4" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+      <path
+        d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 /** an arrow pointing up and right, for links that leave the site. */
 export function ExternalIcon({ className = "h-4 w-4" }: { className?: string }) {
   return (

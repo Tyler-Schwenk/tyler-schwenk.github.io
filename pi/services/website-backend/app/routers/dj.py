@@ -4,7 +4,8 @@ DJ router -- the live dj stream and its recorded sets, for the Opium Den's live 
 The streams themselves come from icecast on the pi's LAN (pi/services/dj-stream). Several
 djs can be on air at once, each in their own live room, named for their mount. /dj/live
 relays a room's stream so listeners reach it through the existing tunnel without icecast
-ever being public. Only people in that room can listen: the stream's url carries the
+ever being public, or from earlier on in the set (?at_s=, read from its recording as it
+grows, app/dj_rewind.py). Only people in that room can listen: the stream's url carries the
 room and the listener's id, name and look, which check them in as it starts and keep them
 in while it plays (routers/dj_room.py). Recording and live state live in app/dj_stream.py, waveforms in
 app/dj_waveform.py, and the live set's loudness (/dj/live/trace) in app/dj_live_meter.py.
@@ -28,7 +29,7 @@ or <img> can't send a login).
 import hmac
 import logging
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator, AsyncIterator
 from dataclasses import asdict
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -37,6 +38,7 @@ import anyio
 import httpx
 from app.database import get_db
 from app.dependencies import DjActor, optional_dj_actor, require_dj_or_admin
+from app.dj_rewind import follow_recording, recording_bytes_per_s, recording_offset_bytes
 from app.dj_stream import (
     STATUS_TIMEOUT_S,
     LiveStream,
@@ -436,13 +438,16 @@ async def listen_live(
     name: str = Query("", max_length=MAX_DJ_CHAT_NICKNAME_LENGTH),
     avatar: int | None = Query(None, ge=0, lt=DJ_ROOM_CHARACTER_COUNT),
     photo: int | None = Query(None, ge=1),
+    at_s: float | None = Query(None, ge=0),
 ) -> StreamingResponse:
     """
-    A live room's stream, relayed from icecast, for an <audio> element. Only for someone
-    in that room, and the url's what brings them in: their listener id with the name and
-    look they picked checks them in as it starts (or brings them back if they'd stepped
-    out), and while it plays it keeps them in (every LISTENER_TOUCH_INTERVAL_S), so they
-    stay on the stage with their phone locked or the room closed.
+    A live room's stream, for an <audio> element: relayed from icecast, or with at_s from
+    that far into the set, read from its recording and kept up with as it grows (so it
+    stays that far behind live). Only for someone in that room, and the url's what brings
+    them in: their listener id with the name and look they picked checks them in as it
+    starts (or brings them back if they'd stepped out), and while it plays it keeps them in
+    (every LISTENER_TOUCH_INTERVAL_S), so they stay on the stage with their phone locked or
+    the room closed. Either way they count as one of the room's listeners.
 
     Args:
         room: The live room's name.
@@ -450,14 +455,17 @@ async def listen_live(
         name: Their chat name.
         avatar: The character they picked, or None for a picture.
         photo: The picture they picked, or None for a character.
+        at_s: Seconds since the stream's started_at (the same clock as /dj/status and the
+            live trace) to play from, or None for live.
 
     Returns:
-        StreamingResponse: An endless audio/mpeg stream until the set ends or the listener leaves.
+        StreamingResponse: An endless audio/mpeg stream until the set ends (and, from the
+            recording, it's been read to the end) or the listener leaves.
 
     Raises:
         HTTPException: 403 without a listener id, a name and a look, or when someone else
-            has the name this set; 503 when the room's off air, the listener cap is hit, or
-            icecast won't serve it.
+            has the name this set; 503 when the room's off air, the listener cap is hit,
+            icecast won't serve it, or (at_s) the recording hasn't started yet.
     """
     stream = watcher.stream(room)
     if stream is None:
@@ -474,6 +482,27 @@ async def listen_live(
             detail=f"the stream's full ({MAX_LIVE_LISTENERS} listeners) -- try again in a bit",
         )
 
+    chunks = recording_chunks(stream, at_s) if at_s is not None else await icecast_chunks(stream)
+    return StreamingResponse(
+        serve_listener(stream, chunks, listener, nickname, avatar, photo),
+        media_type=SET_MEDIA_TYPE,
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+async def icecast_chunks(stream: LiveStream) -> AsyncGenerator[bytes, None]:
+    """
+    Opens a room's mount on icecast, for relaying it live.
+
+    Args:
+        stream: The room's live stream.
+
+    Returns:
+        AsyncGenerator[bytes, None]: Icecast's bytes as they come. Closing it hangs up on icecast.
+
+    Raises:
+        HTTPException: 503 if icecast can't be reached or won't serve the mount.
+    """
     # no read timeout: a live stream can go quiet between tracks without being over
     client = httpx.AsyncClient(timeout=httpx.Timeout(STATUS_TIMEOUT_S, read=None))
     upstream_url = stream.stream_url()
@@ -489,53 +518,106 @@ async def listen_live(
         await client.aclose()
         logger.warning(f"dj live: icecast answered {upstream.status_code} for {upstream_url}")
         raise HTTPException(status_code=503, detail="the stream just ended or hasn't started yet -- try again in a bit")
+    return relay_upstream(upstream, client)
 
-    return StreamingResponse(
-        relay_stream(stream, upstream, client, listener, nickname, avatar, photo),
-        media_type=SET_MEDIA_TYPE,
-        headers={"Cache-Control": "no-store"},
+
+async def relay_upstream(upstream: httpx.Response, client: httpx.AsyncClient) -> AsyncGenerator[bytes, None]:
+    """
+    Passes along icecast's open response, closing it however the listener leaves.
+
+    Args:
+        upstream: Icecast's open response for the mount.
+        client: The client that opened it, closed here with it.
+
+    Yields:
+        bytes: The stream, as icecast sends it.
+    """
+    try:
+        async for chunk in upstream.aiter_raw():
+            yield chunk
+    finally:
+        # the listener leaving cancels this, and the cleanup awaits need to run anyway
+        with anyio.CancelScope(shield=True):
+            await upstream.aclose()
+            await client.aclose()
+
+
+def recording_chunks(stream: LiveStream, at_s: float) -> AsyncGenerator[bytes, None]:
+    """
+    A room's set from at_s on, out of its recording (app/dj_rewind.py).
+
+    Args:
+        stream: The room's live stream.
+        at_s: Seconds since the stream's started_at.
+
+    Returns:
+        AsyncGenerator[bytes, None]: The recording from there, followed until the set ends.
+
+    Raises:
+        HTTPException: 503 if it isn't recording yet (the first few seconds of a set) or
+            the file's not there.
+    """
+    recording = stream.current_recording
+    if recording is None or not recording.path.exists():
+        raise HTTPException(
+            status_code=503,
+            detail="the set's only just starting, so there's nothing to go back to yet -- listen live instead",
+        )
+    # the stream's clock starts when butt connected, the file's when ffmpeg did (a poll later)
+    stream_started_at = stream.started_at or recording.started_at
+    file_at_s = at_s - (recording.started_at - stream_started_at).total_seconds()
+    recorded_s = (utc_now_naive() - recording.started_at).total_seconds()
+    size_bytes = recording.path.stat().st_size
+
+    def still_recording() -> bool:
+        """whether the recorder's still adding to this set's file."""
+        current = stream.current_recording
+        return watcher.stream(stream.room) is stream and current is not None and current.set_id == recording.set_id
+
+    return follow_recording(
+        recording.path,
+        recording_offset_bytes(file_at_s, size_bytes, recorded_s),
+        recording_bytes_per_s(size_bytes, recorded_s),
+        still_recording,
     )
 
 
-async def relay_stream(
+async def serve_listener(
     stream: LiveStream,
-    upstream: httpx.Response,
-    client: httpx.AsyncClient,
+    chunks: AsyncGenerator[bytes, None],
     listener: str,
     nickname: str,
     avatar: int | None,
     photo: int | None,
 ) -> AsyncIterator[bytes]:
     """
-    Passes icecast's bytes along to one listener, keeping them in the room and the
-    stream's listener count right, however it ends.
+    Sends a room's audio to one listener, keeping them in the room and the stream's
+    listener count right, however it ends.
 
     Args:
         stream: The room's live stream.
-        upstream: Icecast's open response for its mount.
-        client: The client that opened it, closed here with it.
+        chunks: The audio, live (icecast_chunks) or from the recording (recording_chunks).
+            Closed here when the listener leaves.
         listener: Their listener id.
         nickname: Their chat name, on one line.
         avatar: Their character, or None.
         photo: Their picture, or None.
 
     Yields:
-        bytes: The stream, as icecast sends it.
+        bytes: The audio.
     """
     stream.listeners += 1
     touched_at = time.monotonic()
     try:
-        async for chunk in upstream.aiter_raw():
+        async for chunk in chunks:
             yield chunk
             if time.monotonic() - touched_at >= LISTENER_TOUCH_INTERVAL_S:
                 touched_at = time.monotonic()
                 await run_in_threadpool(keep_listener_in_room, stream, listener, nickname, avatar, photo)
     finally:
         stream.listeners -= 1
-        # the listener leaving cancels this, and the cleanup awaits need to run anyway
         with anyio.CancelScope(shield=True):
-            await upstream.aclose()
-            await client.aclose()
+            await chunks.aclose()
 
 
 @router.get("/sets", response_model=list[DjSetRead])

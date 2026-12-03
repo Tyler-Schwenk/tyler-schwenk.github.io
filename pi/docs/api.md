@@ -422,6 +422,13 @@ never keeps it.
   when someone else has the name this set (the detail says which); `503` when the room's off
   air, when 25 people are already listening (across every room: it's the Pi's upload that's
   shared), or when icecast won't serve it.
+  With `&at_s=<seconds>` it plays from that far into the set instead (seconds since the
+  stream's `started_at`, the same clock as the live trace): the set's recording, read from
+  there and kept up with as it grows, so the listener stays that far behind live
+  (`app/dj_rewind.py`). It's sent a little faster than real time after a 10 s head start,
+  not as fast as the tunnel allows. It ends once the set's over and the recording has been
+  read to its end. It checks the listener in and counts toward the 25 the same way.
+  `503` if the set hasn't started recording yet (its first few seconds).
 - `GET /dj/live/trace?room=<room>` is that room's set's loudness so far, one 0 to 1 level a second, squeezed to
   at most 600 bars (`MAX_TRACE_BARS`) once the set is longer, so `interval_s` grows with it.
   Measured by a second ffmpeg on the stream (`app/dj_live_meter.py`), one per live room. Off

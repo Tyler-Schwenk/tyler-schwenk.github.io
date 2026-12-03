@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { formatDate, formatDuration, plural } from "@/app/admin/format";
 import {
   djSetImageUrl,
+  djSetPagePath,
   djSetThumbUrl,
   djSetTitle,
   djSetTrack,
@@ -26,13 +27,17 @@ import DjLinks from "./DjLinks";
 import { useCoverPlayerBar, useDenPlayer } from "./DenPlayerProvider";
 import EqBars from "./EqBars";
 import MinimizeButton from "./MinimizeButton";
-import { SkipButton, VolumeControl } from "./PlayerControls";
+import { CastButton, PlayerNotice, SkipButton, VolumeControl } from "./PlayerControls";
+import { formatMoment, MOMENT_PARAM, momentUrl, parseMoment } from "./momentLinks";
 import RoomPeople, { peopleAt, replayBubbles } from "./RoomPeople";
 import SetArt from "./SetArt";
-import { PauseIcon, PlayIcon, SpinnerIcon } from "./playerIcons";
+import { LinkIcon, PauseIcon, PlayIcon, SpinnerIcon } from "./playerIcons";
+import { loadSetPosition } from "./setPositions";
 import Waveform from "./Waveform";
 
 const SET_ID_PATTERN = /^\d+$/;
+// how long "copied" shows after copying a link
+const COPIED_SHOWN_MS = 2000;
 
 /**
  * the set id from the page's ?id=, if it's a real one.
@@ -50,15 +55,17 @@ function parseSetId(raw: string | null): number | null {
  * @param {object} props
  * @param {AudioPlayer} props.player - the den's shared player.
  * @param {PlayerTrack} props.track - this set as a track.
+ * @param {number} [props.startAtS] - where to start it if it isn't loaded yet (a shared
+ *   link's moment); without it, it picks up where this browser left off.
  * @returns {JSX.Element} the button.
  */
-function SetPlayButton({ player, track }: { player: AudioPlayer; track: PlayerTrack }) {
+function SetPlayButton({ player, track, startAtS }: { player: AudioPlayer; track: PlayerTrack; startAtS?: number }) {
   const current = player.track?.id === track.id;
   const playing = current && player.playing;
   return (
     <button
       type="button"
-      onClick={() => player.toggle(track)}
+      onClick={() => (current ? player.toggle(track) : player.play(track, startAtS))}
       aria-label={playing ? `Pause ${track.title}` : `Play ${track.title}`}
       className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-den-accent text-white transition hover:scale-105 hover:brightness-110 active:scale-95 sm:h-14 sm:w-14"
     >
@@ -113,6 +120,72 @@ function SetCover({ set, playing, loading }: { set: DjSet; playing: boolean; loa
       </button>
       {viewing && <CoverViewer src={djSetImageUrl(set.id, set.image_id)} alt={`cover for ${title}`} onClose={close} />}
     </>
+  );
+}
+
+/**
+ * copies a link to this set at a moment (?t=), to share. says "copied" for a moment after.
+ *
+ * @param {object} props
+ * @param {number} props.setId - the set.
+ * @param {number} props.positionS - the moment to link to; under a second links the set itself.
+ * @returns {JSX.Element} the button.
+ */
+function CopyMomentLink({ setId, positionS }: { setId: number; positionS: number }) {
+  const [copied, setCopied] = useState<"copied" | "failed" | null>(null);
+  useEffect(() => {
+    if (copied === null) return;
+    const timer = setTimeout(() => setCopied(null), COPIED_SHOWN_MS);
+    return () => clearTimeout(timer);
+  }, [copied]);
+
+  const copy = () => {
+    const url = momentUrl(window.location.origin, djSetPagePath(setId), positionS);
+    navigator.clipboard.writeText(url).then(
+      () => setCopied("copied"),
+      (err: unknown) => {
+        console.warn(`couldn't copy ${url} to the clipboard`, err);
+        setCopied("failed");
+      }
+    );
+  };
+  const label = positionS < 1 ? "copy link" : `copy link at ${formatMoment(positionS)}`;
+  return (
+    <button type="button" onClick={copy} className="inline-flex shrink-0 items-center gap-1.5 tabular-nums transition-colors hover:text-den-accent-soft">
+      <LinkIcon className="h-3.5 w-3.5" />
+      {copied === "copied" ? "copied" : copied === "failed" ? "couldn't copy, the address bar has it" : label}
+    </button>
+  );
+}
+
+/**
+ * where the set will start when it isn't playing yet: a shared link's moment, or where this
+ * browser left off (with a way to start over instead).
+ *
+ * @param {object} props
+ * @param {number | null} props.sharedAtS - the link's ?t=, null without one.
+ * @param {number | null} props.savedAtS - where it was left off, null if it wasn't.
+ * @param {() => void} props.onStartOver - plays it from the top.
+ * @returns {JSX.Element | null} the note, or nothing when it starts at the top.
+ */
+function StartNote({
+  sharedAtS,
+  savedAtS,
+  onStartOver,
+}: {
+  sharedAtS: number | null;
+  savedAtS: number | null;
+  onStartOver: () => void;
+}) {
+  if (sharedAtS !== null) return <span>starts at {formatMoment(sharedAtS)}, from the link</span>;
+  if (savedAtS === null) return null;
+  return (
+    <span>
+      picks up at {formatMoment(savedAtS)} ·{" "}
+      <button type="button" onClick={onStartOver} className="border-b border-den-line transition-colors hover:text-den-accent-soft">
+        start over
+      </button>
+    </span>
   );
 }
 
@@ -228,7 +301,9 @@ function ReplayChat({
  * live room's people standing under it as they were at that point in the set, each
  * saying what they'd just said in a bubble; and the chat filling
  * the rest of the screen, showing only what had been said by that point in the set. one
- * screen tall like the live room. while this set's the one loaded, the player bar steps
+ * screen tall like the live room. ?t=1:23:45 (a shared link) has it ready to play from
+ * there; without one, it picks up where this browser left off. a "copy link at" button
+ * shares where it's got to. while this set's the one loaded, the player bar steps
  * aside, since this page has its controls, and a minimize button shrinks it back to the
  * bar; anything else playing keeps the bar. the set
  * is picked by ?id=. see website/docs/OPIUM_DEN.md.
@@ -236,14 +311,20 @@ function ReplayChat({
  * @returns {JSX.Element} the replay.
  */
 export default function SetReplay() {
-  const setId = parseSetId(useSearchParams().get("id"));
+  const params = useSearchParams();
+  const setId = parseSetId(params.get("id"));
+  const linkedAtS = parseMoment(params.get(MOMENT_PARAM));
   const { set, messages, visits, peaks, error, waveformError } = useDjSetReplay(setId);
   const player = useDenPlayer();
 
   const track = set ? djSetTrack(set) : null;
   useCoverPlayerBar(track?.id ?? null);
   const current = track !== null && player.track?.id === track.id;
-  const positionS = current ? player.currentTimeS : 0;
+  // before it's playing, the page shows where it'll start: the link's moment, or where it was left off.
+  // only read off this page's client render (the page reads ?id= on the client), so no hydration to trip
+  const sharedAtS = set && linkedAtS !== null ? Math.min(linkedAtS, set.duration_s) : null;
+  const savedAtS = !current && track ? loadSetPosition(track.id) : null;
+  const positionS = current ? player.currentTimeS : (sharedAtS ?? savedAtS ?? 0);
   const seek = (seconds: number) => {
     if (track) player.play(track, seconds);
   };
@@ -286,13 +367,19 @@ export default function SetReplay() {
                 {setMeta(set, messages)}
               </p>
             </div>
+            {current && <CastButton player={player} className="p-1" />}
             {current && <VolumeControl player={player} className="hidden md:flex" />}
             <div className="flex shrink-0 items-center gap-1 sm:gap-3">
               {current && <SkipButton player={player} direction="back" className="p-1" />}
-              <SetPlayButton player={player} track={track} />
+              <SetPlayButton player={player} track={track} startAtS={sharedAtS ?? undefined} />
               {current && <SkipButton player={player} direction="forward" className="p-1" />}
             </div>
           </header>
+
+          <div className="mt-2 flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 font-den-mono text-[11px] text-den-muted">
+            {current ? <span /> : <StartNote sharedAtS={sharedAtS} savedAtS={savedAtS} onStartOver={() => seek(0)} />}
+            <CopyMomentLink setId={set.id} positionS={positionS} />
+          </div>
 
           {(set.description || biographies.length > 0) && (
             <details className="group mt-2 shrink-0">
@@ -326,7 +413,7 @@ export default function SetReplay() {
               <RoomPeople people={peopleAt(visits, positionS)} bubbles={replayBubbles(messages ?? [], positionS)} />
             </div>
             {waveformError && <p className="pb-2 font-den-mono text-[11px] text-den-muted">{waveformError}</p>}
-            {current && player.error && <p className="pb-2 font-den-mono text-[11px] text-den-accent-soft">{player.error}</p>}
+            {current && <PlayerNotice player={player} className="pb-2 font-den-mono text-[11px] text-den-accent-soft" />}
           </div>
 
           <div className="mt-3 min-h-0 flex-1">

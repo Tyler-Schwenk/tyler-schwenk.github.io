@@ -24,18 +24,19 @@ import EqBars from "./EqBars";
 import LiveChat from "./LiveChat";
 import LiveRoomList from "./LiveRoomList";
 import LiveStatus from "./LiveStatus";
-import LiveTrace, { LiveRoomStage } from "./LiveTrace";
+import LiveTrace, { LiveRoomStage, type LiveSeek } from "./LiveTrace";
 import MinimizeButton from "./MinimizeButton";
 import RoomEntry from "./RoomEntry";
 import RoomPeople, { useLiveBubbles } from "./RoomPeople";
 import SetArt from "./SetArt";
-import { VolumeControl } from "./PlayerControls";
+import { CastButton, GoLiveButton, PlayerNotice, VolumeControl } from "./PlayerControls";
 import { PauseIcon, PlayIcon, SpinnerIcon } from "./playerIcons";
 
 // faster than the live section's poll: in here, the listener count and going off air should show quickly
 const ROOM_STATUS_POLL_INTERVAL_MS = 5000;
 // the stage's clock: the set's trace creeping along, and chat bubbles going after their 30 s
 const STAGE_TICK_MS = 1000;
+const MS_PER_S = 1000;
 
 /**
  * the round signal-red play button for a room's stream.
@@ -83,7 +84,8 @@ function pickRoom(asked: string | null, streams: DjLiveStream[]): string | null 
  * listening, the play button, volume on desktop, a red edge while on air), the other
  * rooms that are live too, then the stage (the set's loudness trace, with a little
  * dancing character for everyone in the room standing along the bottom, name over their
- * head and a bubble when they talk), and the chat filling the rest of the screen with its
+ * head and a bubble when they talk; the trace is a seek bar for playing the set from
+ * earlier on, with "go live" in the header while you're behind), and the chat filling the rest of the screen with its
  * box at the bottom. while live you pick a name and a look to come in (RoomEntry: a free
  * character or your own picture), and "change" in the chat brings it back. you can't
  * listen until you're in: coming in starts the stream, and the play button only shows
@@ -121,6 +123,14 @@ export default function LiveRoom() {
   const nowMs = useNow(STAGE_TICK_MS, live);
   const bubbles = useLiveBubbles(chat.messages, nowMs);
   const startMs = djLiveStartedMs(stream);
+  const seek: LiveSeek | null =
+    stream && startMs !== null
+      ? {
+          positionS: liveLoaded && player.rewound ? Math.min(player.currentTimeS, (nowMs - startMs) / MS_PER_S) : null,
+          // playing already, it just moves; otherwise it starts from there
+          onSeek: (seconds) => (streaming ? player.seekTo(seconds) : room.listenLive(stream, undefined, seconds)),
+        }
+      : null;
   // in you come once you've a name and a look the pi takes; "change" in the chat brings the way in back
   const showEntry = live && (!nickname || look === null || room.turnedAway !== null || changing);
   const enter = (name: string, nextLook: NonNullable<DjRoomLook>) => {
@@ -156,10 +166,12 @@ export default function LiveRoom() {
           <LiveStatus streams={roomName === null ? others : stream ? [stream] : []} className="mt-1 text-[11px]" />
           {error && !status && <p className="mt-0.5 font-den-mono text-[11px] text-den-muted">{error}</p>}
         </div>
+        {live && liveLoaded && player.rewound && <GoLiveButton player={player} />}
+        {live && liveLoaded && <CastButton player={player} className="p-1" />}
         {live && liveLoaded && <VolumeControl player={player} className="hidden md:flex" />}
         {stream && (!showEntry || streaming) && <StreamButton player={player} room={room} stream={stream} />}
       </header>
-      {live && liveLoaded && player.error && <p className="mt-1 font-den-mono text-[11px] text-den-accent-soft">{player.error}</p>}
+      {live && liveLoaded && <PlayerNotice player={player} className="mt-1 font-den-mono text-[11px] text-den-accent-soft" />}
 
       {roomName === null ? (
         <NoRoomPicked streams={others} />
@@ -177,9 +189,9 @@ export default function LiveRoom() {
       ) : (
         <>
           {others.length > 0 && <LiveRoomList title="Also live" streams={others} className="mt-3 shrink-0 sm:mt-4" />}
-          {live && startMs !== null && (
+          {live && startMs !== null && seek && (
             <div className="mt-3 shrink-0 border border-den-ink sm:mt-4">
-              <LiveRoomStage room={roomName} startMs={startMs} nowMs={nowMs}>
+              <LiveRoomStage room={roomName} startMs={startMs} nowMs={nowMs} seek={seek}>
                 {room.people && <RoomPeople people={room.people} bubbles={bubbles} nickname={nickname} />}
               </LiveRoomStage>
             </div>
