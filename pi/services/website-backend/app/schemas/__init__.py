@@ -151,6 +151,14 @@ from app.schemas.kiln import (
     clean_note_body,
     clean_optional_text,
 )
+from app.schemas.library import (
+    MAX_BOOK_AUTHOR_LENGTH,
+    MAX_BOOK_TITLE_LENGTH,
+    MAX_BORROW_NOTE_LENGTH,
+    MAX_BORROWER_CONTACT_LENGTH,
+    MAX_BORROWER_NAME_LENGTH,
+    LibraryBorrowRequest,
+)
 from app.schemas.monitor import (
     MAX_MONITOR_DISKS,
     MAX_MONITOR_NAME_LENGTH,
@@ -359,6 +367,12 @@ __all__ = [
     "MonitorVolume",
     "MonitorVolumeKind",
     "PHONE_SEPARATORS_PATTERN",
+    "LibraryBorrowRequest",
+    "MAX_BOOK_AUTHOR_LENGTH",
+    "MAX_BOOK_TITLE_LENGTH",
+    "MAX_BORROW_NOTE_LENGTH",
+    "MAX_BORROWER_CONTACT_LENGTH",
+    "MAX_BORROWER_NAME_LENGTH",
     "PostBase",
     "PostCreate",
     "PostList",

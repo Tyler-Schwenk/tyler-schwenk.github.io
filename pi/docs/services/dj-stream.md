@@ -360,6 +360,9 @@ To use Gmail instead: `SMTP_HOST=smtp.gmail.com`, `SMTP_USERNAME` your address,
 `SMTP_PASSWORD` an app password (Google account > Security > App passwords, needs 2-step
 verification), and `MAIL_FROM` that same address, which every subscriber will see.
 
+The same settings send the library's borrow requests (`website/docs/LIBRARY.md`), to
+`LIBRARY_BORROW_EMAIL` in the same `.env`.
+
 The free tiers cap a day's sending (Resend's at 100). An alert to more people than that
 gets cut off partway, and the admin tab lists who it didn't reach.
 

@@ -5,6 +5,7 @@ import type { CSSProperties, KeyboardEvent, PointerEvent, WheelEvent } from "rea
 import type { ShelfBook } from "@/app/library/libraryData";
 import styles from "./library.module.css";
 import BookModel from "./BookModel";
+import BorrowDialog from "./BorrowDialog";
 import ReadingDetails from "./ReadingDetails";
 
 // books further than this from the middle are hidden
@@ -34,7 +35,8 @@ function loopOffset(index: number, current: number, count: number): number {
  * my rating and review under it; the rest angle away to each side and fade out (spines
  * showing on the left, page edges on the right). flip with the arrow buttons, the
  * arrow keys, a swipe, a sideways trackpad scroll, or by clicking a side book. it
- * loops, so flipping past the last book comes back round to the first.
+ * loops, so flipping past the last book comes back round to the first. the middle book
+ * has an "ask to borrow" button that opens the borrow form for it.
  *
  * @param {object} props - Component props.
  * @param {ShelfBook[]} props.books - Owned books in shelf order. must not be empty.
@@ -47,6 +49,8 @@ export default function BookCarousel({ books }: { books: ShelfBook[] }) {
   const justSwiped = useRef(false);
   const wheelDelta = useRef(0);
   const lastWheelFlip = useRef(0);
+  // the book whose borrow form is open, if any
+  const [borrowing, setBorrowing] = useState<ShelfBook | null>(null);
 
   const count = books.length;
   const book = books[current];
@@ -103,84 +107,98 @@ export default function BookCarousel({ books }: { books: ShelfBook[] }) {
   };
 
   return (
-    <div
-      className={styles.carousel}
-      role="region"
-      aria-roledescription="carousel"
-      aria-label="Books on my shelf"
-      onKeyDown={handleKeyDown}
-    >
-      <div className={styles.carouselView}>
-        <div
-          className={styles.stage}
-          onPointerDown={handlePointerDown}
-          onPointerUp={handlePointerUp}
-          onPointerCancel={() => {
-            pointerStartX.current = null;
-          }}
-          onWheel={handleWheel}
-          // a mouse drag on a cover would start the browser's image drag, which cancels the swipe
-          onDragStart={(event) => event.preventDefault()}
-        >
-          {books.map((shelfBook, index) => {
-            const offset = loopOffset(index, current, count);
-            const distance = Math.abs(offset);
-            const hidden = distance > VISIBLE_RANGE;
-            const slideStyle = {
-              "--distance": distance,
-              "--side": Math.sign(offset),
-              zIndex: VISIBLE_RANGE + 1 - distance,
-            } as CSSProperties;
+    <>
+      <div
+        className={styles.carousel}
+        role="region"
+        aria-roledescription="carousel"
+        aria-label="Books on my shelf"
+        onKeyDown={handleKeyDown}
+      >
+        <div className={styles.carouselView}>
+          <div
+            className={styles.stage}
+            onPointerDown={handlePointerDown}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={() => {
+              pointerStartX.current = null;
+            }}
+            onWheel={handleWheel}
+            // a mouse drag on a cover would start the browser's image drag, which cancels the swipe
+            onDragStart={(event) => event.preventDefault()}
+          >
+            {books.map((shelfBook, index) => {
+              const offset = loopOffset(index, current, count);
+              const distance = Math.abs(offset);
+              const hidden = distance > VISIBLE_RANGE;
+              const slideStyle = {
+                "--distance": distance,
+                "--side": Math.sign(offset),
+                zIndex: VISIBLE_RANGE + 1 - distance,
+              } as CSSProperties;
 
-            return (
-              <button
-                key={shelfBook.id}
-                type="button"
-                className={`${styles.slide} ${hidden ? styles.slideHidden : ""}`}
-                style={slideStyle}
-                aria-label={offset === 0 ? `${shelfBook.title} by ${shelfBook.author}` : `Show ${shelfBook.title}`}
-                aria-current={offset === 0 ? "true" : undefined}
-                aria-hidden={hidden}
-                tabIndex={offset === 0 ? 0 : -1}
-                onClick={() => handleBookClick(index)}
-              >
-                <BookModel book={shelfBook} />
-                <span className={styles.slideShadow} aria-hidden="true" />
+              return (
+                <button
+                  key={shelfBook.id}
+                  type="button"
+                  className={`${styles.slide} ${hidden ? styles.slideHidden : ""}`}
+                  style={slideStyle}
+                  aria-label={offset === 0 ? `${shelfBook.title} by ${shelfBook.author}` : `Show ${shelfBook.title}`}
+                  aria-current={offset === 0 ? "true" : undefined}
+                  aria-hidden={hidden}
+                  tabIndex={offset === 0 ? 0 : -1}
+                  onClick={() => handleBookClick(index)}
+                >
+                  <BookModel book={shelfBook} />
+                  <span className={styles.slideShadow} aria-hidden="true" />
+                </button>
+              );
+            })}
+          </div>
+          {count > 1 && (
+            <>
+              <button type="button" className={`${styles.carouselArrow} ${styles.carouselPrev}`} onClick={() => flip(-1)} aria-label="Previous book">
+                {"‹"}
               </button>
-            );
-          })}
+              <button type="button" className={`${styles.carouselArrow} ${styles.carouselNext}`} onClick={() => flip(1)} aria-label="Next book">
+                {"›"}
+              </button>
+            </>
+          )}
         </div>
-        {count > 1 && (
-          <>
-            <button type="button" className={`${styles.carouselArrow} ${styles.carouselPrev}`} onClick={() => flip(-1)} aria-label="Previous book">
-              {"‹"}
-            </button>
-            <button type="button" className={`${styles.carouselArrow} ${styles.carouselNext}`} onClick={() => flip(1)} aria-label="Next book">
-              {"›"}
-            </button>
-          </>
-        )}
-      </div>
 
-      <p className={styles.carouselCount} aria-hidden="true">
-        {current + 1} / {count}
-      </p>
-      <p className={styles.srOnly} aria-live="polite">
-        {`${book.title} by ${book.author}, ${current + 1} of ${count}`}
-      </p>
+        <p className={styles.carouselCount} aria-hidden="true">
+          {current + 1} / {count}
+        </p>
+        <p className={styles.borrowRow}>
+          <button
+            type="button"
+            className={styles.borrowButton}
+            onClick={() => setBorrowing(book)}
+            aria-label={`Ask to borrow ${book.title}`}
+          >
+            Ask to borrow
+          </button>
+        </p>
+        <p className={styles.srOnly} aria-live="polite">
+          {`${book.title} by ${book.author}, ${current + 1} of ${count}`}
+        </p>
 
-      {/* keyed so the fade-in replays on every flip */}
-      <div key={book.id} className={styles.carouselDetails}>
-        {book.read ? (
-          <ReadingDetails book={book.read} titleAs="h3" />
-        ) : (
-          <>
-            <h3 className={styles.entryTitle}>{book.title}</h3>
-            <p className={styles.entryAuthor}>{book.author}</p>
-            <p className={styles.entryDate}>Haven&apos;t read it yet</p>
-          </>
-        )}
+        {/* keyed so the fade-in replays on every flip */}
+        <div key={book.id} className={styles.carouselDetails}>
+          {book.read ? (
+            <ReadingDetails book={book.read} titleAs="h3" />
+          ) : (
+            <>
+              <h3 className={styles.entryTitle}>{book.title}</h3>
+              <p className={styles.entryAuthor}>{book.author}</p>
+              <p className={styles.entryDate}>Haven&apos;t read it yet</p>
+            </>
+          )}
+        </div>
       </div>
-    </div>
+      {/* outside the carousel so arrow keys typed in the form don't flip books */}
+      {borrowing && <BorrowDialog key={borrowing.id} book={borrowing} onClose={() => setBorrowing(null)} />}
+    </>
   );
 }

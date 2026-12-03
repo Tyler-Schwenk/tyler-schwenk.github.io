@@ -85,6 +85,7 @@ One row per file in `app/routers/`. Every router is included in `app/main.py`.
 | `dj_room` | `/dj/room` | who's in the live room, room pictures | live room, admin | public, picture list and delete admin |
 | `dj_alerts` | `/dj/alerts` | "it's live" emails | live alerts page, admin, DJ booth | signup public, rest admin or DJ |
 | `monitor` | `/monitor` | each machine's storage, memory, cpu, temperature | `/monitor`, display kiosk, monitor agents | reads public, report `X-Monitor-Token` |
+| `library` | `/library` | "can I borrow this?" requests, emailed to Tyler | `/library` | public (rate limited) |
 | `dental` | `/dental` | Tyler's dental records (manifest, files, zip) and their share links | `/dental` | reads admin or `X-Dental-Share`, share links admin |
 
 ## Rate limits
@@ -109,6 +110,7 @@ low-traffic site. Tighten them only if abuse shows up.
 | `POST /dj/room` (check-in) | 30/minute |
 | `POST /dj/room/photos` | 6/minute and 30/hour |
 | `POST /dj/alerts/signup` | 5/minute and 20/hour |
+| `POST /library/borrow` | 3/minute and 10/hour |
 | `GET /kiln/status`, `/kiln/firings`, `/kiln/firings/{id}/curve`, and the journal's public reads | 240/minute |
 | `GET /monitor` | 60/minute |
 | `GET /dental`, `/dental/files/{id}`, `/dental/download` | 120/minute |
@@ -344,6 +346,17 @@ numbers are from its last report. `volumes[].kind` is `filesystem`, `swap`, `unm
 `used_bytes + available_bytes` is a bit under `size_bytes` because ext4 reserves about 5%.
 `cpu.usage_pct` covers the agent's last 30 s and is null on its first report. See
 `pi/docs/services/monitor-agent.md`.
+
+### Library
+
+`POST /library/borrow` takes `{book_title, book_author, name, contact, note}` and emails it to
+`LIBRARY_BORROW_EMAIL` as plain text; nothing's stored. The book comes from the page (the
+shelf is built from `website/data/library.json`, which the backend doesn't have), so it's
+just text. Every field but `note` is required, squashed onto one line, and can't be blank
+(`422`); limits are 200 (title), 120 (author), 80 (name), 120 (contact) and 1000 (note,
+line breaks kept). When `contact` looks like an email address it's set as `Reply-To`.
+Answers `204` once the mail server's taken it, `503` when `SMTP_HOST`, `MAIL_FROM` or
+`LIBRARY_BORROW_EMAIL` isn't set, and `502` when the mail server can't be reached or refuses it.
 
 ### Dental records
 

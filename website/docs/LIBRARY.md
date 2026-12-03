@@ -6,15 +6,16 @@
 
 - **On the Shelf** -- the books I own right now, as a looping 3D cover carousel with a
   note that they're up for borrowing or trading. The middle book faces front with my
-  rating and review under it; the rest angle away to each side. While the owned list is
+  rating and review under it; the rest angle away to each side. An "Ask to borrow"
+  button under it opens a form that emails me (see Borrowing). While the owned list is
   empty it shows "Still shelving" instead.
 - **Reading Log** -- every book I've read, grouped by the year I finished it (newest year
   and newest book first). Each entry has the cover, title, subtitle, author, my star
   rating, the day I finished it, and my review if there is one.
 
-It's built entirely from `data/library.json` at build time -- no backend. The page is a
-server component; the only client JS is the carousel (`BookCarousel.tsx`), for flipping between
-books.
+It's built entirely from `data/library.json` at build time. The page is a server
+component; the only client JS is the carousel (`BookCarousel.tsx`), for flipping between
+books, and the borrow form. The borrow form is the only part that talks to the backend.
 Changing a book means editing the json and pushing.
 
 Linked from the home menu ("THE LIBRARY", icon `public/images/8bit/library.png`), in
@@ -29,6 +30,8 @@ the "I'm feeling lucky" routes, and in the sitemap.
 | `data/spineColors.json` | Generated: spine background + ink per book id, from its cover |
 | `app/library/libraryData.ts` | Types, the typed `OWNED_BOOKS` / `READ_BOOKS`, `getCoverSrc` (build-time cover lookup), `getShelfBooks` (owned books joined with spine color, cover and log entry), `groupByYearRead` |
 | `components/library/BookCarousel.tsx` | Client component: the looping cover carousel plus the middle book's details |
+| `components/library/BorrowDialog.tsx` | Client component: the modal borrow form for one book |
+| `app/library/libraryApi.ts` | `requestBorrow`, the call behind the borrow form, and its field limits |
 | `components/library/BookModel.tsx` | A book as a 3D box: cover on the front, spine on the left, page edges on the right |
 | `components/library/BookCover.tsx` | Cover image, or a plain cloth binding with the title when there's no cover |
 | `components/library/bookCloth.ts` | Picks a book's cloth color from its id |
@@ -147,6 +150,17 @@ with the arrows.
 Spine color comes from `data/spineColors.json` (bookcloth when missing) and thickness
 (16-30px) from the book id via `lib/seededRandom.ts`, so both are stable across builds.
 Flip animation and the details fade are off under `prefers-reduced-motion`.
+
+**Borrowing** -- the "Ask to borrow" button sits under the "3 / 18" count, for whichever
+book is in the middle. It opens `BorrowDialog`, a native `<dialog>` (modal, so focus stays
+in it), rendered outside the carousel region so arrow keys typed in the form don't flip
+books. The form takes their name, how to reach them (free text: email, phone, anything)
+and an optional note, like a book they'd trade. Sending calls `POST /library/borrow`
+(`pi/docs/api.md#library`), which emails me the request and answers once it's gone, so the
+form shows "Sent!" or the reason it failed. Escape, Cancel or a click on the backdrop
+closes it; each opening starts with an empty form. If the backend's mail isn't set up the
+form says so and points them to messaging me directly. Recipient: `LIBRARY_BORROW_EMAIL`
+in the backend's `.env`.
 
 **Reading log** -- each entry is a two-column grid (cover, details); the cover column
 narrows under 480px. Dates are formatted in UTC since they're plain calendar days.
