@@ -26,7 +26,15 @@ JPG_BYTES = b"\xff\xd8\xff test"
 MANIFEST = {
     "patient": {"name": "Test Patient", "dob": "2000-01-01"},
     "updated": "2026-12-01",
-    "overview": {"summary": "Two visits.", "good_to_know": ["grinds"], "open_items": ["crown on #31"]},
+    "overview": {
+        "summary": "Two visits.",
+        "alerts": ["no known allergies"],
+        "good_to_know": ["grinds"],
+        "open_items": ["crown on #31"],
+        "key_dates": [{"label": "Last cleaning", "date": "2025-09-04", "note": "every 3-4 months"}, {"label": "Last panoramic"}],
+        "not_included": ["the endodontist"],
+    },
+    "tooth_status": [{"teeth": ["31"], "status": "Crown", "detail": "deep decay", "watch": True}],
     "providers": [{"id": "perio", "name": "Dr. Perio", "role": "Periodontist"}],
     "visits": [
         {
@@ -129,6 +137,11 @@ def test_share_link_reads_files_and_zip(client, admin_headers, records_on_disk):
         readme = archive.read(ZIP_SUMMARY_FILENAME).decode()
     assert "Test Patient" in readme
     assert "line two" in readme
+    assert "no known allergies" in readme
+    assert "Last cleaning: 2025-09-04 (every 3-4 months)" in readme
+    assert "Last panoramic: not in these records" in readme
+    assert "#31 [watch]: Crown -- deep decay" in readme
+    assert "the endodontist" in readme
 
     listed = client.get("/dental/shares", headers=admin_headers).json()
     assert listed[0]["last_used_at"] is not None
@@ -174,4 +187,11 @@ def test_missing_or_broken_manifest_is_503(client, admin_headers, records_on_dis
 def test_manifest_paths_cant_leave_the_folder(client, admin_headers, records_on_disk):
     escaping = {**MANIFEST, "records": [{**MANIFEST["records"][0], "file": "../secret.txt"}], "visits": []}
     (records_on_disk / MANIFEST_FILENAME).write_text(json.dumps(escaping), encoding="utf-8")
+    assert client.get("/dental", headers=admin_headers).status_code == 503
+
+
+@pytest.mark.parametrize("teeth", [["33"], ["0"], ["UR"], []])
+def test_tooth_status_needs_real_tooth_numbers(client, admin_headers, records_on_disk, teeth):
+    bad = {**MANIFEST, "tooth_status": [{"teeth": teeth, "status": "Crown"}]}
+    (records_on_disk / MANIFEST_FILENAME).write_text(json.dumps(bad), encoding="utf-8")
     assert client.get("/dental", headers=admin_headers).status_code == 503

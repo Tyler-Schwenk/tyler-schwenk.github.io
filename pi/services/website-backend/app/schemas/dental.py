@@ -7,6 +7,7 @@ every time it's read, so a typo shows up as a clear 503 instead of a broken page
 """
 
 import datetime as dt
+import re
 from collections import Counter
 from pathlib import PurePosixPath
 from typing import Literal
@@ -16,6 +17,8 @@ from pydantic import BaseModel, Field, model_validator
 MAX_DENTAL_SHARE_LABEL_LENGTH = 100
 DEFAULT_DENTAL_SHARE_DAYS = 30
 MAX_DENTAL_SHARE_DAYS = 365
+# universal numbering, adult teeth: 1-32
+TOOTH_NUMBER_PATTERN = r"^([1-9]|[12][0-9]|3[0-2])$"
 
 # what kind of document a record is. the page groups and filters by these
 DentalRecordCategory = Literal[
@@ -43,18 +46,64 @@ class DentalPatient(BaseModel):
     dob: dt.date | None = None
 
 
-class DentalOverview(BaseModel):
+class DentalKeyDate(BaseModel):
     """
-    The summary at the top of the page.
+    A "when was the last..." date a new dentist checks first, like the last cleaning or the
+    last full mouth x-rays.
 
     Attributes:
-        summary: A few sentences on what's been done and where things stand.
-        good_to_know: Things any new dentist should know (allergies, habits, history).
+        label: What it is ("Last cleaning").
+        date: When, or None if it's not in the records.
+        note: Anything that goes with it ("periodontist wants every 3-4 months").
+    """
+    label: str
+    date: dt.date | None = None
+    note: str | None = None
+
+
+class DentalOverview(BaseModel):
+    """
+    The snapshot at the top of the page, written for a dentist taking the patient on.
+
+    Attributes:
+        summary: A few sentences on the history, in the third person.
+        alerts: Medical things to know before treating (allergies, medications, anesthesia,
+            anything to follow up).
+        good_to_know: Other background (habits, history, tissue type).
         open_items: What's still to do or keep an eye on.
+        key_dates: Last cleaning, last x-rays and the like.
+        not_included: Records known to exist that aren't here, so a dentist knows the gaps.
     """
     summary: str
+    alerts: list[str] = Field(default_factory=list)
     good_to_know: list[str] = Field(default_factory=list)
     open_items: list[str] = Field(default_factory=list)
+    key_dates: list[DentalKeyDate] = Field(default_factory=list)
+    not_included: list[str] = Field(default_factory=list)
+
+
+class DentalToothStatus(BaseModel):
+    """
+    Where one tooth, or a run of teeth sharing one thing (a retainer wire), stands now.
+
+    Attributes:
+        teeth: Universal tooth numbers, as strings ("30").
+        status: A short line ("Crown, root canal retreated").
+        detail: The history behind it, a sentence or three.
+        watch: Needs keeping an eye on, so the page flags it.
+    """
+    teeth: list[str] = Field(min_length=1)
+    status: str
+    detail: str | None = None
+    watch: bool = False
+
+    @model_validator(mode="after")
+    def _real_teeth(self) -> "DentalToothStatus":
+        """Turns away anything that isn't a tooth number 1-32."""
+        bad = [tooth for tooth in self.teeth if not re.fullmatch(TOOTH_NUMBER_PATTERN, tooth)]
+        if bad:
+            raise ValueError(f"tooth status {self.status!r}: {bad} aren't tooth numbers 1-32")
+        return self
 
 
 class DentalProvider(BaseModel):
@@ -137,7 +186,8 @@ class DentalManifest(BaseModel):
     Attributes:
         patient: Who it's for.
         updated: When the manifest was last brought up to date.
-        overview: The summary at the top.
+        overview: The snapshot at the top.
+        tooth_status: Where each tooth with any history stands now.
         providers: Every dentist and practice.
         visits: The timeline.
         records: Every file.
@@ -145,6 +195,7 @@ class DentalManifest(BaseModel):
     patient: DentalPatient
     updated: dt.date
     overview: DentalOverview
+    tooth_status: list[DentalToothStatus] = Field(default_factory=list)
     providers: list[DentalProvider]
     visits: list[DentalVisit]
     records: list[DentalRecord]

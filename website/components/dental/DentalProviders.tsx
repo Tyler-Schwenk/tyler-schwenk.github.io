@@ -1,6 +1,7 @@
 "use client";
 
 import type { DentalProvider, DentalRecords } from "@/app/dental/dentalApi";
+import { telHref } from "@/app/dental/dentalFormat";
 import { VisitCard } from "./DentalTimeline";
 import { RecordRow, Section } from "./DentalUi";
 
@@ -64,7 +65,7 @@ function ProviderHeader({ provider }: { provider: DentalProvider }) {
       {provider.practice && <p className="text-sm text-stone-600">{provider.practice}</p>}
       <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-sm text-stone-700">
         {provider.address && <ContactLine label="Address" value={provider.address} />}
-        {provider.phone && <ContactLine label="Phone" value={provider.phone} href={`tel:${provider.phone.replace(/[^\d+]/g, "")}`} />}
+        {provider.phone && <ContactLine label="Phone" value={provider.phone} href={telHref(provider.phone)} />}
         {provider.fax && <ContactLine label="Fax" value={provider.fax} />}
         {provider.email && <ContactLine label="Email" value={provider.email} href={`mailto:${provider.email}`} />}
         {provider.website && <ContactLine label="Web" value={provider.website.replace(/^https?:\/\//, "")} href={provider.website} />}

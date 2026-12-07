@@ -15,7 +15,7 @@ import zipfile
 from pathlib import Path
 
 from app.config import settings
-from app.schemas.dental import DentalManifest, DentalRecord
+from app.schemas.dental import DentalKeyDate, DentalManifest, DentalRecord, DentalToothStatus
 from pydantic import ValidationError
 
 logger = logging.getLogger(__name__)
@@ -96,7 +96,8 @@ def media_type(path: Path) -> str:
 
 def summary_text(manifest: DentalManifest) -> str:
     """
-    The manifest as plain text: who, the overview, the timeline and an index of the files.
+    The manifest as plain text: who, the snapshot (alerts, key dates, current teeth, open
+    items), the timeline and an index of the files.
     Goes in the zip as README.txt, so the download makes sense without the website.
 
     Args:
@@ -109,9 +110,15 @@ def summary_text(manifest: DentalManifest) -> str:
     lines = [f"Dental records: {manifest.patient.name}"]
     if manifest.patient.dob:
         lines.append(f"Date of birth: {manifest.patient.dob.isoformat()}")
-    lines += [f"Summary updated: {manifest.updated.isoformat()}", "", "OVERVIEW", manifest.overview.summary, ""]
-    lines += _bullet_section("GOOD TO KNOW", manifest.overview.good_to_know)
-    lines += _bullet_section("OPEN ITEMS", manifest.overview.open_items)
+    overview = manifest.overview
+    lines += [f"Summary updated: {manifest.updated.isoformat()}", ""]
+    lines += _bullet_section("ALERTS", overview.alerts)
+    lines += _bullet_section("KEY DATES", [_key_date_line(key_date) for key_date in overview.key_dates])
+    lines += _bullet_section("CURRENT TEETH", [_tooth_status_line(status) for status in manifest.tooth_status])
+    lines += _bullet_section("OPEN ITEMS", overview.open_items)
+    lines += _bullet_section("GOOD TO KNOW", overview.good_to_know)
+    lines += _bullet_section("NOT INCLUDED", overview.not_included)
+    lines += ["HISTORY IN BRIEF", overview.summary, ""]
 
     lines.append("PROVIDERS")
     for provider in manifest.providers:
@@ -134,6 +141,35 @@ def summary_text(manifest: DentalManifest) -> str:
         when = record.date.isoformat() if record.date else "undated"
         lines.append(f"- {when}  {record.title}: {Path(record.file).name}")
     return "\n".join(lines) + "\n"
+
+
+def _key_date_line(key_date: DentalKeyDate) -> str:
+    """
+    A key date as one line.
+
+    Args:
+        key_date: The key date.
+
+    Returns:
+        str: Like "Last cleaning: 2025-09-04 (every 3-4 months)".
+    """
+    when = key_date.date.isoformat() if key_date.date else "not in these records"
+    return f"{key_date.label}: {when}{f' ({key_date.note})' if key_date.note else ''}"
+
+
+def _tooth_status_line(status: DentalToothStatus) -> str:
+    """
+    A tooth status as one line.
+
+    Args:
+        status: The tooth status.
+
+    Returns:
+        str: Like "#31 [watch]: Crown ... -- the detail".
+    """
+    teeth = ", ".join(f"#{tooth}" for tooth in status.teeth)
+    flag = " [watch]" if status.watch else ""
+    return f"{teeth}{flag}: {status.status}{f' -- {status.detail}' if status.detail else ''}"
 
 
 def _bullet_section(heading: str, items: list[str]) -> list[str]:

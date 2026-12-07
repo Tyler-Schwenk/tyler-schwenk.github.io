@@ -22,15 +22,23 @@ Where the records come from, the manifest's format and share links:
 - **Header**: name, date of birth, counts, when the summary was updated. Download everything
   (a zip of every file plus a `README.txt` summary with the timeline and clinical notes), Print
   summary, and Log out for the admin. A share link sees who it's for and when it runs out.
-- **Overview**: the summary, "Good to know", and "Still open / to watch".
+- **Snapshot** (`DentalSnapshot`), written for a dentist taking Tyler on, so the most
+  useful things come first: "Before treating" (the alerts), "Current teeth" (each tooth status,
+  flagged "Watch" where needed; tapping one opens it in By tooth), "Key dates" (last cleaning,
+  last x-rays...), "Still open / to watch", "Good to know", "Care team" with "Not in these
+  records", and "History in brief". A share link also gets a line saying how to use the page.
 - Records marked `private` (registration, insurance, billing paperwork) are kept out of
   everything below and out of the header's counts (`withoutPrivate`). A share link never gets
   them from the backend; the admin sees them in a fifth tab, **Private**, shown only when
   there are some. The admin's zip has them, a share link's doesn't.
-- Four views, picked by the sticky tab bar:
+- Under "History and records", five views, picked by the sticky tab bar:
   - **Timeline**: every visit in date order. Filter chips by kind (only the kinds there are),
     "X-rays and photos" mixes each dated image in on its own date (after that day's visit),
     "Newest first". Each visit card opens up to its clinical notes and that day's files.
+  - **By tooth** (`DentalTeeth`): a chart of all 32 teeth (upper #1-16, lower #32-17, the
+    patient's right on the left), amber for teeth to watch, teal for any history. Picking one
+    shows its status, its x-rays and photos oldest first, the visits that touched it (the same
+    cards), and any other file tagged with it.
   - **X-rays and photos**: every dated image, oldest first, numbered, with a chip per tooth to
     see only the images that show it.
   - **By dentist**: each provider's contact details, their visits (the same cards), and their
@@ -57,8 +65,10 @@ expanded.
 |------|---------|
 | `app/dental/page.tsx`, `layout.tsx` | Route, metadata |
 | `app/dental/dentalApi.ts` | Types and calls (`fetchDentalRecords`, `fetchRecordFile`, `fetchAllRecordsZip`, share links) |
-| `app/dental/dentalFormat.ts` | Pure logic: dates (read by hand so they don't shift a day), `buildTimeline`, `imagingRecords`, `imagingTeeth`, `groupRecords`, `withoutPrivate`, share link building and reading. Tested in `dentalFormat.test.ts` |
-| `components/dental/DentalRecordsPage.tsx` | Access gate, loading, header, overview, tabs |
+| `app/dental/dentalFormat.ts` | Pure logic: dates (read by hand so they don't shift a day), `buildTimeline`, `imagingRecords`, `imagingTeeth`, `groupRecords`, `withoutPrivate`, the tooth chart (`UPPER_TEETH`, `LOWER_TEETH`, `toothHistory`, `toothMarks`), `telHref`, share link building and reading. Tested in `dentalFormat.test.ts` |
+| `components/dental/DentalRecordsPage.tsx` | Access gate, loading, header, tabs, opening a tooth from the snapshot |
+| `components/dental/DentalSnapshot.tsx` | The snapshot at the top |
+| `components/dental/DentalTeeth.tsx` | By tooth: the chart and one tooth's history |
 | `components/dental/useDentalAccess.ts` | Share token or admin login |
 | `components/dental/DentalFiles.tsx` | Blob cache, viewer, `RecordThumb`, `saveBlobUrl` |
 | `components/dental/DentalTimeline.tsx` | Timeline and `VisitCard` |

@@ -1,4 +1,4 @@
-import type { DentalRecord, DentalRecordCategory, DentalRecords, DentalVisit, DentalVisitKind } from "./dentalApi";
+import type { DentalRecord, DentalRecordCategory, DentalRecords, DentalToothStatus, DentalVisit, DentalVisitKind } from "./dentalApi";
 
 /**
  * the dental page's pure logic: reading dates, building the timeline, filtering files,
@@ -151,6 +151,64 @@ export function imagingTeeth(records: DentalRecord[]): string[] {
   return [...teeth].sort((a, b) => Number(a) - Number(b));
 }
 
+/** how many teeth an adult has, numbered 1-32 (universal numbering). */
+const ADULT_TEETH_PER_ARCH = 16;
+
+/** the upper teeth as a dentist's chart shows them: the patient's right (#1) on the left. */
+export const UPPER_TEETH: string[] = Array.from({ length: ADULT_TEETH_PER_ARCH }, (_, i) => String(i + 1));
+
+/** the lower teeth as a dentist's chart shows them, under the upper ones: #32 on the left. */
+export const LOWER_TEETH: string[] = Array.from({ length: ADULT_TEETH_PER_ARCH }, (_, i) => String(2 * ADULT_TEETH_PER_ARCH - i));
+
+/** everything the records say about one tooth. */
+export interface ToothHistory {
+  /** where it stands now. */
+  statuses: DentalToothStatus[];
+  /** visits that involved it, oldest first. */
+  visits: DentalVisit[];
+  /** x-rays and photos that show it, oldest first. */
+  images: DentalRecord[];
+  /** any other file about it (reports, plans), newest first. */
+  files: DentalRecord[];
+}
+
+/**
+ * everything the records say about one tooth: its status, visits, images and other files.
+ *
+ * @param {DentalRecords} data - the records.
+ * @param {string} tooth - the universal tooth number.
+ * @returns {ToothHistory} what there is about it.
+ */
+export function toothHistory(data: DentalRecords, tooth: string): ToothHistory {
+  return {
+    statuses: data.tooth_status.filter((status) => status.teeth.includes(tooth)),
+    visits: data.visits.filter((visit) => visit.teeth.includes(tooth)).sort((a, b) => (a.date < b.date ? -1 : 1)),
+    images: imagingRecords(data.records, tooth),
+    files: data.records.filter((record) => record.category !== "imaging" && record.teeth.includes(tooth)).sort(newestFirst),
+  };
+}
+
+/**
+ * how each tooth shows on the chart: "watch" if its status says to keep an eye on it,
+ * "history" if anything mentions it, and left out if nothing does.
+ *
+ * @param {DentalRecords} data - the records.
+ * @returns {Map<string, "watch" | "history">} tooth number to how it shows.
+ */
+export function toothMarks(data: DentalRecords): Map<string, "watch" | "history"> {
+  const marks = new Map<string, "watch" | "history">();
+  const mentioned = [
+    ...data.tooth_status.flatMap((status) => status.teeth),
+    ...data.visits.flatMap((visit) => visit.teeth),
+    ...data.records.flatMap((record) => record.teeth),
+  ];
+  for (const tooth of mentioned) marks.set(tooth, "history");
+  for (const status of data.tooth_status.filter((item) => item.watch)) {
+    for (const tooth of status.teeth) marks.set(tooth, "watch");
+  }
+  return marks;
+}
+
 /**
  * the files matching a search and category, grouped by category in CATEGORY_LABELS order,
  * each group newest first (undated last).
@@ -221,6 +279,16 @@ export function readShareToken(hash: string): string | null {
  */
 export function shareLink(origin: string, token: string): string {
   return `${origin}/dental#${SHARE_HASH_KEY}=${encodeURIComponent(token)}`;
+}
+
+/**
+ * a tel: link for a phone number as written ("(858) 541-7676").
+ *
+ * @param {string} phone - the number, any formatting.
+ * @returns {string} like "tel:8585417676".
+ */
+export function telHref(phone: string): string {
+  return `tel:${phone.replace(/[^\d+]/g, "")}`;
 }
 
 /**

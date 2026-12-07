@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { DentalRecord, DentalVisit } from "./dentalApi";
+import type { DentalRecord, DentalRecords, DentalVisit } from "./dentalApi";
 import {
   buildTimeline,
   formatDentalDate,
@@ -7,7 +7,11 @@ import {
   imagingRecords,
   imagingTeeth,
   readShareToken,
+  LOWER_TEETH,
+  UPPER_TEETH,
   shareLink,
+  toothHistory,
+  toothMarks,
   withoutPrivate,
 } from "./dentalFormat";
 
@@ -23,6 +27,21 @@ function record(overrides: Partial<DentalRecord>): DentalRecord {
     teeth: [],
     notes: null,
     private: false,
+    ...overrides,
+  };
+}
+
+/** a whole page's worth of records with sensible defaults. */
+function records(overrides: Partial<DentalRecords>): DentalRecords {
+  return {
+    patient: { name: "T", dob: null },
+    updated: "2026-12-01",
+    overview: { summary: "", alerts: [], good_to_know: [], open_items: [], key_dates: [], not_included: [] },
+    tooth_status: [],
+    providers: [],
+    visits: [],
+    records: [],
+    viewer: { kind: "admin", label: null, expires_at: null },
     ...overrides,
   };
 }
@@ -126,18 +145,53 @@ describe("share links", () => {
 
 describe("withoutPrivate", () => {
   it("drops private records and the visits' links to them", () => {
-    const data = {
-      patient: { name: "T", dob: null },
-      updated: "2026-12-01",
-      overview: { summary: "", good_to_know: [], open_items: [] },
-      providers: [],
+    const data = records({
       visits: [visit({ records: ["xray", "reg"] })],
       records: [record({ id: "xray" }), record({ id: "reg", private: true })],
-      viewer: { kind: "admin" as const, label: null, expires_at: null },
-    };
+    });
     const shared = withoutPrivate(data);
     expect(shared.records.map((r) => r.id)).toEqual(["xray"]);
     expect(shared.visits[0].records).toEqual(["xray"]);
     expect(data.records).toHaveLength(2);
+  });
+});
+
+describe("tooth chart", () => {
+  it("lays the arches out like a dentist's chart", () => {
+    expect(UPPER_TEETH[0]).toBe("1");
+    expect(UPPER_TEETH[15]).toBe("16");
+    expect(LOWER_TEETH[0]).toBe("32");
+    expect(LOWER_TEETH[15]).toBe("17");
+  });
+
+  const data = records({
+    tooth_status: [
+      { teeth: ["31"], status: "Crown", detail: null, watch: true },
+      { teeth: ["22", "23"], status: "Retainer", detail: null, watch: false },
+    ],
+    visits: [visit({ date: "2026-02-16", teeth: ["31"] }), visit({ date: "2025-09-29", teeth: ["30", "31"] }), visit({ teeth: ["24"] })],
+    records: [
+      record({ id: "x2", category: "imaging", date: "2026-02-16", teeth: ["31"] }),
+      record({ id: "x1", category: "imaging", date: "2025-09-04", teeth: ["31"] }),
+      record({ id: "plan", category: "treatment-plan", date: "2025-09-29", teeth: ["30", "31"] }),
+      record({ id: "other", category: "imaging", date: "2025-09-04", teeth: ["8"] }),
+    ],
+  });
+
+  it("gathers one tooth's history, oldest first", () => {
+    const history = toothHistory(data, "31");
+    expect(history.statuses.map((s) => s.status)).toEqual(["Crown"]);
+    expect(history.visits.map((v) => v.date)).toEqual(["2025-09-29", "2026-02-16"]);
+    expect(history.images.map((r) => r.id)).toEqual(["x1", "x2"]);
+    expect(history.files.map((r) => r.id)).toEqual(["plan"]);
+  });
+
+  it("marks watched teeth over ones that only have history", () => {
+    const marks = toothMarks(data);
+    expect(marks.get("31")).toBe("watch");
+    expect(marks.get("22")).toBe("history");
+    expect(marks.get("8")).toBe("history");
+    expect(marks.get("24")).toBe("history");
+    expect(marks.has("1")).toBe(false);
   });
 });

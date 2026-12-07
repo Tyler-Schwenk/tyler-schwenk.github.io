@@ -1,6 +1,6 @@
 # Dental Records
 
-Tyler's dental records from every dentist, in one place: an overview, a timeline of visits,
+Tyler's dental records from every dentist, in one place: a snapshot for a new dentist, a timeline of visits,
 the x-rays and photos, and every file, at `tyler-schwenk.com/dental`. Private. Only the
 admin login or a share link gets in. The page is in `website/docs/DENTAL.md`.
 
@@ -30,7 +30,8 @@ says so (a 503 with the reason) and the backend log has the details.
 |-----|-----------|
 | `patient` | `name`, `dob` (YYYY-MM-DD) |
 | `updated` | When the manifest was last brought up to date |
-| `overview` | `summary` (a paragraph), `good_to_know` (things any new dentist should know), `open_items` (still to do or watch) |
+| `overview` | The snapshot, written for a dentist taking Tyler on, in the third person: `summary` (the history in a paragraph), `alerts` (what to know before treating: allergies, medications, anesthesia, anything to follow up), `good_to_know` (other background), `open_items` (still to do or watch), `key_dates` (each `label`, `date` or null for "not in these records", optional `note`: last cleaning, last full mouth x-rays and the like), `not_included` (records known to exist that aren't here) |
+| `tooth_status` | Where each tooth with any history stands now: `teeth` (one, or a run sharing one thing like a retainer wire), `status` (a short line), optional `detail`, `watch` (flags it on the page) |
 | `providers` | Each dentist, practice or lab: `id`, `name`, `role`, optional `practice`, `address`, `phone`, `fax`, `email`, `website` |
 | `visits` | Each appointment: `date`, `provider` (an id), `kind` (`exam`, `procedure`, `follow-up`, `cleaning`, `consult`, `other`), `title`, `summary` (plain words), `clinical_notes` (the chart notes as written, newlines kept), `teeth`, `records` (ids of that day's files) |
 | `records` | Each file: `id` (lowercase letters, digits, dashes; used in its url), `file` (path under the folder, forward slashes), `title`, `category`, optional `date`, `provider`, `teeth`, `notes`, `private` |
@@ -42,8 +43,9 @@ links never get them, not even in the zip. Anything a dentist would want (notes,
 charts, imaging, treatment plans, prescriptions, lab slips) stays shared. Duplicate copies
 an office sends twice are left out of the manifest altogether.
 
-Teeth are universal numbers as strings (`"24"`). Imaging is compared tooth by tooth, so tag
-every x-ray and photo with the teeth it shows.
+Teeth are universal numbers as strings (`"24"`, 1-32). The page has a by-tooth view, so tag
+every x-ray and photo with the teeth it shows. When the numbers are read off the image rather
+than written on it, say so in the record's `notes`.
 
 Categories: `report`, `clinical-notes`, `perio-chart`, `imaging`, `treatment-plan`, `consent`,
 `prescription`, `visit-slip`, `lab`, `insurance`, `registration`, `other`.
@@ -55,8 +57,10 @@ exists, and no `file` is absolute or uses `..`.
 
 1. Put their files in `input/dental/`. A subfolder per dentist is fine (`input/dental/qadeer/...`).
 2. Add them to `records.json`: the provider, a visit per appointment, a record per file. Read
-   each file and write the visit summaries and clinical notes from it. Update `overview` and
-   `updated`.
+   each file and write the visit summaries and clinical notes from it. Update `overview`
+   (the key dates especially), `tooth_status` and `updated`. Look for identifiers like a
+   social security number in scanned headers: that file goes `private`, with its text typed
+   into the visits instead.
 3. Sync: `python pi/scripts/sync_dental.py` from the repo root (on the home network, or
    `--host tyler@fart-pi.taila4ff35.ts.net` over Tailscale). It checks every listed file
    exists before sending anything.

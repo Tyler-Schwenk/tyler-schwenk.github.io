@@ -69,11 +69,37 @@ export interface DentalViewer {
   expires_at: string | null;
 }
 
+/** a "when was the last..." date, like the last cleaning. date is YYYY-MM-DD, or null if it's not in the records. */
+export interface DentalKeyDate {
+  label: string;
+  date: string | null;
+  note: string | null;
+}
+
+/** where a tooth (or a run of teeth sharing one thing, like a retainer wire) stands now. */
+export interface DentalToothStatus {
+  teeth: string[];
+  status: string;
+  detail: string | null;
+  watch: boolean;
+}
+
+/** the snapshot at the top, written for a dentist taking the patient on. */
+export interface DentalOverview {
+  summary: string;
+  alerts: string[];
+  good_to_know: string[];
+  open_items: string[];
+  key_dates: DentalKeyDate[];
+  not_included: string[];
+}
+
 /** everything on the page. */
 export interface DentalRecords {
   patient: { name: string; dob: string | null };
   updated: string;
-  overview: { summary: string; good_to_know: string[]; open_items: string[] };
+  overview: DentalOverview;
+  tooth_status: DentalToothStatus[];
   providers: DentalProvider[];
   visits: DentalVisit[];
   records: DentalRecord[];

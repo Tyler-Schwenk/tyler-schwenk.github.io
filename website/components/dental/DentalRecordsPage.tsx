@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import LoginScreen from "@/app/admin/LoginScreen";
 import { formatDate } from "@/app/admin/format";
 import {
@@ -16,13 +16,15 @@ import DentalFileList from "./DentalFileList";
 import DentalImaging from "./DentalImaging";
 import DentalProviders from "./DentalProviders";
 import DentalShares from "./DentalShares";
+import DentalSnapshot from "./DentalSnapshot";
+import DentalTeeth from "./DentalTeeth";
 import DentalTimeline from "./DentalTimeline";
-import { Section } from "./DentalUi";
 import { useDentalAccess } from "./useDentalAccess";
 
 /** the page's views, in tab order. */
 const VIEWS = [
   { id: "timeline", label: "Timeline" },
+  { id: "teeth", label: "By tooth" },
   { id: "imaging", label: "X-rays and photos" },
   { id: "providers", label: "By dentist" },
   { id: "files", label: "All files" },
@@ -36,8 +38,9 @@ type ViewId = (typeof VIEWS)[number]["id"] | typeof PRIVATE_VIEW.id;
 const ZIP_FILE_NAME = "dental-records.zip";
 
 /**
- * tyler's dental records: an overview, then the timeline, imaging, by-dentist and file views,
- * with a download of everything. opened by tyler (admin login) or a dentist (share link in
+ * tyler's dental records: a snapshot for a new dentist first (alerts, current teeth, key
+ * dates, care team), then the history to dig into (timeline, by tooth, imaging, by dentist,
+ * files), with a download of everything. opened by tyler (admin login) or a dentist (share link in
  * the url hash). see website/docs/DENTAL.md.
  */
 export default function DentalRecordsPage() {
@@ -100,7 +103,7 @@ function LoadedRecords({ access, onAdminLogout }: { access: DentalAccess; onAdmi
 }
 
 /**
- * the loaded page: header, overview, the views, and (for the admin) share links. private
+ * the loaded page: header, snapshot, the views, and (for the admin) share links. private
  * records (registration, insurance, billing) stay out of the main views; the admin sees them
  * in their own tab. a share link never gets them from the backend at all.
  *
@@ -121,17 +124,27 @@ function RecordsView({
   onAccessDenied: (err: unknown) => boolean;
 }) {
   const [view, setView] = useState<ViewId>("timeline");
+  const [tooth, setTooth] = useState<string | null>(null);
+  const tabsRef = useRef<HTMLElement>(null);
   const shared = withoutPrivate(data);
   const privateRecords = data.records.filter((record) => record.private);
   const tabs = privateRecords.length > 0 ? [...VIEWS, PRIVATE_VIEW] : VIEWS;
+
+  /** opens a tooth's history from the snapshot, scrolled to where it shows. */
+  const openTooth = (number: string) => {
+    setTooth(number);
+    setView("teeth");
+    tabsRef.current?.scrollIntoView({ behavior: "smooth" });
+  };
 
   return (
     <div className="min-h-dvh bg-stone-50 text-stone-900">
       <div className="mx-auto flex max-w-4xl flex-col gap-5 px-4 py-6 sm:py-10">
         <Header data={shared} access={access} onAdminLogout={onAdminLogout} />
-        <Overview data={shared} />
+        <DentalSnapshot data={shared} onPickTooth={openTooth} />
 
-        <nav className="sticky top-0 z-10 -mx-4 flex gap-1 overflow-x-auto bg-stone-50/95 px-4 py-2 backdrop-blur print:hidden">
+        <h2 className="mt-4 text-xl font-bold">History and records</h2>
+        <nav ref={tabsRef} className="sticky top-0 z-10 -mx-4 flex gap-1 overflow-x-auto bg-stone-50/95 px-4 py-2 backdrop-blur print:hidden">
           {tabs.map((item) => (
             <button
               key={item.id}
@@ -145,6 +158,7 @@ function RecordsView({
         </nav>
 
         {view === "timeline" && <DentalTimeline data={shared} />}
+        {view === "teeth" && <DentalTeeth data={shared} tooth={tooth} onPickTooth={setTooth} />}
         {view === "imaging" && <DentalImaging data={shared} />}
         {view === "providers" && <DentalProviders data={shared} />}
         {view === "files" && <DentalFileList data={shared} />}
@@ -194,6 +208,10 @@ function Header({ data, access, onAdminLogout }: { data: DentalRecords; access: 
       {viewer.kind === "share" && (
         <p className="mb-3 rounded-lg bg-teal-50 px-3 py-2 text-sm text-teal-900 print:hidden">
           Shared with {viewer.label}. This link works until {viewer.expires_at ? formatDate(viewer.expires_at) : "Tyler turns it off"}.
+          <span className="mt-1 block">
+            Start with the snapshot: what to know before treating, where each tooth stands, and what&apos;s due. Below it is every visit, chart note,
+            x-ray and file, by date, by tooth or by dentist, and the download has all of it.
+          </span>
         </p>
       )}
       <p className="text-sm font-semibold uppercase tracking-wider text-teal-700">Dental records</p>
@@ -222,44 +240,6 @@ function Header({ data, access, onAdminLogout }: { data: DentalRecords; access: 
       </div>
       {zipError && <p className="mt-2 text-sm text-red-700">{zipError}</p>}
     </header>
-  );
-}
-
-/**
- * the summary, what any dentist should know, and what's still open.
- *
- * @param props.data - the records.
- */
-function Overview({ data }: { data: DentalRecords }) {
-  const { overview } = data;
-  return (
-    <Section title="Overview">
-      <p className="leading-relaxed text-stone-700">{overview.summary}</p>
-      <div className="mt-4 grid gap-4 sm:grid-cols-2">
-        {overview.good_to_know.length > 0 && <BulletList title="Good to know" items={overview.good_to_know} tone="text-stone-500" />}
-        {overview.open_items.length > 0 && <BulletList title="Still open / to watch" items={overview.open_items} tone="text-rose-700" />}
-      </div>
-    </Section>
-  );
-}
-
-/**
- * a small heading and its bullets.
- *
- * @param props.title - the heading.
- * @param props.items - the bullets.
- * @param props.tone - the heading's colour class.
- */
-function BulletList({ title, items, tone }: { title: string; items: string[]; tone: string }) {
-  return (
-    <div>
-      <h3 className={`mb-1 text-xs font-bold uppercase tracking-wide ${tone}`}>{title}</h3>
-      <ul className="list-disc space-y-1 pl-5 text-sm text-stone-700">
-        {items.map((item) => (
-          <li key={item}>{item}</li>
-        ))}
-      </ul>
-    </div>
   );
 }
 
