@@ -48,10 +48,12 @@ by Jonathon Jongsma at Powderhorn Park, Minneapolis (xeno-canto XC62258, via
 [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Anas_platyrhynchos_-_Mallard_-_XC62258.ogg)),
 licensed [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). The cut clip is under
 the same license. The full recording is in `input/mallard/XC62258.ogg` (gitignored), and the clip
-was cut from it with:
+was cut from it with this command. `-ss` goes before `-i` so the fades count from the start of the
+clip; after `-i` they'd count from the start of the recording, and the fade-out would silence the
+whole clip:
 
 ```bash
-ffmpeg -i input/mallard/XC62258.ogg -ss 1.15 -t 0.47 \
+ffmpeg -ss 1.15 -t 0.47 -i input/mallard/XC62258.ogg \
   -af "aformat=channel_layouts=mono,afade=t=in:d=0.01,afade=t=out:st=0.42:d=0.05,loudnorm=I=-14:TP=-1" \
   -ar 44100 -c:a pcm_s16le pi/services/website-backend/app/assets/mallard_quack.wav
 ```

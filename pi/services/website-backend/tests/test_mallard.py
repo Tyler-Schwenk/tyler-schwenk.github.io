@@ -1,5 +1,6 @@
 """Mallard watcher: the first count is a baseline, rises celebrate once, and the wav lines up."""
 
+import array
 import asyncio
 import io
 import wave
@@ -132,3 +133,13 @@ def test_fetch_count_reads_the_counter(monkeypatch):
 
     monkeypatch.setattr("app.mallard.httpx.AsyncClient", FakeClient)
     assert asyncio.run(mallard.fetch_count()) == 7
+
+
+def test_the_shipped_quack_isnt_silent():
+    """The real asset has sound in it and fits in one quack interval (a bad ffmpeg cut once shipped silence)."""
+    with wave.open(str(mallard.QUACK_PATH)) as quack:
+        params = quack.getparams()
+        samples = array.array("h", quack.readframes(params.nframes))
+    assert params.sampwidth == 2
+    assert params.nframes / params.framerate * mallard.MS_PER_S < mallard.QUACK_INTERVAL_MS
+    assert max(abs(sample) for sample in samples) > 0
