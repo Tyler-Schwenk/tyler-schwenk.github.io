@@ -5,14 +5,15 @@ See app/entrance.py and pi/docs/services/entrance-song.md.
 """
 
 from app.dependencies import require_admin
-from app.entrance import EntranceUnavailableError, SpeakersBusyError, player
+from app.entrance import player
 from app.schemas import EntranceStatus
+from app.speaker_agent import SpeakersBusyError, SpeakerUnavailableError
 from fastapi import APIRouter, Depends, HTTPException, status
 
 router = APIRouter(prefix="/entrance", tags=["Entrance Song"], dependencies=[Depends(require_admin)])
 
 
-def _unavailable(error: EntranceUnavailableError) -> HTTPException:
+def _unavailable(error: SpeakerUnavailableError) -> HTTPException:
     """
     Turns a playback failure into its http error.
 
@@ -38,7 +39,7 @@ async def get_status() -> dict:
     """
     try:
         return await player.status()
-    except EntranceUnavailableError as exc:
+    except SpeakerUnavailableError as exc:
         raise _unavailable(exc) from exc
 
 
@@ -58,7 +59,7 @@ async def start() -> dict:
         return await player.status()
     except SpeakersBusyError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
-    except EntranceUnavailableError as exc:
+    except SpeakerUnavailableError as exc:
         raise _unavailable(exc) from exc
 
 
@@ -76,5 +77,5 @@ async def stop() -> dict:
     try:
         await player.stop()
         return await player.status()
-    except EntranceUnavailableError as exc:
+    except SpeakerUnavailableError as exc:
         raise _unavailable(exc) from exc

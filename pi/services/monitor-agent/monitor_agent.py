@@ -1,4 +1,4 @@
-"""monitor agent: reports this machine's storage, memory, cpu and temperature.
+"""monitor agent: reports this machine's storage, memory, cpu, temperature and traffic.
 
 runs as a systemd service on each house machine (fart-pi, displaytop, castpi). every 30 s
 it reads its stats and pushes them to the website backend, which shows them on
@@ -22,6 +22,7 @@ import argparse
 import json
 import logging
 import os
+import platform
 import socket
 import subprocess
 import time
@@ -46,8 +47,8 @@ REPORT_PATH = "/monitor/report"
 REPORT_INTERVAL_S = 30
 REQUEST_TIMEOUT_S = 10
 LSBLK_TIMEOUT_S = 10
-# how long --print measures the cpu over
-PRINT_CPU_SAMPLE_S = 1
+# how long --print measures the cpu and traffic over
+PRINT_SAMPLE_S = 1
 
 # leftover space smaller than this is just partition alignment, not worth showing
 MIN_GAP_BYTES = 1024**3
@@ -64,9 +65,19 @@ MILLIDEGREES_PER_DEGREE = 1000
 KIB = 1024
 MS_PER_S = 1000
 
+# /proc/diskstats counts in 512-byte sectors whatever the disk's real sector size
+DISKSTATS_SECTOR_BYTES = 512
+# field positions in a /proc/diskstats line
+DISKSTATS_NAME_FIELD = 2
+DISKSTATS_READ_SECTORS_FIELD = 5
+DISKSTATS_WRITE_SECTORS_FIELD = 9
+
 MODEL_PATHS = (Path("/proc/device-tree/model"), Path("/sys/class/dmi/id/product_name"))
+OS_RELEASE_PATH = Path("/etc/os-release")
 THERMAL_DIR = Path("/sys/class/thermal")
 POWER_SUPPLY_DIR = Path("/sys/class/power_supply")
+NET_DIR = Path("/sys/class/net")
+PROC_DIR = Path("/proc")
 
 
 # ---- small readers ----
@@ -99,6 +110,29 @@ def read_model() -> str | None:
     return None
 
 
+def read_os() -> str | None:
+    """which linux this is, like "Debian GNU/Linux 12 (bookworm)".
+
+    Returns:
+        PRETTY_NAME from /etc/os-release, or None if it isn't there.
+    """
+    text = read_text(OS_RELEASE_PATH) or ""
+    for line in text.splitlines():
+        key, _, value = line.partition("=")
+        if key == "PRETTY_NAME":
+            return value.strip('"') or None
+    return None
+
+
+def count_processes() -> int:
+    """how many processes are running, like ps would list.
+
+    Returns:
+        the number of numbered folders in /proc.
+    """
+    return sum(1 for entry in PROC_DIR.iterdir() if entry.name.isdigit())
+
+
 def read_uptime_s() -> float:
     """seconds since boot.
 
@@ -115,7 +149,8 @@ def read_meminfo() -> dict[str, int]:
     reclaimable cache. that's the honest "free", plain MemFree looks scarier than it is.
 
     Returns:
-        `{"total_bytes", "available_bytes", "swap_total_bytes", "swap_free_bytes"}`.
+        `{"total_bytes", "available_bytes", "swap_total_bytes", "swap_free_bytes",
+        "cached_bytes"}`. cached is page cache plus buffers, part of available.
     """
     values = {}
     for line in Path("/proc/meminfo").read_text().splitlines():
@@ -126,19 +161,25 @@ def read_meminfo() -> dict[str, int]:
         "available_bytes": values["MemAvailable"],
         "swap_total_bytes": values.get("SwapTotal", 0),
         "swap_free_bytes": values.get("SwapFree", 0),
+        "cached_bytes": values.get("Cached", 0) + values.get("Buffers", 0),
     }
 
 
-def read_cpu_times() -> tuple[int, int]:
-    """the cpu's busy and total time since boot, all cores together.
+def read_cpu_times() -> list[tuple[int, int]]:
+    """the cpu's busy and total time since boot: all cores together, then each core.
 
     Returns:
-        (busy jiffies, total jiffies). iowait counts as idle.
+        (busy jiffies, total jiffies) for the whole cpu first, then per core in order.
+        iowait counts as idle.
     """
-    fields = [int(value) for value in Path("/proc/stat").read_text().splitlines()[0].split()[1:]]
-    idle = fields[3] + fields[4]
-    total = sum(fields)
-    return total - idle, total
+    samples = []
+    for line in Path("/proc/stat").read_text().splitlines():
+        if not line.startswith("cpu"):
+            break
+        fields = [int(value) for value in line.split()[1:]]
+        idle = fields[3] + fields[4]
+        samples.append((sum(fields) - idle, sum(fields)))
+    return samples
 
 
 def cpu_usage_pct(previous: tuple[int, int] | None, current: tuple[int, int]) -> float | None:
@@ -157,6 +198,65 @@ def cpu_usage_pct(previous: tuple[int, int] | None, current: tuple[int, int]) ->
     if total_delta <= 0:
         return None
     return round(100 * (current[0] - previous[0]) / total_delta, 1)
+
+
+def read_net_bytes() -> tuple[int, int]:
+    """bytes received and sent since boot over the physical network interfaces.
+
+    only interfaces backed by real hardware count (they have a device link in sysfs), so
+    lo, docker's bridges and veths, and tailscale's tunnel don't count the same bytes twice.
+
+    Returns:
+        (received bytes, sent bytes), summed over those interfaces.
+    """
+    received = sent = 0
+    for interface in NET_DIR.iterdir():
+        if not (interface / "device").exists():
+            continue
+        received += int(read_text(interface / "statistics" / "rx_bytes") or 0)
+        sent += int(read_text(interface / "statistics" / "tx_bytes") or 0)
+    return received, sent
+
+
+def read_disk_io_bytes(disk_names: set[str]) -> tuple[int, int]:
+    """bytes read and written since boot on the given disks.
+
+    only whole disks count, so a partition or an lvm volume doesn't count its disk's bytes twice.
+
+    Args:
+        disk_names: kernel names of the physical disks, like {"sda", "nvme0n1"}.
+
+    Returns:
+        (bytes read, bytes written), summed over those disks.
+    """
+    read = written = 0
+    for line in (PROC_DIR / "diskstats").read_text().splitlines():
+        fields = line.split()
+        if fields[DISKSTATS_NAME_FIELD] not in disk_names:
+            continue
+        read += int(fields[DISKSTATS_READ_SECTORS_FIELD]) * DISKSTATS_SECTOR_BYTES
+        written += int(fields[DISKSTATS_WRITE_SECTORS_FIELD]) * DISKSTATS_SECTOR_BYTES
+    return read, written
+
+
+def per_second(previous: tuple[int, int] | None, current: tuple[int, int], elapsed_s: float) -> tuple[float, float] | None:
+    """how fast two counters went up between samples.
+
+    Args:
+        previous: the last sample of both counters, None on the first report.
+        current: both counters now.
+        elapsed_s: seconds between the two samples.
+
+    Returns:
+        both rates per second, or None with nothing to compare to (or a counter that went
+        backwards, like after an interface was re-created).
+    """
+    if previous is None or elapsed_s <= 0:
+        return None
+    deltas = (current[0] - previous[0], current[1] - previous[1])
+    if min(deltas) < 0:
+        return None
+    return round(deltas[0] / elapsed_s, 1), round(deltas[1] / elapsed_s, 1)
 
 
 def read_temperature_c() -> float | None:
@@ -341,39 +441,99 @@ def read_disks() -> list[dict]:
 
 # ---- reporting ----
 
-def build_report(previous_cpu: tuple[int, int] | None) -> tuple[dict, tuple[int, int]]:
+def read_counters(disk_names: set[str]) -> dict:
+    """every counter that only means something as a rate, sampled now.
+
+    Args:
+        disk_names: the physical disks to count i/o on.
+
+    Returns:
+        `{"at_s", "cpu", "net", "disk_io"}`, to diff against the next report's.
+    """
+    return {
+        "at_s": time.monotonic(),
+        "cpu": read_cpu_times(),
+        "net": read_net_bytes(),
+        "disk_io": read_disk_io_bytes(disk_names),
+    }
+
+
+def cpu_report(previous: dict | None, current: dict) -> dict:
+    """the cpu part of a report: usage overall and per core, plus the load averages.
+
+    Args:
+        previous: the last report's counters, None on the first.
+        current: the counters now.
+
+    Returns:
+        the report's "cpu" object.
+    """
+    load_1m, load_5m, load_15m = os.getloadavg()
+    previous_cpu = previous["cpu"] if previous else [None] * len(current["cpu"])
+    usages = [cpu_usage_pct(before, now) for before, now in zip(previous_cpu, current["cpu"], strict=False)]
+    per_core = usages[1:]
+    return {
+        "cores": os.cpu_count() or 1,
+        "usage_pct": usages[0],
+        "per_core_pct": per_core if per_core and None not in per_core else None,
+        "load_1m": round(load_1m, 2),
+        "load_5m": round(load_5m, 2),
+        "load_15m": round(load_15m, 2),
+    }
+
+
+def rates_report(previous: dict | None, current: dict) -> tuple[dict | None, dict | None]:
+    """network and disk traffic per second since the last report.
+
+    Args:
+        previous: the last report's counters, None on the first.
+        current: the counters now.
+
+    Returns:
+        (the report's "network", its "disk_io"), each None without an earlier sample.
+    """
+    if previous is None:
+        return None, None
+    elapsed_s = current["at_s"] - previous["at_s"]
+    net = per_second(previous["net"], current["net"], elapsed_s)
+    disk = per_second(previous["disk_io"], current["disk_io"], elapsed_s)
+    network = {"rx_bytes_per_s": net[0], "tx_bytes_per_s": net[1]} if net else None
+    disk_io = {"read_bytes_per_s": disk[0], "write_bytes_per_s": disk[1]} if disk else None
+    return network, disk_io
+
+
+def build_report(previous: dict | None) -> tuple[dict, dict]:
     """read everything for one report.
 
     Args:
-        previous_cpu: the cpu sample from the last report, None on the first.
+        previous: the counters from the last report, None on the first.
 
     Returns:
-        (the report, this report's cpu sample for next time).
+        (the report, this report's counters for next time).
     """
-    cpu_now = read_cpu_times()
-    load_1m, load_5m, load_15m = os.getloadavg()
     try:
         disks = read_disks()
     except RuntimeError as exc:
         logger.error("can't read disks: %s", exc)
         disks = []
+    counters = read_counters({disk["name"] for disk in disks})
+    network, disk_io = rates_report(previous, counters)
     report = {
         "name": socket.gethostname(),
         "model": read_model(),
+        "os": read_os(),
+        "kernel": platform.release(),
         "uptime_s": round(read_uptime_s()),
-        "cpu": {
-            "cores": os.cpu_count() or 1,
-            "usage_pct": cpu_usage_pct(previous_cpu, cpu_now),
-            "load_1m": round(load_1m, 2),
-            "load_5m": round(load_5m, 2),
-            "load_15m": round(load_15m, 2),
-        },
+        "cpu": cpu_report(previous, counters),
         "temperature_c": read_temperature_c(),
         "memory": read_meminfo(),
+        "processes": count_processes(),
+        "network": network,
+        "disk_io": disk_io,
         "battery": read_battery(),
         "disks": disks,
     }
-    return report, cpu_now
+    return report, counters
 
 
 def read_token(path: Path = TOKEN_PATH) -> str:
@@ -432,9 +592,9 @@ def run(api_url: str) -> None:
     token = read_token()
     url = api_url.rstrip("/") + REPORT_PATH
     logger.info("reporting as %s to %s every %d s", socket.gethostname(), url, REPORT_INTERVAL_S)
-    previous_cpu = None
+    previous = None
     while True:
-        report, previous_cpu = build_report(previous_cpu)
+        report, previous = build_report(previous)
         push_report(report, url, token)
         time.sleep(REPORT_INTERVAL_S)
 
@@ -446,10 +606,10 @@ def main() -> None:
     parser.add_argument("--print", action="store_true", help="print one report as json and exit")
     args = parser.parse_args()
     if args.print:
-        # an earlier cpu sample so the usage isn't empty
-        first_cpu = read_cpu_times()
-        time.sleep(PRINT_CPU_SAMPLE_S)
-        print(json.dumps(build_report(first_cpu)[0], indent=2))
+        # an earlier sample so the usage and rates aren't empty
+        _, first = build_report(None)
+        time.sleep(PRINT_SAMPLE_S)
+        print(json.dumps(build_report(first)[0], indent=2))
         return
     run(args.api_url)
 

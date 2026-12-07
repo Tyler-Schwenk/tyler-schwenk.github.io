@@ -40,7 +40,7 @@ os.environ.update(
 
 import bcrypt  # noqa: E402
 import pytest  # noqa: E402
-from app import dj_stream  # noqa: E402
+from app import dj_stream, mallard  # noqa: E402
 from app.database import Base, SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
 from app.migrations import schema_version  # noqa: E402
@@ -50,14 +50,15 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 
 async def _idle_watcher() -> None:
-    """Stands in for the dj stream watcher, which would poll icecast. Waits until cancelled."""
+    """Stands in for the background watchers, which would poll icecast and the mallard api. Waits until cancelled."""
     await asyncio.Event().wait()
 
 
 @pytest.fixture(autouse=True)
 def fresh_state(monkeypatch):
-    """Gives each test empty tables, a full rate limit budget and no icecast polling."""
+    """Gives each test empty tables, a full rate limit budget and no icecast or mallard polling."""
     monkeypatch.setattr(dj_stream.watcher, "run", _idle_watcher)
+    monkeypatch.setattr(mallard.watcher, "run", _idle_watcher)
     Base.metadata.drop_all(bind=engine)
     schema_version.drop(engine, checkfirst=True)
     limiter.reset()

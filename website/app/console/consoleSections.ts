@@ -1,4 +1,4 @@
-import { CONTROL_CONFIG, FLIES_SLOT_ID, MALLARDS_SLOT_ID, MONITOR_SLOT_ID, PHOTOS_SLOT_ID } from "../display/displayConfig";
+import { CONTROL_CONFIG, FLIES_SLOT_ID, FLY_SEASON, MALLARDS_SLOT_ID, MONITOR_SLOT_ID, PHOTOS_SLOT_ID } from "../display/displayConfig";
 import { INITIAL_CONTROL_STATE, applyControlEvent, type ControlState, type DisplayMode } from "../display/kioskControl";
 
 /**
@@ -51,8 +51,8 @@ const LOREM_IPSUM = [
   "Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium doloremque laudantium, totam rem aperiam, eaque ipsa quae ab illo inventore veritatis et quasi architecto beatae vitae dicta sunt explicabo.",
 ];
 
-/** The sections, in tab order. */
-export const CONSOLE_SECTIONS: ConsoleSection[] = [
+/** Every section, in tab order, whether or not it's in season. */
+const ALL_SECTIONS: ConsoleSection[] = [
   {
     id: "overview",
     label: "overview",
@@ -72,7 +72,8 @@ export const CONSOLE_SECTIONS: ConsoleSection[] = [
     id: "mallards",
     label: "mallards",
     description: [
-      "The laptop screen shows the current mallard count, with one drifting duck per mallard behind it (up to a cap, so it stays light on the hardware). The count comes through the Pi's API, which checks for a new number every minute.",
+      "The laptop screen shows the current mallard count, with one drifting duck per mallard behind it. The Pi checks the counter every 10 seconds and the screens hear about a new number straight away.",
+      "At home, every new mallard takes over both screens: the big speakers quack once per new mallard while the number ticks up with each quack, then the screens go back to what they were showing.",
       "The monitor keeps showing photos while it's up.",
     ],
     enter: (atMs) => afterKey("2", atMs),
@@ -91,7 +92,7 @@ export const CONSOLE_SECTIONS: ConsoleSection[] = [
     label: "monitor",
     description: [
       "The machines that run the house and this site: fart-pi (the home server), displaytop (the laptop running these screens) and castpi (the opium den tv and the kiln logger). Each one reports its own stats to the Pi every 30 seconds, and these are the real numbers.",
-      "The monitor shows every disk, split into its partitions to scale, with how full each one is. Hatched space isn't in use at all: a partition nobody mounted, or space that was never allocated. The laptop screen shows each machine's memory, cpu, temperature and uptime.",
+      "The monitor shows each machine in full: cpu, memory and temperature up top with their last half hour, then the details (load, network and disk traffic, processes, swap, uptime) and every disk split into its partitions to scale. Hatched space isn't in use at all: a partition nobody mounted, or space that was never allocated. The laptop screen shows just the cpu, memory and temperature, big.",
     ],
     enter: () => holdSlotState(MONITOR_SLOT_ID),
   },
@@ -114,6 +115,9 @@ export const CONSOLE_SECTIONS: ConsoleSection[] = [
     enter: (atMs) => afterKey("b", atMs),
   },
 ];
+
+/** The sections, in tab order. The flies tab only shows in fly season, like its slot. */
+export const CONSOLE_SECTIONS: ConsoleSection[] = ALL_SECTIONS.filter((section) => FLY_SEASON || section.id !== "flies");
 
 /**
  * The section for what the screens are doing.

@@ -1,16 +1,15 @@
 "use client";
 
 import type { MonitorDevice } from "@/app/monitor/monitorApi";
-import { formatDiskBytes, formatPercent, orderDevices, storageTotals } from "@/app/monitor/monitorFormat";
+import { formatDiskBytes, formatPercent, formatRate, orderDevices, storageTotals } from "@/app/monitor/monitorFormat";
 import { useMonitor } from "@/components/monitor/useMonitor";
-import DeviceStorage from "./DeviceStorage";
-import DeviceVitals from "./DeviceVitals";
-import { DeviceHeader, StorageLegend } from "./MonitorParts";
+import DeviceOverview from "./DeviceOverview";
+import { StorageLegend } from "./MonitorParts";
 import styles from "./monitor.module.css";
 
 /**
- * the /monitor page body: storage totals across the house, then a card per
- * machine with its vitals and every disk. polls the backend every 30 s.
+ * the /monitor page body: house-wide totals, then a card per machine with its
+ * headline numbers, details and every disk. polls the backend every 30 s.
  */
 
 /**
@@ -21,8 +20,25 @@ function Summary({ devices }: { devices: MonitorDevice[] }) {
   const totals = storageTotals(devices);
   const online = devices.filter((device) => device.online).length;
   const fill = totals.usableBytes > 0 ? totals.usedBytes / totals.usableBytes : 0;
+  const live = devices.filter((device) => device.online && device.network);
+  const received = live.reduce((sum, device) => sum + (device.network?.rx_bytes_per_s ?? 0), 0);
+  const sent = live.reduce((sum, device) => sum + (device.network?.tx_bytes_per_s ?? 0), 0);
   return (
     <div className={styles.kpis}>
+      <div className={styles.tile}>
+        <div className={styles.tileLabel}>machines online</div>
+        <div className={styles.tileValue}>
+          {online} of {devices.length}
+        </div>
+        <div className={styles.tileSub}>each reports every 30 s</div>
+      </div>
+      <div className={styles.tile}>
+        <div className={styles.tileLabel}>network traffic</div>
+        <div className={styles.tileValue}>{formatRate(received + sent)}</div>
+        <div className={styles.tileSub}>
+          in {formatRate(received)} · out {formatRate(sent)}
+        </div>
+      </div>
       <div className={styles.tile}>
         <div className={styles.tileLabel}>storage used</div>
         <div className={styles.tileValue}>{formatDiskBytes(totals.usedBytes)}</div>
@@ -33,40 +49,23 @@ function Summary({ devices }: { devices: MonitorDevice[] }) {
       <div className={styles.tile}>
         <div className={styles.tileLabel}>not in use</div>
         <div className={styles.tileValue}>{formatDiskBytes(totals.idleBytes)}</div>
-        <div className={styles.tileSub}>unmounted partitions and unallocated space</div>
-      </div>
-      <div className={styles.tile}>
-        <div className={styles.tileLabel}>raw disk space</div>
-        <div className={styles.tileValue}>{formatDiskBytes(totals.diskBytes)}</div>
-        <div className={styles.tileSub}>across every disk</div>
-      </div>
-      <div className={styles.tile}>
-        <div className={styles.tileLabel}>machines online</div>
-        <div className={styles.tileValue}>
-          {online} of {devices.length}
+        <div className={styles.tileSub}>
+          unmounted or unallocated, of {formatDiskBytes(totals.diskBytes)} raw
         </div>
-        <div className={styles.tileSub}>each reports every 30 s</div>
       </div>
     </div>
   );
 }
 
 /**
- * one machine: header, then vitals beside its storage.
+ * one machine's card.
  * @param props.device - the machine.
  * @param props.nowMs - the backend's clock.
  */
 function DeviceCard({ device, nowMs }: { device: MonitorDevice; nowMs: number }) {
   return (
     <section className={styles.card} aria-label={device.name}>
-      <DeviceHeader device={device} nowMs={nowMs} />
-      <div className={`${styles.cardBody} ${device.online ? "" : styles.stale}`}>
-        <DeviceVitals device={device} />
-        <div>
-          <p className={styles.sectionLabel}>storage</p>
-          <DeviceStorage device={device} />
-        </div>
-      </div>
+      <DeviceOverview device={device} nowMs={nowMs} />
     </section>
   );
 }
@@ -80,8 +79,8 @@ export default function MonitorDashboard() {
       <div className={styles.pageInner}>
         <h1 className={styles.pageTitle}>system monitor</h1>
         <p className={styles.pageIntro}>
-          The machines that run the house and this site. Each one reports its own storage, memory, cpu and
-          temperature every 30 seconds.
+          The machines that run the house and this site. Each one reports its own cpu, memory, temperature,
+          traffic and storage every 30 seconds; the little graphs are the last half hour.
         </p>
         {error && (
           <p className={styles.notice}>

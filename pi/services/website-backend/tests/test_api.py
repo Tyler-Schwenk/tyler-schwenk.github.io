@@ -113,33 +113,6 @@ def test_pac_tyler_serves_its_data_file(client):
     assert response.json() == {"percent_ridden": 12.5}
 
 
-def test_mallard_count_proxies_upstream(client, monkeypatch):
-    class FakeResponse:
-        def raise_for_status(self):
-            pass
-
-        def json(self):
-            return {"count": 7}
-
-    class FakeClient:
-        def __init__(self, *args, **kwargs):
-            pass
-
-        async def __aenter__(self):
-            return self
-
-        async def __aexit__(self, *exc):
-            return False
-
-        async def get(self, url):
-            return FakeResponse()
-
-    monkeypatch.setattr("app.routers.mallard.httpx.AsyncClient", FakeClient)
-    response = client.get("/mallard-count")
-    assert response.status_code == 200
-    assert response.json() == {"count": 7}
-
-
 def test_rsvp_create_is_public_and_listed_for_admin(client, admin_headers):
     created = client.post(
         "/events/rsvp",

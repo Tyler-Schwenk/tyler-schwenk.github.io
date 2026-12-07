@@ -3,8 +3,12 @@ import { fetchJson } from "@/lib/http";
 
 /**
  * client for the backend's monitor endpoint: every house machine's latest
- * storage, memory, cpu and temperature, as its monitor agent last reported
- * them (pi/docs/services/monitor-agent.md).
+ * storage, memory, cpu, temperature and traffic, as its monitor agent last
+ * reported them, plus the last half hour of headline numbers
+ * (pi/docs/services/monitor-agent.md).
+ *
+ * the optional fields are left out (or null) by agents and backends older
+ * than them, so everything reading them copes without.
  */
 
 const MONITOR_URL = `${API_BASE}/monitor`;
@@ -48,6 +52,8 @@ export type MonitorDevice = {
     cores: number;
     /** over the agent's last 30 s, null on its first report. */
     usage_pct: number | null;
+    /** each core's usage over the same 30 s. */
+    per_core_pct?: number[] | null;
     load_1m: number;
     load_5m: number;
     load_15m: number;
@@ -59,7 +65,17 @@ export type MonitorDevice = {
     available_bytes: number;
     swap_total_bytes: number;
     swap_free_bytes: number;
+    /** page cache and buffers, part of available. */
+    cached_bytes?: number | null;
   };
+  /** like "Debian GNU/Linux 13 (trixie)". */
+  os?: string | null;
+  kernel?: string | null;
+  processes?: number | null;
+  /** traffic over the physical interfaces over the agent's last 30 s, null on its first report. */
+  network?: { rx_bytes_per_s: number; tx_bytes_per_s: number } | null;
+  /** reads and writes on the physical disks over the same 30 s. */
+  disk_io?: { read_bytes_per_s: number; write_bytes_per_s: number } | null;
   battery: {
     percent: number | null;
     /** the kernel's word, which some laptops get wrong; trust on_power for plugged in. */
@@ -71,6 +87,19 @@ export type MonitorDevice = {
   online: boolean;
   /** epoch ms of its last report. */
   reported_ms: number;
+  /** the last half hour of reports' headline numbers, oldest first. */
+  history?: MonitorSample[];
+};
+
+/** one past report's headline numbers. nulls are gaps. */
+export type MonitorSample = {
+  /** when it came in, epoch ms on the backend's clock. */
+  t_ms: number;
+  cpu_pct: number | null;
+  memory_used_bytes: number;
+  temperature_c: number | null;
+  rx_bytes_per_s: number | null;
+  tx_bytes_per_s: number | null;
 };
 
 /** every machine that's reported since the backend started. */

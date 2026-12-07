@@ -7,6 +7,7 @@ galleries, and photos with comprehensive validation rules.
 
 from app.schemas.common import (
     HealthCheck,
+    MallardCelebration,
     MallardCount,
     UserRead,
 )
@@ -356,6 +357,7 @@ __all__ = [
     "MIN_DJ_GUEST_PASSWORD_LENGTH",
     "MIN_KILN_TEMP_C",
     "MIN_PHONE_DIGITS",
+    "MallardCelebration",
     "MallardCount",
     "MonitorBattery",
     "MonitorCpu",

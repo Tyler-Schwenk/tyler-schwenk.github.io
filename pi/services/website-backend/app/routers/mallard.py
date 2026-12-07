@@ -1,47 +1,47 @@
 """
-Mallard router -- proxies the external mallard count API server-side.
+Mallard router -- the mallard count, and when it last went up.
 
-The count lives on a separate site (api.traderoutes.cards) that doesn't send
-CORS headers, so browsers can't fetch it directly from tyler-schwenk.com.
-This endpoint re-fetches it from the backend instead, where browser CORS
-rules don't apply, and hands the count back through our own API.
+The backend polls the count itself (app/mallard.py), since the real source,
+api.traderoutes.cards, doesn't send CORS headers, so browsers can't read it. This hands
+out the latest count and the current celebration, and long-polls for changes so the
+display can take over the moment a mallard's counted.
 """
 
-import logging
-
-import httpx
+from app.mallard import watcher
+from app.rate_limit import limiter
 from app.schemas import MallardCount
-from fastapi import APIRouter, HTTPException
-
-logger = logging.getLogger(__name__)
+from fastapi import APIRouter, HTTPException, Query, Request, status
 
 router = APIRouter(prefix="/mallard-count", tags=["Mallard"])
 
-COUNT_API_URL = "https://api.traderoutes.cards/api/mallard-counter/count/"
-REQUEST_TIMEOUT_S = 10
+# both kiosk screens and anyone on /console hold one long-poll each, re-asked at most
+# every 25 s; this leaves plenty of headroom
+PUBLIC_READ_RATE_LIMIT = "60/minute"
 
 
 @router.get("", response_model=MallardCount)
-async def get_mallard_count() -> MallardCount:
+@limiter.limit(PUBLIC_READ_RATE_LIMIT)
+async def get_mallard_count(request: Request, after: int | None = Query(default=None)) -> dict:
     """
-    Fetch the current mallard count from the external counter API.
+    The latest mallard count and celebration.
+
+    Args:
+        request: Incoming request, used by the rate limiter.
+        after: The version the caller already has. With it, waits (up to 25 s) for a newer
+            one; without it, answers straight away.
 
     Returns:
-        MallardCount: The current count.
+        dict: The count, the current or last celebration, and the version (MallardCount).
 
     Raises:
-        HTTPException: 502 if the external API is unreachable or returns an
-            unexpected response.
+        HTTPException: 502 if asked straight away before the counter's ever been reached.
     """
-    try:
-        async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT_S) as client:
-            response = await client.get(COUNT_API_URL)
-            response.raise_for_status()
-            data = response.json()
-        return MallardCount(count=int(data["count"]))
-    except (httpx.HTTPError, KeyError, ValueError, TypeError) as exc:
-        logger.warning(f"could not fetch mallard count from {COUNT_API_URL}: {exc}")
+    if after is not None:
+        return await watcher.wait_for_change(after)
+    state = watcher.state()
+    if state["count"] is None:
         raise HTTPException(
-            status_code=502,
-            detail="Could not reach the mallard count API. Try again shortly.",
-        ) from exc
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="haven't been able to read the mallard count yet. try again shortly.",
+        )
+    return state

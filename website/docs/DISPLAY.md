@@ -28,8 +28,12 @@ so its polling/timers stop automatically — an inactive panel costs nothing.
 | `website/app/display/ControlOverlay.tsx` | The shortcut menu and the top-right "held" indicator |
 | `website/app/display/useClockSlot.ts` | Wall-clock slot hook shared by the rotation and the photo slideshow |
 | `website/app/display/PhotoPanel.tsx` | Full-bleed rotating slideshow of every public gallery's photos (`staggered` changes half a beat later) |
-| `website/app/display/MallardPanel.tsx` | Current mallard count with a canvas-animated duck background |
-| `website/app/display/MonitorPanels.tsx` | System monitor: every machine's disks on the monitor, their memory, cpu and temperature on the laptop screen (see `MONITOR.md`) |
+| `website/app/display/MallardPanel.tsx` | Current mallard count with a canvas-animated duck background, one duck per mallard |
+| `website/app/display/mallardApi.ts` | Types for `GET /mallard-count`, and `fetchMallardState` |
+| `website/app/display/useMallardCount.ts` | The live count (one shared long-poll per page), the number ticking with the quacks, and the takeover |
+| `website/app/display/mallardCelebration.ts` | Where a celebration's at: the count to show, the next quack (tested) |
+| `website/app/display/useStillBefore.ts` | Re-renders when a moment passes; the trash and mallard takeovers end with it |
+| `website/app/display/MonitorPanels.tsx` | System monitor: every machine in full on the monitor, their cpu, memory and temperature big on the laptop screen (see `MONITOR.md`) |
 | `website/app/display/FlyTotalPanel.tsx` | The house's total fly kills, for the top screen (the bottom screen reuses `FlyKillCounter` from `/flies`, see "Fly Kill Count") |
 | `website/app/display/SurfCamPanel.tsx` | Live surf cam; asks the surfcam agent on displaytop to play it (see "Surf Cams") |
 | `website/app/display/SurfConditionsPanel.tsx` | Waves, wind (compass dials) and tide for a cam's spot, shown on the top screen while the cam plays below |
@@ -77,8 +81,8 @@ both screens show at the same time:
 |------|--------------------------|-------------------------|
 | photos | photos | photos, staggered |
 | mallards | photos (carries on) | mallard count |
-| flies | the `/flies` scoreboard and pile | total fly kills |
-| monitor | every machine's disks and partitions | every machine's memory, cpu, temperature and uptime |
+| flies (fly season only) | the `/flies` scoreboard and pile | total fly kills |
+| monitor | every machine in full: cpu, memory, temperature, details, disks | every machine's cpu, memory and temperature, big, with their last half hour |
 | each of the five cams | the live cam | that spot's waves, wind and tide |
 
 Bpm mode is a slot too, but it's not in `ROTATION_SLOTS`: it only comes up from its key (`b`,
@@ -112,7 +116,7 @@ the menu first); tab just shows the list on the top screen.
 | `tab` | open/close the shortcut menu |
 | `1` | hold the photos: both screens stop on the photo they're showing |
 | `2` | hold the mallard counter |
-| `9` | hold the fly kill count (the digit after the last cam) |
+| `9` | hold the fly kill count (the digit after the last cam; fly season only) |
 | `3` | rotate through the surf cams only (from the first) |
 | `4`-`8` | hold one cam (in `SURF_CAMS` order: PB, La Jolla Shores, Scripps, Scripps underwater, Moonlight) |
 | `b` | bpm mode, cycling through its views (keys inside it below) |
@@ -246,14 +250,29 @@ The images are `website/public/images/display/trash.avif` and `cormorant.png`.
 
 ## Mallard Count
 
-`MallardPanel.tsx` fetches from `${API_BASE}/mallard-count`, which is a
-website-backend endpoint (`pi/services/website-backend/app/routers/mallard.py`) that
-proxies `api.traderoutes.cards` server-side. That external API doesn't send CORS
-headers, so a direct browser fetch from `tyler-schwenk.com` is silently blocked —
-routing it through our own backend sidesteps the problem since server-to-server
-requests aren't subject to browser CORS rules.
+The count comes from `${API_BASE}/mallard-count`. The backend polls `api.traderoutes.cards`
+itself every 10 s, since that site sends no CORS headers, so a browser can't read it directly.
+The page long-polls the endpoint (`useMallardCount.ts`): one request held open per page, shared
+by everything that reads the count, and answered the moment it changes.
+
+The panel draws one drifting duck per mallard (a safety cap of 5000, `MAX_RENDERED_DUCKS`), all
+on one canvas from one pre-rendered sprite, which displaytop handles easily at about a thousand.
+
+**The takeover.** When the count goes up, the backend quacks once per new mallard on the big
+speakers and announces a celebration (`pi/docs/services/mallard-quacks.md`). Both screens drop
+whatever they're showing for `MallardPanel`. The number holds at the old count through the
+2.5 s lead-in, then steps up with each quack, a new duck joining the flock with each step, under
+"+N new mallards!". It holds the final number for 4 s, then the screens go back. Like trash
+night, nothing's prepared and the keyboard overlay is hidden while it's up, and the rotation
+carries on underneath on the clock. Trash night wins if both happen at once. Times come from
+the backend's clock, corrected by the offset each answer measures, so the steps land on the
+quacks. The console page shows the live count but doesn't take over.
 
 ## Fly Kill Count
+
+The flies slot is only there in fly season: `FLY_SEASON` in `displayConfig.ts` puts it in the
+rotation and gives it its shortcut, and the console page's flies tab follows it. It's off over
+winter, when there are no flies to kill.
 
 The flies slot shows the house fly kill count (`website/docs/FLIES.md`). The bottom screen
 is the `/flies` scene itself, `<FlyKillCounter display />`: the scoreboard on the wall and
@@ -410,6 +429,7 @@ with 8 GB of RAM and two screens, each running its own browser. That's plenty, b
 an always-on kiosk on a solar battery, so panels should stay cheap. Any panel that
 animates many elements should follow the pattern established
 in `MallardPanel.tsx`: draw on a single `<canvas>` with one `requestAnimationFrame`
-loop rather than many independently CSS-animated DOM nodes, pre-render repeated images
-once to an offscreen canvas instead of redrawing them every frame, and cap how many
-elements actually render/animate regardless of the "real" underlying number.
+loop (capped at 24 fps) rather than many independently CSS-animated DOM nodes, pre-render
+repeated images once to an offscreen canvas instead of redrawing them every frame, and keep
+a safety cap on how many elements render. The mallard panel draws about a thousand ducks
+this way without trouble.

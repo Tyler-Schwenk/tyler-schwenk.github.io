@@ -72,7 +72,7 @@ One row per file in `app/routers/`. Every router is included in `app/main.py`.
 | `rsvp` | `/events/rsvp` | event RSVP form | events pages, admin | create public, list and delete admin |
 | `public_square` | `/public-square` | anonymous forum | `/public-square` | post, comment and vote public, delete admin |
 | `recipes` | `/recipes` | the kitchen: recipes, tags, photos | `/kitchen` | create and reads public, edits admin |
-| `mallard` | `/mallard-count` | proxy for the external mallard counter (it sends no CORS headers) | display kiosk's mallard panel | none |
+| `mallard` | `/mallard-count` | the external mallard counter's count (it sends no CORS headers), and when it last went up | display kiosk's mallard panel and takeover, console | none |
 | `display_control` | `/display-control` | in-memory relay between the admin remote and the kiosk | admin page, surfcam agent | admin, and `X-Kiosk-Token` |
 | `kiln` | `/kiln` | logger readings, live status, firings and curves | castpi logger, `/kiln` page | token for readings, reads public, raw readings admin |
 | `kiln_journal` | `/kiln` | Jude's firing names, notes and photos, kiln login | `/kiln` page | reads public, writes kiln editor or admin |
@@ -113,6 +113,7 @@ low-traffic site. Tighten them only if abuse shows up.
 | `POST /library/borrow` | 3/minute and 10/hour |
 | `GET /kiln/status`, `/kiln/firings`, `/kiln/firings/{id}/curve`, and the journal's public reads | 240/minute |
 | `GET /monitor` | 60/minute |
+| `GET /mallard-count` | 60/minute |
 | `GET /dental`, `/dental/files/{id}`, `/dental/download` | 120/minute |
 
 Nothing else is limited, including gallery and video reads.
@@ -239,8 +240,14 @@ digits after stripping separators, email must look like one), else `422`. `frien
 
 ### Mallard count
 
-`GET /mallard-count` fetches `api.traderoutes.cards` server-side and answers `{count}`, `502`
-if that's unreachable.
+The backend polls `api.traderoutes.cards` every 10 s itself. `GET /mallard-count` answers
+`{version, now_ms, count, celebration}` straight away, `502` if the counter's never been
+reached since the backend started. With `?after=<version>` it long-polls: it answers as soon
+as `version` differs from that (straight away if it already does), or after 25 s with nothing
+new; `count` can be null there. `celebration` is the current or last rise, `{id, from_count,
+to_count, quacks, start_ms, quack_interval_ms, end_ms}` (epoch ms, backend clock), or null;
+`now_ms` is the backend's clock to line it up against. 60/minute per IP. See
+`pi/docs/services/mallard-quacks.md`.
 
 ### Display control
 
@@ -344,7 +351,11 @@ reported since the backend started; `online` means it reported within 2 minutes,
 numbers are from its last report. `volumes[].kind` is `filesystem`, `swap`, `unmounted`,
 `unallocated` (free space in an LVM volume group) or `unpartitioned`. For ext4,
 `used_bytes + available_bytes` is a bit under `size_bytes` because ext4 reserves about 5%.
-`cpu.usage_pct` covers the agent's last 30 s and is null on its first report. See
+`cpu.usage_pct`, `cpu.per_core_pct`, `network` and `disk_io` cover the agent's last 30 s and
+are null on its first report; those, `memory.cached_bytes`, `processes`, `os` and `kernel` are
+optional, so older agents still fit. Each device in `GET /monitor` also has `history`: its
+reports from the last 30 minutes, oldest first, as `{t_ms, cpu_pct, memory_used_bytes,
+temperature_c, rx_bytes_per_s, tx_bytes_per_s}` (in memory, so a restart empties it). See
 `pi/docs/services/monitor-agent.md`.
 
 ### Library

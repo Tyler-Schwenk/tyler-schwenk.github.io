@@ -26,6 +26,14 @@ const CRITICAL_FRACTION = 0.9;
 // pis start throttling at 80-85 C, so warn well before
 const WARNING_TEMPERATURE_C = 70;
 const CRITICAL_TEMPERATURE_C = 80;
+// load per core: at 1 every core has something waiting on it, at 2 things are queueing up
+const WARNING_LOAD_PER_CORE = 1;
+const CRITICAL_LOAD_PER_CORE = 2;
+
+/** how far back the backend keeps each machine's history, so the sparklines span it whole. */
+export const HISTORY_WINDOW_MS = 30 * 60 * 1000;
+/** the temperature sparklines' scale: room temperature up to past throttling. */
+export const TEMPERATURE_SCALE_C = { min: 20, max: 90 };
 
 /** whether a number needs attention. always shown with a word, never just a color. */
 export type Severity = "ok" | "warning" | "critical";
@@ -80,6 +88,15 @@ export function formatDiskBytes(bytes: number): string {
  */
 export function formatMemoryBytes(bytes: number): string {
   return formatInUnits(bytes, MEMORY_UNIT_BYTES);
+}
+
+/**
+ * formats a transfer rate, in decimal units like disks and networks.
+ * @param {number} bytesPerS - bytes per second.
+ * @returns {string} like "215 B/s" or "1.2 MB/s".
+ */
+export function formatRate(bytesPerS: number): string {
+  return `${formatInUnits(bytesPerS, DISK_UNIT_BYTES)}/s`;
 }
 
 /**
@@ -139,6 +156,19 @@ export function fillSeverity(fraction: number): Severity {
 export function temperatureSeverity(celsius: number): Severity {
   if (celsius >= CRITICAL_TEMPERATURE_C) return "critical";
   if (celsius >= WARNING_TEMPERATURE_C) return "warning";
+  return "ok";
+}
+
+/**
+ * how worrying the 1-minute load is for this many cores.
+ * @param {number} load - the load average.
+ * @param {number} cores - the machine's core count.
+ * @returns {Severity} warning from one waiting task per core, critical from two.
+ */
+export function loadSeverity(load: number, cores: number): Severity {
+  const perCore = load / Math.max(1, cores);
+  if (perCore >= CRITICAL_LOAD_PER_CORE) return "critical";
+  if (perCore >= WARNING_LOAD_PER_CORE) return "warning";
   return "ok";
 }
 

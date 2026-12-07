@@ -1,29 +1,24 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { API_BASE } from "@/lib/api";
-import { fetchJson } from "@/lib/http";
-import { usePoll } from "@/lib/usePoll";
+import { useMallardDisplay } from "./useMallardCount";
 import { watchCanvasContainer } from "./useCanvasLoop";
 
 /**
  * Display panel: current mallard count, with a canvas-animated background
  * of duck emoji -- one per mallard. Drawn on a single canvas (rather than
- * one DOM node per duck) since hundreds of independently CSS-animated
- * elements is too heavy for an always-on kiosk.
+ * one DOM node per duck), each duck a scaled copy of one pre-rendered sprite,
+ * so a thousand of them is light work for displaytop.
+ *
+ * The count is live (useMallardCount.ts): when it goes up the number ticks up
+ * a step per quack, a new duck joining the flock with each one.
  */
-
-// proxied through our own backend (see pi/services/website-backend/app/routers/mallard.py)
-// because the real source, api.traderoutes.cards, doesn't send CORS headers
-const MALLARD_COUNT_API_URL = `${API_BASE}/mallard-count`;
-const MALLARD_FETCH_INTERVAL_MS = 60_000;
 
 const MALLARD_EMOJI = "\u{1F986}"; // duck emoji — closest standard emoji to a mallard
 
-// caps how many ducks actually get drawn -- the real count still shows in the
-// big number text, but a kiosk shouldn't burn CPU animating hundreds
-// of sprites, so rendering stops scaling up density past this point
-const MAX_RENDERED_DUCKS = 180;
+// one duck per mallard up to here. only a safety net against a runaway count: past
+// about this many, drawing every frame would start to stutter even on the laptop
+const MAX_RENDERED_DUCKS = 5000;
 
 // ducks are drawn at DUCK_SIZE_{MIN,MAX}_PX when the rendered count is at or
 // below DUCK_SIZE_REFERENCE_COUNT, and shrink (down to a visible floor) as
@@ -134,18 +129,11 @@ function buildDuckSprite(): HTMLCanvasElement {
 }
 
 /**
- * Fetches the current mallard count.
- * @returns The count.
- * @throws {Error} if the request failed or the response was malformed.
+ * The mallard counter: the big number over a flock of one duck per mallard.
+ * @returns The panel, full screen.
  */
-async function fetchMallardCount(): Promise<number> {
-  const data = await fetchJson<{ count?: unknown }>(MALLARD_COUNT_API_URL, {}, "couldn't read the mallard count");
-  if (typeof data.count !== "number") throw new Error("couldn't read the mallard count: the counter sent no number");
-  return data.count;
-}
-
 export default function MallardPanel() {
-  const { data: mallardCount } = usePoll(fetchMallardCount, MALLARD_FETCH_INTERVAL_MS);
+  const { count: mallardCount, newMallards } = useMallardDisplay();
   const mallardCountRef = useRef<number | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const flockRef = useRef<Duck[]>([]);
@@ -167,6 +155,14 @@ export default function MallardPanel() {
     const sprite = buildDuckSprite();
 
     const stopWatching = watchCanvasContainer(canvas, (width, height) => {
+      // the count can land before the canvas has its real size, so stretch the flock to
+      // the new size rather than leaving it bunched in the old (default 300x150) corner
+      const scaleX = canvas.width > 0 ? width / canvas.width : 1;
+      const scaleY = canvas.height > 0 ? height / canvas.height : 1;
+      for (const duck of flockRef.current) {
+        duck.x *= scaleX;
+        duck.y *= scaleY;
+      }
       canvas.width = width;
       canvas.height = height;
       const renderedCount = Math.min(mallardCountRef.current ?? 0, MAX_RENDERED_DUCKS);
@@ -215,14 +211,22 @@ export default function MallardPanel() {
       <canvas ref={canvasRef} className="absolute inset-0" />
 
       <div className="relative z-10 flex flex-col items-center justify-center h-full text-center px-8">
-        <div className="text-3xl text-gray-300 uppercase tracking-widest mb-2">
-          There are at least
-        </div>
-        <div className="text-[13rem] leading-none font-bold text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.8)]">
-          {mallardCount !== null ? mallardCount : "---"}
-        </div>
-        <div className="text-3xl text-gray-300 uppercase tracking-widest mt-2">
-          mallards on earth
+        {/* a dark backing so the words stay readable over a thousand ducks */}
+        <div className="flex flex-col items-center rounded-[3rem] bg-black/70 px-20 py-12 shadow-[0_0_80px_40px_rgba(0,0,0,0.7)]">
+          <div className="text-3xl text-gray-300 uppercase tracking-widest mb-2">
+            There are at least
+          </div>
+          <div className="text-[13rem] leading-none font-bold text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.8)]">
+            {mallardCount !== null ? mallardCount : "---"}
+          </div>
+          <div className="text-3xl text-gray-300 uppercase tracking-widest mt-2">
+            mallards on earth
+          </div>
+          {newMallards > 0 && (
+            <div className="mt-8 text-5xl font-bold text-yellow-300 uppercase tracking-widest drop-shadow-[0_4px_24px_rgba(0,0,0,0.8)]">
+              +{newMallards} new {newMallards === 1 ? "mallard" : "mallards"}!
+            </div>
+          )}
         </div>
       </div>
     </div>

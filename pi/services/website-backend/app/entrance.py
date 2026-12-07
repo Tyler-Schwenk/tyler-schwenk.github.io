@@ -7,12 +7,18 @@ See pi/docs/services/entrance-song.md and pi/docs/services/speaker-agent.md.
 """
 
 import asyncio
-import hashlib
 import logging
 from pathlib import Path
 
-import httpx
 from app.config import settings
+from app.speaker_agent import (
+    SpeakerUnavailableError,
+    agent_failure,
+    call_agent,
+    clip_id,
+    play_clip,
+    upload_clip,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -30,22 +36,12 @@ ENTRANCE_RENDERED_FILENAME = "song.wav"
 
 # who the speaker agent thinks this is, so we can only stop our own clip
 SPEAKER_OWNER = "entrance"
-AGENT_REQUEST_TIMEOUT_S = 5
-# 15 mb over wifi
-AGENT_UPLOAD_TIMEOUT_S = 60
-
-HTTP_NOT_FOUND = 404
-HTTP_CONFLICT = 409
 
 MS_PER_S = 1000
 
 
-class EntranceUnavailableError(Exception):
-    """The song can't play because something's missing or broken. The message says what to do."""
-
-
-class SpeakersBusyError(Exception):
-    """Another service (trash reminder, house ghost) is using the speakers right now."""
+class EntranceUnavailableError(SpeakerUnavailableError):
+    """The song hasn't been rendered. The message says what to do."""
 
 
 def rendered_path() -> Path:
@@ -77,74 +73,15 @@ def _read_rendered() -> bytes:
         ) from exc
 
 
-async def _call_agent(method: str, route: str, timeout_s: float = AGENT_REQUEST_TIMEOUT_S, content: bytes | None = None) -> httpx.Response:
-    """
-    Sends one request to the speaker agent.
-
-    Args:
-        method: HTTP method.
-        route: Path on the agent.
-        timeout_s: How long to wait for an answer.
-        content: Request body, if any.
-
-    Returns:
-        httpx.Response: Its answer, whatever the status.
-
-    Raises:
-        EntranceUnavailableError: It couldn't be reached.
-    """
-    try:
-        async with httpx.AsyncClient(timeout=timeout_s) as client:
-            return await client.request(method, f"{settings.SPEAKER_AGENT_URL}{route}", content=content)
-    except httpx.HTTPError as exc:
-        raise EntranceUnavailableError(
-            f"couldn't reach the speaker agent at {settings.SPEAKER_AGENT_URL} ({exc!r}) - "
-            "is displaytop on? check `systemctl status speaker-agent` there"
-        ) from exc
-
-
-def _failure(response: httpx.Response, doing: str) -> EntranceUnavailableError:
-    """
-    Builds the error for an answer the agent shouldn't have given.
-
-    Args:
-        response: The agent's answer.
-        doing: What was being tried, like "start the song".
-
-    Returns:
-        EntranceUnavailableError: Ready to raise.
-    """
-    logger.error("entrance song: agent answered %s trying to %s: %s", response.status_code, doing, response.text)
-    return EntranceUnavailableError(f"the speaker agent couldn't {doing} ({response.status_code}): {response.text}")
-
-
 async def upload_rendered() -> None:
     """
     Puts the rendered wav on the speaker agent, so the first press doesn't wait for the upload.
 
     Raises:
-        EntranceUnavailableError: It's not rendered, or the agent wouldn't take it.
+        SpeakerUnavailableError: It's not rendered, or the agent wouldn't take it.
     """
     wav = await asyncio.to_thread(_read_rendered)
-    clip = await asyncio.to_thread(lambda: hashlib.sha256(wav).hexdigest())
-    await _upload(clip, wav)
-
-
-async def _upload(clip: str, wav: bytes) -> None:
-    """
-    Sends the wav to the speaker agent.
-
-    Args:
-        clip: Its sha256.
-        wav: The file.
-
-    Raises:
-        EntranceUnavailableError: The agent wouldn't take it.
-    """
-    response = await _call_agent("PUT", f"/clips/{clip}", AGENT_UPLOAD_TIMEOUT_S, wav)
-    if not response.is_success:
-        raise _failure(response, "store the song")
-    logger.info("entrance song: uploaded %d bytes to the speaker agent", len(wav))
+    await upload_clip(SPEAKER_OWNER, wav)
 
 
 class EntrancePlayer:
@@ -166,11 +103,11 @@ class EntrancePlayer:
                 clip counts as playing, and position_ms is 0 when it isn't.
 
         Raises:
-            EntranceUnavailableError: The agent can't be reached.
+            SpeakerUnavailableError: The agent can't be reached.
         """
-        response = await _call_agent("GET", "/status")
+        response = await call_agent("GET", "/status")
         if not response.is_success:
-            raise _failure(response, "report its status")
+            raise agent_failure(response, SPEAKER_OWNER, "report its status")
         agent = response.json()
         playing = agent["playing"] and agent["owner"] == SPEAKER_OWNER
         return {
@@ -187,7 +124,7 @@ class EntrancePlayer:
 
         Raises:
             SpeakersBusyError: Another service has the speakers.
-            EntranceUnavailableError: The wav is missing or the agent can't play it.
+            SpeakerUnavailableError: The wav is missing or the agent can't play it.
 
         Side effects:
             Plays audio through the big speakers. Uploads the wav if the agent lacks it.
@@ -198,14 +135,7 @@ class EntrancePlayer:
                 return
 
             clip = await asyncio.to_thread(self._current_clip)
-            response = await _call_agent("POST", f"/play/{SPEAKER_OWNER}/{clip}")
-            if response.status_code == HTTP_NOT_FOUND:
-                await _upload(clip, await asyncio.to_thread(_read_rendered))
-                response = await _call_agent("POST", f"/play/{SPEAKER_OWNER}/{clip}")
-            if response.status_code == HTTP_CONFLICT:
-                raise SpeakersBusyError(response.json()["error"])
-            if not response.is_success:
-                raise _failure(response, "start the song")
+            await play_clip(SPEAKER_OWNER, clip, _read_rendered)
             logger.info("entrance song: started")
 
     async def stop(self) -> None:
@@ -213,11 +143,11 @@ class EntrancePlayer:
         Cuts the song off. Does nothing if it isn't playing.
 
         Raises:
-            EntranceUnavailableError: The agent can't be reached.
+            SpeakerUnavailableError: The agent can't be reached.
         """
-        response = await _call_agent("POST", f"/stop/{SPEAKER_OWNER}")
+        response = await call_agent("POST", f"/stop/{SPEAKER_OWNER}")
         if not response.is_success:
-            raise _failure(response, "stop the song")
+            raise agent_failure(response, SPEAKER_OWNER, "stop the song")
         logger.info("entrance song: stopped")
 
     def _current_clip(self) -> str:
@@ -234,7 +164,7 @@ class EntrancePlayer:
         wav_stat = path.stat() if path.is_file() else None
         version = (wav_stat.st_size, wav_stat.st_mtime_ns) if wav_stat else None
         if self._clip is None or version != self._clip_version:
-            self._clip = hashlib.sha256(_read_rendered()).hexdigest()
+            self._clip = clip_id(_read_rendered())
             self._clip_version = version
         return self._clip
 

@@ -6,7 +6,7 @@ back. The bottom is the floor, with a pile of every fly the house has killed. No
 anyone can add a kill for anyone.
 
 The home page links to it with the dead fly sprite on the floor of the house, right of the rug.
-It's also in the "I'm feeling lucky" routes and the sitemap, and in the house display's rotation
+It's also in the "I'm feeling lucky" routes and the sitemap, and in the house display's rotation in fly season
 (scoreboard and pile on the bottom screen, the total on top, see `DISPLAY.md`).
 
 The counts live in the website backend on fart-pi. See

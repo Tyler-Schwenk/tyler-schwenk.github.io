@@ -1,6 +1,6 @@
 # Monitor Agent
 
-Each house machine reports its own storage, memory, cpu and temperature to the backend, for
+Each house machine reports its own storage, memory, cpu, temperature and traffic to the backend, for
 `tyler-schwenk.com/monitor` and the system monitor slot on the display kiosk
 (`website/docs/MONITOR.md`). Code: `pi/services/monitor-agent/monitor_agent.py`.
 
@@ -34,9 +34,17 @@ in `pi/docs/api.md` ("Monitor").
   - RAM disks, loop mounts (snaps) and zram swap aren't disks and get skipped. Swap partitions
     show as `swap`
 - **Memory**: `/proc/meminfo`. "Available" counts reclaimable cache, so it's the real free
-  memory, not `MemFree`
-- **CPU**: core count, load averages, and how busy it was since the last report (`/proc/stat`,
-  null on the first report)
+  memory, not `MemFree`. Page cache plus buffers is sent too, as `cached_bytes`
+- **CPU**: core count, load averages, and how busy it was since the last report, overall and
+  per core (`/proc/stat`, null on the first report)
+- **Network**: bytes in and out per second since the last report, over the physical
+  interfaces only (the ones with a `device` link in `/sys/class/net`), so lo, docker's
+  bridges and veths, and `tailscale0` don't count the same traffic twice
+- **Disk i/o**: bytes read and written per second since the last report, on the physical
+  disks it lists under storage (`/proc/diskstats`; partitions and LVM volumes would count
+  the same bytes twice)
+- **Processes**: how many there are (numbered folders in `/proc`)
+- **OS and kernel**: `PRETTY_NAME` from `/etc/os-release`, and the kernel release
 - **Temperature**: the `cpu-thermal` zone on a Pi, `x86_pkg_temp` on displaytop, null if
   neither exists
 - **Battery** (displaytop): charge and whether the charger's in. The kernel's status word is
@@ -47,7 +55,9 @@ in `pi/docs/api.md` ("Monitor").
 It only reads: nothing's written to disk, and a failed push is just logged (the next one is
 30 s away, and old stats aren't worth catching up on).
 
-The backend keeps the newest report per hostname in memory (`app/monitor.py`). A machine counts
+The backend keeps the newest report per hostname in memory (`app/monitor.py`), plus each
+report's cpu, memory, temperature and network numbers for the last 30 minutes
+(`HISTORY_WINDOW_S`), for the page's sparklines. A machine counts
 as online if it reported in the last 2 min (`DEVICE_ONLINE_WINDOW_S`). One that stops reporting
 stays listed, marked offline with its last numbers, until the backend restarts. A backend
 restart forgets every machine until its next report, 30 s at most.

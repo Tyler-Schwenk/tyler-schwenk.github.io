@@ -26,7 +26,29 @@ class HealthCheck(BaseModel):
     timestamp: datetime
 
 
-# Mallard Count Schema
+# Mallard Count Schemas
+class MallardCelebration(BaseModel):
+    """
+    The count went up: the display ticks from from_count to to_count, one step per quack,
+    quack i at start_ms + i * quack_interval_ms (epoch ms, the backend's clock), and shows
+    the mallards until end_ms. Bigger jumps than `quacks` step more than one per quack.
+    """
+    id: int
+    from_count: int
+    to_count: int
+    quacks: int
+    start_ms: int
+    quack_interval_ms: int
+    end_ms: int
+
+
 class MallardCount(BaseModel):
-    """Current mallard count, proxied from the external counter API."""
-    count: int
+    """
+    The latest mallard count, as the backend last polled it from the external counter, and
+    the current (or last) celebration. version changes whenever either does; now_ms is the
+    backend's clock, to line the celebration up against.
+    """
+    version: int
+    now_ms: int
+    count: int | None
+    celebration: MallardCelebration | None

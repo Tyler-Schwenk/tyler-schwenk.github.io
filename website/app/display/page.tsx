@@ -2,8 +2,10 @@
 
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import ControlOverlay from "./ControlOverlay";
+import MallardPanel from "./MallardPanel";
 import TrashPanel from "./TrashPanel";
 import { useTrashTakeover } from "./trashTakeover";
+import { useMallardTakeover } from "./useMallardCount";
 import { msUntilNextClockSlot } from "./useClockSlot";
 import { replayControl, useControlLog } from "./kioskControl";
 import { CONTROL_CONFIG, PANEL_ROTATE_INTERVAL_MS, SHORTCUTS } from "./displayConfig";
@@ -52,6 +54,11 @@ import {
  * rotation carries on underneath on the clock, so it picks up where it would
  * have been.
  *
+ * A new mallard does the same, a step below trash night: when the backend sees
+ * the mallard count go up it quacks on the big speakers, and both screens show
+ * the mallard counter ticking up with the quacks until the celebration ends
+ * (see useMallardCount.ts), whatever they were showing.
+ *
  * Planned panels not yet implemented (add to displayRotation.tsx as each one is built,
  * using PlaceholderPanel to stub it out first if useful): MTS trolley info,
  * Pac-Tyler bike map, server status.
@@ -90,13 +97,15 @@ export default function DisplayPage() {
   const role = useSyncExternalStore(subscribeNever, readScreenRole, readNothingOnServer);
   const controlLog = useControlLog();
   const trash = useTrashTakeover();
+  const mallards = useMallardTakeover();
+  const takenOver = trash !== null || mallards !== null;
   const state = useMemo(() => replayControl(controlLog, CONTROL_CONFIG), [controlLog]);
   const gridOffsetMs = rotationGridOffsetMs(state);
   const clockSlot = useRotationClockSlot(state);
   const side = role === "secondary" ? "secondary" : "primary";
   const slots = clockSlot === null ? null : pickSlots(state, clockSlot);
-  // nothing's due next while trash night has the screens
-  const nextPanel = trash ? null : (slots?.next?.[side] ?? null);
+  // nothing's due next while a takeover has the screens
+  const nextPanel = takenOver ? null : (slots?.next?.[side] ?? null);
 
   useEffect(() => {
     if (!nextPanel?.prepare) return;
@@ -109,6 +118,7 @@ export default function DisplayPage() {
 
   if (!role || clockSlot === null) return <div className="fixed inset-0 bg-black" />;
   if (trash) return <TrashPanel takeover={trash} role={role} />;
+  if (mallards) return <MallardPanel />;
   return (
     <>
       <DisplayScreen side={side} state={state} clockSlot={clockSlot} />

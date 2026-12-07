@@ -17,6 +17,7 @@ from datetime import UTC, datetime
 from app import dj_stream
 from app.config import settings
 from app.database import init_db
+from app.mallard import watcher as mallard_watcher
 from app.rate_limit import limiter
 from app.routers import (
     auth,
@@ -54,15 +55,16 @@ async def lifespan(app: FastAPI):
     """
     Application lifespan manager.
 
-    Initializes the database and starts the dj stream watcher on startup, and stops the
-    watcher on shutdown (which finishes any set it's recording).
+    Initializes the database and starts the dj stream and mallard count watchers on startup,
+    and stops them on shutdown (which finishes any set the dj watcher's recording).
     """
     init_db()
-    dj_watcher_task = asyncio.create_task(dj_stream.watcher.run())
+    watcher_tasks = [asyncio.create_task(dj_stream.watcher.run()), asyncio.create_task(mallard_watcher.run())]
     yield
-    dj_watcher_task.cancel()
-    with suppress(asyncio.CancelledError):
-        await dj_watcher_task
+    for task in watcher_tasks:
+        task.cancel()
+        with suppress(asyncio.CancelledError):
+            await task
 
 
 # Create FastAPI application

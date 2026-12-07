@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useSyncExternalStore } from "react";
 import { useAgentLongPoll } from "./kioskControl";
+import { useStillBefore } from "./useStillBefore";
 import { SURFCAM_AGENT_URL } from "./surfCams";
 
 /**
@@ -26,35 +26,6 @@ export type TrashTakeover = { kind: "alert" } | { kind: "thanks"; untilMs: numbe
 
 const TRASH_STATUS_PATH = "/trash";
 const TRASH_DONE_PATH = "/trash/done";
-
-// the page is statically exported, so there's no clock at build time
-const readFalseOnServer = () => false;
-
-/**
- * Whether a moment is still in the future, re-rendering when it passes.
- * @param untilMs - Epoch ms, or null for never.
- * @returns True until untilMs.
- */
-function useStillBefore(untilMs: number | null): boolean {
-  const subscribe = useCallback(
-    (onPass: () => void) => {
-      if (untilMs === null) return () => {};
-      let timer: ReturnType<typeof setTimeout>;
-      // a timer that fires a hair early just re-arms for the remaining ms
-      const arm = () => {
-        timer = setTimeout(() => {
-          onPass();
-          if (Date.now() < untilMs) arm();
-        }, Math.max(0, untilMs - Date.now()));
-      };
-      arm();
-      return () => clearTimeout(timer);
-    },
-    [untilMs]
-  );
-  const read = useCallback(() => untilMs !== null && Date.now() < untilMs, [untilMs]);
-  return useSyncExternalStore(subscribe, read, readFalseOnServer);
-}
 
 /**
  * Whether trash night is taking over the display right now. The thanks screen

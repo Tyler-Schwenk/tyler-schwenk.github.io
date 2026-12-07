@@ -2,8 +2,8 @@
 
 All the house's sound plays through the big powered speakers, wired to displaytop's built-in 3.5mm
 headphone jack. The speaker agent is the small service on displaytop that owns that jack. The
-entrance song, trash reminder and house ghost run on fart-pi and ask it to play their clips over
-the LAN. Code: `pi/services/speaker-agent/`.
+entrance song, trash reminder, house ghost and mallard quacks run on fart-pi and ask it to play
+their clips over the LAN. Code: `pi/services/speaker-agent/`.
 
 ## How it works
 
@@ -13,7 +13,7 @@ the LAN. Code: `pi/services/speaker-agent/`.
   have gets a 404, so the service uploads it and tries again. A changed file has a new hash, so
   it's picked up by itself. Old clips stay on disk until someone deletes them, which is safe.
 - **One clip at a time.** Anything else is refused with a 409 while one's playing. Each clip has
-  an owner (`entrance`, `trash-reminder`, `house-ghost`) and only its owner can stop it.
+  an owner (`entrance`, `trash-reminder`, `house-ghost`, `mallard`) and only its owner can stop it.
 - **Volume**: on startup the agent sets the laptop's `Master` and `Headphone` to 100%, so the big
   speakers' knob is the only volume control. The knob sets the level for everything, trash siren
   included.
@@ -39,7 +39,7 @@ services and `app/config.py` for the backend.
 
 Fart-pi's systemd services call it through `speaker_client.py`, which they import from this folder
 in the repo. The backend runs in Docker and can't see that folder, so it makes the same calls with
-httpx in `app/entrance.py`.
+httpx in `app/speaker_agent.py`, which the entrance song and the mallard quacks share.
 
 ## Install and update
 

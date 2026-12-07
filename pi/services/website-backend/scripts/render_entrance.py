@@ -24,10 +24,10 @@ from app.entrance import (
     ENTRANCE_FADE_IN_START_GAIN,
     ENTRANCE_FADE_OUT_S,
     ENTRANCE_SOURCE_FILENAME,
-    EntranceUnavailableError,
     rendered_path,
     upload_rendered,
 )
+from app.speaker_agent import SpeakerUnavailableError
 
 
 def audio_filter() -> str:
@@ -79,7 +79,7 @@ def main() -> None:
     render(Path(settings.ENTRANCE_DIR) / ENTRANCE_SOURCE_FILENAME, rendered_path())
     try:
         asyncio.run(upload_rendered())
-    except EntranceUnavailableError as exc:
+    except SpeakerUnavailableError as exc:
         # not fatal: the first press uploads it, just with a few seconds' wait
         print(f"rendered, but couldn't upload it yet: {exc}")
         return
