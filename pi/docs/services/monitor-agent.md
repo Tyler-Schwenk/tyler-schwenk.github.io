@@ -12,7 +12,7 @@ monitor-agent.service on each machine -> PUT /monitor/report (every 30 s) -> bac
 |---------|---------------------------|-------|
 | fart-pi | `http://127.0.0.1:8000` | the backend's on the same Pi |
 | displaytop | `http://192.168.1.116:8000` (the default) | |
-| castpi | `http://192.168.1.116:8000` (the default) | read-only SD card, see Setup |
+| castpi | `http://192.168.1.116:8000` (the default) | the kiln logger, usually only on during a firing; read-only SD card, see Setup |
 
 Beszel (`beszel.md`) also watches fart-pi, with history graphs, but only fart-pi and only on the
 LAN. This covers every machine and feeds the public page.
@@ -91,7 +91,7 @@ scp -r pi/services/monitor-agent tyler@192.168.1.192:~/setup/
 ssh tyler@192.168.1.192 "sudo bash ~/setup/monitor-agent/install.sh"
 ```
 
-**castpi** has a read-only SD card (`cast-receiver.md`), so turn that off first and back on after:
+**castpi** has a read-only SD card (`kiln-logger.md`), so turn that off first and back on after:
 
 ```bash
 ssh tyler@192.168.1.114 "sudo raspi-config nonint disable_overlayfs && sudo reboot"

@@ -541,7 +541,7 @@ along the bottom of every other page.
   a focused button's space), or a dialog's open. Other pages keep their own keys (the
   gallery's arrows, the console).
 - **AirPlay and Cast** (`castTarget.ts`, `CastButton`): in Safari it's AirPlay, to an Apple
-  TV, an AirPlay speaker, or the den TV's castpi. Elsewhere it's the Remote Playback API,
+  TV or an AirPlay speaker. Elsewhere it's the Remote Playback API,
   which is Chromecast from Chrome on Android. The button only shows once the browser has
   seen somewhere to send it: in the player bar, and in the live room's and set page's
   headers while that's what's loaded. It opens the browser's own list. A Chromecast

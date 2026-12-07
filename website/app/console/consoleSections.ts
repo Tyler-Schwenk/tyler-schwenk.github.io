@@ -73,7 +73,7 @@ const ALL_SECTIONS: ConsoleSection[] = [
     label: "mallards",
     description: [
       "The laptop screen shows the current mallard count, with one drifting duck per mallard behind it. The Pi checks the counter every 10 seconds and the screens hear about a new number straight away.",
-      "At home, every new mallard takes over both screens: the big speakers quack once per new mallard while the number ticks up with each quack, then the screens go back to what they were showing.",
+      "Every new mallard takes over both screens, here and at home: the big speakers at home quack once per new mallard while the number ticks up with each quack, then the screens go back to what they were showing.",
       "The monitor keeps showing photos while it's up.",
     ],
     enter: (atMs) => afterKey("2", atMs),
@@ -91,7 +91,7 @@ const ALL_SECTIONS: ConsoleSection[] = [
     id: "monitor",
     label: "monitor",
     description: [
-      "The machines that run the house and this site: fart-pi (the home server), displaytop (the laptop running these screens) and castpi (the opium den tv and the kiln logger). Each one reports its own stats to the Pi every 30 seconds, and these are the real numbers.",
+      "The machines that run the house and this site: fart-pi (the home server), displaytop (the laptop running these screens) and castpi (the kiln logger, only on during a firing). Each one reports its own stats to the Pi every 30 seconds, and these are the real numbers.",
       "The monitor shows each machine in full: cpu, memory and temperature up top with their last half hour, then the details (load, network and disk traffic, processes, swap, uptime) and every disk split into its partitions to scale. Hatched space isn't in use at all: a partition nobody mounted, or space that was never allocated. The laptop screen shows just the cpu, memory and temperature, big.",
     ],
     enter: () => holdSlotState(MONITOR_SLOT_ID),

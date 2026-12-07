@@ -7,7 +7,7 @@
 #
 # backend-url defaults to fart-pi on the lan (http://192.168.1.116:8000). on fart-pi itself
 # pass http://127.0.0.1:8000. /etc/monitor-agent/token has to hold MONITOR_TOKEN first.
-# castpi's sd card is read-only, so turn that off before running this and back on after.
+# castpi (the kiln logger) has a read-only sd card, so turn that off before running this and back on after.
 #
 # see pi/docs/services/monitor-agent.md.
 set -euo pipefail

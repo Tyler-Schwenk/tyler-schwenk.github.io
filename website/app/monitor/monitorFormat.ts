@@ -42,7 +42,7 @@ export type Severity = "ok" | "warning" | "critical";
 const DEVICE_ROLES: Record<string, string> = {
   "fart-pi": "home server: the website's backend, photos, and everything else",
   displaytop: "display kiosk: the two console screens and the big speakers",
-  castpi: "opium den tv receiver and kiln logger",
+  castpi: "kiln logger: reads the kiln's thermocouple during firings",
 };
 // machines listed first, in this order. anything else follows by name
 const DEVICE_ORDER = Object.keys(DEVICE_ROLES);

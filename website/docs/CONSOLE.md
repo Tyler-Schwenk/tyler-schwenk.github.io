@@ -12,6 +12,8 @@ running on its two screens in perspective. It's an accurate simulation, not a mi
   keyboard), and only their own copy changes; the real kiosk never hears about it
 - photos and the mallard count are fetched live like on the kiosk (each screen shuffles its
   own photos, so they aren't the same photos the real screens show)
+- a new mallard takes over both screens with the ticking counter, same as the kiosk (trash
+  night doesn't; the quacks only play on the house speakers)
 - what only exists on displaytop gets a stand-in: the surf cam video, the surf conditions,
   and the room mic (a synthesised song)
 

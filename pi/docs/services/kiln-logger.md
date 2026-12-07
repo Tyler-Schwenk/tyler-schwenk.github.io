@@ -16,8 +16,15 @@ The readings end up on the public kiln page, `tyler-schwenk.com/kiln` (see
 - **Thermocouple**: Type K probe, in a mini Type K panel socket, joined to the amp with Type K
   wire (yellow is +, red is -)
 - **Amp**: Adafruit MAX31856
-- **Logger**: castpi, the Raspberry Pi 3B+ from [Cast Receiver](cast-receiver.md). The AirPlay
-  services stay installed, and wait harmlessly when there's no screen
+- **Logger**: castpi, a Raspberry Pi 3 Model B+ (1 GB RAM). Its name is left over from when it
+  was the opium den TV's AirPlay receiver; before that it was the display kiosk
+- **Network**: Wi-Fi on the home network (5 GHz), `192.168.1.114`, reserved in the router against
+  the Wi-Fi MAC `b8:27:eb:71:26:18`. Ethernet has its own MAC (`b8:27:eb:24:73:4d`) and would get a
+  different address
+- **OS**: Raspberry Pi OS Lite (Debian 13 trixie, 64-bit), no desktop
+- **Access**: user `tyler`, SSH key auth only (same key as fart-pi), `ssh tyler@castpi.local`
+  (works whatever the address) or `ssh tyler@192.168.1.114`. Passwordless sudo. Home LAN only.
+  It's usually only switched on for a firing, so most of the time it doesn't answer
 
 | MAX31856 | Pi pin | Pi function |
 |---|---|---|
@@ -53,17 +60,26 @@ fart-pi confirms them.
 
 ### Power and network loss
 
-Setup leaves the SD card read-only, as described in [Cast Receiver](cast-receiver.md), so
-pulling the plug can't corrupt it.
-
+- **Read-only SD card**: the root filesystem is an overlay (`overlayroot=tmpfs` on the kernel
+  command line, set by `raspi-config nonint enable_overlayfs`). Reads come from the card, and all
+  writes go to RAM and vanish on reboot. `/boot/firmware` is mounted read-only from `/etc/fstab`.
+  Nothing writes to the card, so pulling the plug can't corrupt it, and every boot starts from the
+  same known-good state
 - **Plug in and go**: the service starts at boot with no network dependency, and systemd
   restarts it forever if it exits
+- **Wi-Fi retries forever**: `connection.autoconnect-retries 0` on the Wi-Fi connection.
+  NetworkManager's default gives up after 4 tries, and after a power cut the router takes minutes
+  to boot, longer than the Pi
+- **Hangs reboot themselves**: Pi OS's systemd feeds the hardware watchdog
+  (`RuntimeWatchdogUSec=1min`), so a frozen Pi resets within a minute
+- **Logs are in RAM only** (`Storage=volatile`, capped at 30 MB), so they're lost on every reboot
 - **Wi-Fi or fart-pi down**: readings wait in memory, up to a week's worth, then go out in
   batches of 500 when the connection's back
 - **What can be lost**: readings not yet sent when castpi loses power, because the queue is in
   RAM. Normally that's the last 5 s or so. During an outage it's everything since the outage began
 - **Undervoltage**: castpi has reported undervoltage on its current supply, which can cause
-  reboots. Check `vcgencmd get_throttled` (`0x50005` means undervoltage)
+  reboots. Check `vcgencmd get_throttled` (`0x50000` or `0x50005` means undervoltage; the
+  official 2.5 A supply fixes it)
 
 ## Data
 
@@ -102,11 +118,39 @@ and firings are public. See [the API docs](../api.md#kiln).
 
 ## Setup
 
-Needs castpi already set up (see [Cast Receiver](cast-receiver.md)), the amp wired, and fart-pi's
-backend running with `KILN_TOKEN` set in its `.env` (`openssl rand -hex 32`).
+`pi/services/kiln-logger/setup-kiln-logger.sh` does everything except flashing, Wi-Fi and the
+token. It's idempotent and safe to re-run. It sets up passwordless sudo and the hostname (and
+tells cloud-init to keep it), removes what's left of the old AirPlay receiver if any of it is
+still there, installs `python3-spidev`, turns SPI on with `dtoverlay=spi0-1cs,cs0_pin=5` in
+`config.txt`, and makes Wi-Fi retry forever. Then it installs and enables `kiln-logger.service`,
+switches SSH to keys only once a key is installed, moves the journal to RAM, and turns on the
+read-only SD card (from the next boot).
 
-Run these from the repo root on the Windows PC. Replace `<castpi>` with its address, and run them
-one at a time, waiting about a minute after each reboot:
+It needs the amp wired and fart-pi's backend running with `KILN_TOKEN` set in its `.env`
+(`openssl rand -hex 32`).
+
+### 1. Flash the SD card (new card only)
+
+In Raspberry Pi Imager, choose **Raspberry Pi OS Lite (64-bit)**. In its OS customisation
+settings, set the hostname to `castpi`, the user to `tyler`, enable SSH with your public key, and
+enter the home Wi-Fi name and password, so the Pi joins the network on first boot.
+
+### 2. Wi-Fi (only if Imager didn't set it, or the network changed)
+
+Over Ethernet, or at the Pi with a keyboard and screen. With the card writable (step 3):
+
+```bash
+sudo nmcli con add type wifi ifname wlan0 con-name home-wifi ssid "YourNetworkName" \
+  wifi-sec.key-mgmt wpa-psk wifi-sec.psk "YourPassword" \
+  connection.autoconnect yes connection.autoconnect-retries 0
+sudo nmcli con up home-wifi
+ip -br a     # wlan0 should show UP with a 192.168.1.x address
+```
+
+### 3. Install (from the repo root on the Windows PC)
+
+Run these one at a time, waiting about a minute after each reboot. Replace `<castpi>` with its
+address. Step 1 is only needed if the card is already read-only (anything set up before):
 
 ```bash
 # 1. make the sd card writable
@@ -122,9 +166,33 @@ ssh tyler@<castpi> "sudo ~/kiln-logger/setup-kiln-logger.sh"
 ssh tyler@<castpi> "rm -rf ~/kiln-logger && sudo reboot"
 ```
 
-`setup-kiln-logger.sh` is idempotent. It installs `python3-spidev`, turns SPI on with
-`dtoverlay=spi0-1cs,cs0_pin=5` in `config.txt`, installs and enables the service, and turns
-read-only mode back on. To change anything later, start again from step 1.
+The monitor agent installs the same way, while the card's writable (`monitor-agent.md`).
+
+### 4. Router: reserve the address (new Pi or new router only)
+
+1. On the home network, open `http://192.168.1.254` (the AT&T gateway's admin page)
+2. **Home Network**, then **IP Allocation**. It asks for the **Device Access Code** on the
+   gateway's sticker (not the Wi-Fi password)
+3. Find the Pi's **Wi-Fi** entry, MAC `b8:27:eb:71:26:18`, and click **Allocate**
+4. Pick **Private fixed: 192.168.1.114** (or any free address, then update this doc and
+   `CLAUDE.md`), and **Save**
+5. Unplug and replug the Pi so it picks up the reserved address
+
+### Making changes later
+
+Anything changed on the running Pi is lost on the next reboot, because the card is read-only.
+To make a lasting change, turn it off, make the change (or re-run the setup script, which turns
+read-only back on), and turn it on again:
+
+```bash
+ssh tyler@castpi.local "sudo raspi-config nonint disable_overlayfs && sudo reboot"
+# wait ~30 s; the card is writable now. if you didn't re-run the setup script:
+ssh tyler@castpi.local "sudo raspi-config nonint enable_overlayfs && sudo reboot"
+```
+
+`/boot/firmware` stays read-only either way (from `/etc/fstab`); `sudo mount -o remount,rw
+/boot/firmware` to edit something there by hand. Software updates (`apt-get upgrade`) only stick
+while the card is writable, which is fine for a LAN-only logger, but worth doing once in a while.
 
 ## Checking It
 
@@ -145,5 +213,6 @@ Logs are in RAM, so they're gone after a reboot. While running, the logger logs 
   table above
 - **Fault register 0x01**: the probe's unplugged or broken, or the wire to the socket is loose
 - **Temperature drops as the kiln heats**: the yellow and red wires are swapped at the amp
-- **Can't find castpi**: it may not be at its usual address. Check the router, or run
-  `ip neigh | grep b8:27:eb` on fart-pi after pinging the subnet
+- **Can't find castpi**: it's usually only on for a firing, so check it's plugged in first. Then
+  it may not be at its usual address: check the router, or run `ip neigh | grep b8:27:eb` on
+  fart-pi after pinging the subnet

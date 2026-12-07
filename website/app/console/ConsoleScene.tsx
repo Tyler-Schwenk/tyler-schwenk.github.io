@@ -5,6 +5,8 @@ import ControlOverlay from "../display/ControlOverlay";
 import { SHORTCUTS } from "../display/displayConfig";
 import { BPM_VIEW_LABELS, DisplayScreen, type ScreenSide } from "../display/displayRotation";
 import type { ControlState } from "../display/kioskControl";
+import MallardPanel from "../display/MallardPanel";
+import { useMallardTakeover } from "../display/useMallardCount";
 import ScreenSurface from "./ScreenSurface";
 import {
   LAPTOP_SCREEN,
@@ -84,6 +86,8 @@ function stageTransform(area: Size, focus: ScreenSide | null): string {
  * it in perspective. Tapping a screen glides the view in until it fills the
  * area; tapping again (or the button) glides back out. With a mouse the
  * scene leans very slightly toward the pointer, so it reads as a space.
+ * A new mallard takes over both screens here too, like on the kiosk (the
+ * quacks only play at home).
  * @param props.state - Control state the screens show.
  * @param props.clockSlot - Rotation clock slot (from useRotationClockSlot).
  * @param props.focus - The zoomed-in screen, or null.
@@ -102,6 +106,7 @@ export default function ConsoleScene({
 }) {
   const [areaRef, area] = useElementSize();
   const tiltRef = useRef<HTMLDivElement>(null);
+  const mallards = useMallardTakeover();
 
   // writes the tilt straight to the element, so moving the pointer doesn't re-render the screens
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
@@ -124,8 +129,14 @@ export default function ConsoleScene({
       label={focus === side ? `zoom out from the ${SCREENS[side].label}` : `zoom into the ${SCREENS[side].label}`}
       onSelect={() => onFocus(focus === side ? null : side)}
     >
-      {clockSlot !== null && <DisplayScreen side={side} state={state} clockSlot={clockSlot} />}
-      {side === "secondary" && <ControlOverlay state={state} shortcuts={SHORTCUTS} bpmViewLabels={BPM_VIEW_LABELS} />}
+      {mallards ? (
+        <MallardPanel />
+      ) : (
+        <>
+          {clockSlot !== null && <DisplayScreen side={side} state={state} clockSlot={clockSlot} />}
+          {side === "secondary" && <ControlOverlay state={state} shortcuts={SHORTCUTS} bpmViewLabels={BPM_VIEW_LABELS} />}
+        </>
+      )}
     </ScreenSurface>
   );
 
