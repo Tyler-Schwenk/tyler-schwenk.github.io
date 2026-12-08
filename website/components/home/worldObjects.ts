@@ -123,7 +123,7 @@ export const WORLD_OBJECTS: WorldObject[] = [
   },
   {
     id: "garden", label: "THE GARDEN", href: "/garden", iconSrc: "/images/8bit/plant.png", size: 0.9,
-    desktop: { x: 116, y: 188 }, mobile: { x: 282, y: 456 },
+    desktop: { x: 112, y: 198 }, mobile: { x: 282, y: 456 },
   },
   {
     id: "sd-workspaces", label: "SD WORKSPACES", href: "/sd-workspaces", iconSrc: "/images/8bit/coffee.png", size: 0.4,
@@ -131,7 +131,7 @@ export const WORLD_OBJECTS: WorldObject[] = [
   },
   {
     id: "frog", label: "FROG WORK", href: "/projects/ribbit-radar", iconSrc: "/images/8bit/crlf_8bit.png", size: 0.7,
-    desktop: { x: 206, y: 263 }, mobile: { x: 124, y: 463 },
+    desktop: { x: 208, y: 311 }, mobile: { x: 124, y: 463 },
   },
   {
     // the sprite is the house roof, so it's placed from the roof footprint the generator measured
@@ -151,7 +151,7 @@ export const WORLD_OBJECTS: WorldObject[] = [
   },
   {
     id: "mallard", label: "MALLARD COUNTER", href: "/mallard", iconSrc: "/images/8bit/mallard.png", size: 0.6,
-    desktop: { x: 120, y: 252 }, mobile: { x: 60, y: 450 },
+    desktop: { x: 110, y: 300 }, mobile: { x: 60, y: 450 },
   },
   {
     id: "trade-routes", label: "TRADE ROUTES", href: "/projects/trade-routes", iconSrc: "/images/8bit/traderoutes.png", size: 1.0,

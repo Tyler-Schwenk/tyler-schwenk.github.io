@@ -830,10 +830,10 @@ def render_desktop() -> Image.Image:
     draw_clearing(draw, 240, 168, 38, 10)
     draw_signpost(draw, 300, 154, 24)
     draw_crate(draw, 380, 148, 22, 14)
-    draw_garden(draw, [(52, 166), (180, 166), (190, 194), (40, 194)])
-    draw_pond(img, draw, (148, 254), (96, 32), [(206, 262), (104, 266), (176, 238)],
-              [(54, 252), (238, 248), (230, 258)])
-    for x, y in [(24, 300), (226, 300), (376, 196), (368, 252)]:
+    draw_garden(draw, [(44, 172), (184, 172), (196, 204), (32, 204)])
+    draw_pond(img, draw, (146, 300), (102, 34), [(208, 310), (100, 314), (174, 284)],
+              [(48, 298), (242, 294), (234, 304)])
+    for x, y in [(18, 238), (232, 248), (376, 196), (368, 252), (14, 350)]:
         draw_rock(draw, x, y, 7)
     draw_house(draw, DESKTOP_HOUSE)
     return img
