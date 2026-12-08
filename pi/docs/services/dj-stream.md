@@ -57,6 +57,7 @@ problem, the fallback is moving icecast to a small VPS and having the laptop sen
 | `pi/services/website-backend/app/dj_stream.py` | The watcher: a `LiveStream` per live mount, each with its recording, meter, room and listener count |
 | `pi/services/website-backend/app/routers/dj.py` | The `/dj` endpoints (see `pi/docs/api.md#dj-stream`) |
 | `pi/services/website-backend/app/dj_waveform.py` | Works out and caches each set's waveform with ffmpeg |
+| `pi/services/website-backend/app/dj_trim.py` | Cuts a set's mp3 down when its DJ trims it |
 | `pi/services/website-backend/app/dj_rewind.py` | Listening from earlier on in a live set: reads the recording from a point and follows it as it grows |
 | `pi/services/website-backend/app/dj_live_meter.py` | The live meter: the set's loudness while it's on, for the live trace |
 | `pi/services/website-backend/app/routers/dj_chat.py` | Each live room's chat, `/dj/chat` (open only while that room's live, admin can delete) |
@@ -94,6 +95,12 @@ problem, the fallback is moving icecast to a small VPS and having the laptop sen
 - Covers: the DJ admin page can give a set a cover image, while it's still recording ("On air
   now") or any time after. They're kept in `/mnt/ssd/dj-sets/images/set_<id>/` with a
   thumbnail, and go when the set does (deleted, or thrown away for being too short).
+- Trimming: a set's DJ (from their booth) or the DJ admin page can cut its start and end
+  off after it's finished, listening while they drag the handles in. It's for good: the
+  mp3 is cut (no re-encode) and the set's start and end times move in with it, so its chat
+  and the people in its room still line up and anything from the cut parts is gone from the
+  replay. The file keeps its name, so the start time in it is when recording started. It
+  can't go under 120 s; delete it instead. Details: `pi/docs/api.md#dj-stream`.
 - An mp3 at 320 kbps is about 145 MB an hour, on the SSD at `/mnt/ssd/dj-sets`.
 - Once a set's kept, the watcher works out its waveform in the background (ffmpeg decodes
   it to low-rate mono and measures each slice's loudness, a few seconds for a long set)
@@ -228,7 +235,7 @@ Nothing about a DJ touches `dj-stream/.env` or needs a container rebuilt.
   butt drops and reconnects between two polls, that's two sets in the same room.
 - **Their booth** (`/opium-den/live/booth`), in tabs: Setup (the checklist, with the Tailscale
   invite, butt settings, and show or renew the stream password), Go live (on air or not, and
-  who else is; the live set's cover and alert), their sets to title, describe, cover, make private or
+  who else is; the live set's cover and alert), their sets to title, describe, cover, trim, make private or
   delete, their page (name, bio, photo, links), and their account (email, login password).
   Website side: `website/docs/OPIUM_DEN.md#djs`. The middle part is the DJ admin
   page's pieces, limited to theirs.

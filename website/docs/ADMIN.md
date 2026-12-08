@@ -62,7 +62,8 @@ Dark slate with an orange accent, matching the gallery pages.
 | `website/app/admin/UploadTab.tsx` | Photo and video upload |
 | `website/app/admin/RsvpsTab.tsx` | RSVPs |
 | `website/app/admin/PublicSquareTab.tsx` | Public Square moderation |
-| `website/app/admin/DjSetsTab.tsx` | DJ admin page: the on-air set's cover, live alerts, chat moderation, the live room's uploaded pictures, then sets (cover, title and description, play, private or public, delete). Covers upload straight away. Types and urls come from `website/app/opium-den/djApi.ts`. Exports `OnAirCard`, `DjSetList` and `useDjSets` for the DJ booth, which passes a DJ's id to show only theirs |
+| `website/app/admin/DjSetsTab.tsx` | DJ admin page: the on-air set's cover, live alerts, chat moderation, the live room's uploaded pictures, then sets (cover, title and description, play, private or public, trim, delete). Covers upload straight away. Types and urls come from `website/app/opium-den/djApi.ts`. Exports `OnAirCard`, `DjSetList` and `useDjSets` for the DJ booth, which passes a DJ's id to show only theirs |
+| `website/app/admin/DjSetTrimmer.tsx` | Trimming a set: its waveform with a handle at each end, listened to through the site's player |
 | `website/app/admin/SetDjsEditor.tsx` | Who else played a set: adds and removes DJs, on the set cards and the on air card |
 | `website/app/admin/DjAlertsPanel.tsx` | The DJ admin page's live alerts: subject (blank for the default), message, send (asks first, then says how many it reached and any it couldn't), and the signup list with remove. Sent while a set's recording, the subject and message also become its title and description. `GuestAlertsPanel` is the DJ booth's: the same form, only the count of who's signed up, usable only while they're on air |
 | `website/app/admin/DjGuestsPanel.tsx` | The DJ admin page's DJs (below) |
@@ -90,9 +91,18 @@ set's card, which the DJ booth's "Your sets" shares:
 - "Played with" (`SetDjsEditor`): the other DJs on it, each with Remove, and a picker to add
   one, saved as soon as it's picked. The on air card has it too. Not on a set with no DJ.
 - along the bottom on one line: who can see it ("Make private" or "Make public", a DJ's
-  only; Tyler's are always public) and Delete, which asks in place before it goes.
+  only; Tyler's are always public), Trim, and Delete, which asks in place before it goes.
+- Trim swaps that line for the trimmer (`DjSetTrimmer`): the set's waveform (loaded with the
+  page's login, so a private set's works) with a red handle at each end to drag in, the
+  parts being cut dimmed. It plays through the site's player so you can listen while picking:
+  letting go of the start handle plays from the new start, letting go of the end handle
+  plays the 10 s up to the new end and stops there, tapping the waveform plays from there, and
+  "Start here" / "End here" put a handle where it's playing. Handles also move with the arrow
+  keys (shift for 10 s) and Enter plays from them. It keeps at least 120 s, the backend's
+  shortest set. Trim asks first, since it's for good; once it's done the player drops the
+  set if it had it loaded, so it picks up the new mp3 next time.
 
-Cover errors from any card show above the list; the on air card shows its own.
+Cover and trim errors from any card show above the list; the on air card shows its own.
 
 It's on the same login as `/admin` (`ADMIN_TOKEN_STORAGE_KEY` in `adminApi.ts`), so signed
 in to one is signed in to both. Signed out it shows the login form (`LoginScreen` with

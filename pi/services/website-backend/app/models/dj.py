@@ -90,8 +90,9 @@ class DjSet(Base):
         id: Unique identifier
         title: Optional name set from the DJ admin page; the site shows the date without one
         description: Optional notes set from the DJ admin page (tracklist, vibe, whatever)
-        started_at: When the recording started
-        ended_at: When it stopped, null while recording
+        started_at: When the recording started, or where its kept part starts once its
+            dj's trimmed it (POST /dj/sets/{id}/trim), so its chat still lines up
+        ended_at: When it stopped (or where its kept part ends), null while recording
         duration_s: Length in seconds, null while recording
         size_bytes: File size, null while recording
         file_path: The mp3, as a container path under DJ_SETS_DIR

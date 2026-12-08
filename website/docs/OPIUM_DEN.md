@@ -166,7 +166,7 @@ and the setup guide.
 - If the backend can't be reached, the monitor stays on off air with the error in its
   header, and the past sets don't show.
 
-Covers, titles and descriptions are set, and sets deleted, from the DJ admin page
+Covers, titles and descriptions are set, and sets trimmed or deleted, from the DJ admin page
 (`website/docs/ADMIN.md`). A set's cover can go on while it's still recording, from the
 tab's "On air now" card.
 

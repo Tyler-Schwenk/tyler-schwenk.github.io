@@ -18,7 +18,9 @@ live status while they're on) say who played them. Reads are public; renaming, d
 setting cover images and making a set private are for the admin, or a dj on their
 own sets. They can also add other djs who played it with them (a b2b off one pair of
 decks), live or after: the set then names them too and is on their pages, but stays its
-own dj's to change. A dj who's been added can take themselves off.
+own dj's to change. A dj who's been added can take themselves off. A finished set can be
+trimmed (its start and/or end cut off for good, app/dj_trim.py) by the same people who can
+rename it.
 
 A dj can make one of their finished sets private: then it's left out of every
 public list and its reads 404 for anyone but them, the djs added to it and the admin. They
@@ -26,6 +28,7 @@ get it with their login, plus its access_key, which opens its audio and cover as
 or <img> can't send a login).
 """
 
+import asyncio
 import hmac
 import logging
 import time
@@ -40,13 +43,15 @@ from app.database import get_db
 from app.dependencies import DjActor, optional_dj_actor, require_dj_or_admin
 from app.dj_rewind import follow_recording, recording_bytes_per_s, recording_offset_bytes
 from app.dj_stream import (
+    MIN_SET_DURATION_S,
     STATUS_TIMEOUT_S,
     LiveStream,
     delete_set_image_files,
     set_images_dir,
     watcher,
 )
-from app.dj_waveform import WaveformError, get_waveform, waveform_path
+from app.dj_trim import TrimError, cut_recording
+from app.dj_waveform import WaveformError, get_waveform, refresh_waveform, waveform_path
 from app.file_streaming import ranged_file_response
 from app.image_utils import store_photo
 from app.kiln_firings import utc_now_naive
@@ -73,6 +78,7 @@ from app.schemas import (
     DjSetChatMessage,
     DjSetImageRead,
     DjSetRead,
+    DjSetTrim,
     DjSetUpdate,
     DjSetVisit,
     DjSetWaveform,
@@ -126,6 +132,8 @@ BYTES_PER_MB = 1024 * 1024
 SET_IMAGE_CACHE_CONTROL = "public, max-age=31536000, immutable"
 # a private set's cover is for one browser only, never a shared cache like cloudflare's
 PRIVATE_SET_IMAGE_CACHE_CONTROL = "private, no-store"
+# one trim at a time: two on the same set at once would cut the file twice off the old times
+_trim_lock = asyncio.Lock()
 
 
 def set_audio_path(dj_set: DjSet) -> Path:
@@ -894,6 +902,111 @@ def update_set(
     db.commit()
     db.refresh(dj_set)
     return dj_set
+
+
+def _trim_source(db: Session, set_id: int, actor: DjActor, trim: DjSetTrim) -> Path:
+    """
+    Checks a trim can go ahead, before any file's touched.
+
+    Args:
+        db: Database session.
+        set_id: The set's id.
+        actor: Who's asking.
+        trim: The part to keep.
+
+    Returns:
+        Path: The set's mp3.
+
+    Raises:
+        HTTPException: 403 if it's not their set, 404 if there's no such finished set or
+            its file's gone, 400 if the part to keep isn't inside the set, cuts nothing, or
+            is shorter than a set's allowed to be.
+    """
+    dj_set = get_finished_set(db, set_id)
+    check_can_edit(actor, dj_set)
+    if trim.end_s <= trim.start_s or trim.end_s > dj_set.duration_s:
+        raise HTTPException(
+            status_code=400,
+            detail=f"the part to keep has to start before it ends and end by {dj_set.duration_s} s -- reload the set and pick again",
+        )
+    if trim.start_s == 0 and trim.end_s == dj_set.duration_s:
+        raise HTTPException(status_code=400, detail="that keeps the whole set, so there's nothing to trim -- move the start or the end in")
+    if trim.end_s - trim.start_s < MIN_SET_DURATION_S:
+        raise HTTPException(
+            status_code=400,
+            detail=f"a set has to be at least {MIN_SET_DURATION_S} s long -- keep more of it, or delete it instead",
+        )
+    return set_audio_path(dj_set)
+
+
+def _save_trim(db: Session, set_id: int, trim: DjSetTrim, size_bytes: int) -> DjSetRead:
+    """
+    Moves a trimmed set's times in to match its cut mp3, so its chat and people still line
+    up with the audio.
+
+    Args:
+        db: Database session. Committed here.
+        set_id: The set's id.
+        trim: The part that was kept.
+        size_bytes: The cut mp3's size.
+
+    Returns:
+        DjSetRead: The set as it is now.
+    """
+    dj_set = get_finished_set(db, set_id)
+    recording_started_at = dj_set.started_at
+    dj_set.started_at = recording_started_at + timedelta(seconds=trim.start_s)
+    dj_set.ended_at = recording_started_at + timedelta(seconds=trim.end_s)
+    dj_set.duration_s = round(trim.end_s - trim.start_s)
+    dj_set.size_bytes = size_bytes
+    db.commit()
+    db.refresh(dj_set)
+    return DjSetRead.model_validate(dj_set)
+
+
+@router.post("/sets/{set_id}/trim", response_model=DjSetRead)
+async def trim_set(
+    set_id: int,
+    trim: DjSetTrim,
+    actor: DjActor = Depends(require_dj_or_admin),
+    db: Session = Depends(get_db),
+) -> DjSetRead:
+    """
+    Cuts a finished set down to start_s..end_s, for good (the admin, or a dj on their own
+    set): the mp3 is cut, its start and end times move in so its chat and the people in its
+    room still line up, and its waveform's worked out again. Takes a few seconds.
+
+    Args:
+        set_id: The set's id.
+        trim: The part to keep, in seconds into the set as it is now.
+        actor: Who's asking.
+        db: Database session.
+
+    Returns:
+        DjSetRead: The trimmed set.
+
+    Raises:
+        HTTPException: 401 without a valid token, 403 if it's not their set, 404 if there's
+            no such finished set or its file's gone, 400 for a part to keep that doesn't
+            work (_trim_source), 500 if ffmpeg can't cut it (the set's left as it was).
+
+    Side effects:
+        Replaces the mp3 and its cached waveform.
+    """
+    async with _trim_lock:
+        path = await run_in_threadpool(_trim_source, db, set_id, actor, trim)
+        try:
+            size_bytes = await cut_recording(path, trim.start_s, trim.end_s)
+        except TrimError as err:
+            logger.error(f"dj sets: couldn't trim set {set_id} ({err})")
+            raise HTTPException(
+                status_code=500,
+                detail=f"couldn't trim set {set_id}, ffmpeg failed and it's left as it was -- check the backend logs",
+            ) from err
+        trimmed = await run_in_threadpool(_save_trim, db, set_id, trim, size_bytes)
+        await refresh_waveform(path, trimmed.duration_s)
+    logger.info(f"dj sets: trimmed set {set_id} to {trim.start_s:.1f}-{trim.end_s:.1f} s, {trimmed.duration_s} s now")
+    return trimmed
 
 
 @router.delete("/sets/{set_id}", status_code=status.HTTP_204_NO_CONTENT)

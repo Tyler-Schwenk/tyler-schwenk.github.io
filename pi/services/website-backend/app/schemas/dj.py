@@ -107,6 +107,15 @@ class DjSetUpdate(BaseModel):
     is_private: bool | None = None
 
 
+class DjSetTrim(BaseModel):
+    """
+    Trimming a set: the part to keep, in seconds into its recording as it is now.
+    Everything before start_s and after end_s is cut off for good.
+    """
+    start_s: float = Field(..., ge=0)
+    end_s: float = Field(..., gt=0)
+
+
 # DJ live room chat. short on purpose: it's a chat next to a stream, not a forum
 MAX_DJ_CHAT_NICKNAME_LENGTH = 24
 

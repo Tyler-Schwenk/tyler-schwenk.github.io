@@ -190,6 +190,31 @@ async def get_waveform(audio_path: Path, duration_s: int) -> list[float]:
         return peaks
 
 
+async def refresh_waveform(audio_path: Path, duration_s: int) -> None:
+    """
+    Works out a set's waveform again after its mp3's changed (it's been trimmed), so the
+    cache never shows the old one.
+
+    Args:
+        audio_path: The set's mp3.
+        duration_s: Its new length in seconds.
+
+    Side effects:
+        Rewrites `<set>.waveform.json`, or deletes it if ffmpeg fails (it's tried again on
+        the next request).
+    """
+    cache = waveform_path(audio_path)
+    async with _analysis_lock:
+        cache.unlink(missing_ok=True)
+        try:
+            peaks = await analyze(audio_path, duration_s)
+        except WaveformError as err:
+            logger.warning(f"dj waveform: couldn't redo {audio_path.name} after its change ({err}), it'll be tried on request")
+            return
+        cache.write_text(json.dumps(peaks))
+        logger.info(f"dj waveform: reanalyzed {audio_path.name}, {len(peaks)} bars")
+
+
 async def prepare_waveform(audio_path: Path, duration_s: int) -> None:
     """
     Works out a freshly finished set's waveform ahead of time, so its first listener

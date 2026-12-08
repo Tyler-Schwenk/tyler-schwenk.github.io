@@ -469,6 +469,16 @@ never keeps it.
   without one computes it on first request, which takes a few seconds for a long set.
   `500` if ffmpeg can't read the mp3 (`app/dj_waveform.py`).
 - Deleting a set removes its mp3, waveform and cover. Its chat stays in `dj_chat_messages`.
+- `POST /dj/sets/{id}/trim` with `{start_s, end_s}` (seconds into the set as it is now) cuts
+  it down to that part for good: the admin, or its own DJ (not one added to it). ffmpeg copies
+  the kept part (`-c copy`, `app/dj_trim.py`) to a temp file that replaces the mp3, then
+  `started_at` moves on by `start_s` and `ended_at` becomes the old start plus `end_s`, so its
+  chat and people (matched by time, below) still line up and whatever was said in the cut
+  parts drops out. `duration_s` and `size_bytes` follow, and the waveform's worked out again
+  before it answers (a few seconds). One trim at a time. Answers with the set. `400` if
+  `end_s` isn't after `start_s` or is past `duration_s`, if it keeps the whole set, or if
+  it'd leave less than `MIN_SET_DURATION_S` (120 s); `403` not theirs, `404` no such finished
+  set or its mp3's gone, `500` if ffmpeg fails (the set's left as it was).
 
 **Replaying chat and people.** Messages and stays carry their live room, not their set. A set's
 chat is every message sent in its room between its `started_at` and `ended_at` plus

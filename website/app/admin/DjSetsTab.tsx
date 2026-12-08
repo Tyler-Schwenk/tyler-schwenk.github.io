@@ -26,6 +26,7 @@ import { usePoll } from "@/lib/usePoll";
 import { adminRequest, errorMessage, jsonBody, useAdminData, useAdminFetch, type AdminData } from "./adminApi";
 import DjAlertsPanel from "./DjAlertsPanel";
 import DjGuestsPanel from "./DjGuestsPanel";
+import DjSetTrimmer from "./DjSetTrimmer";
 import RoomPhotosPanel from "./RoomPhotosPanel";
 import SetDjsEditor from "./SetDjsEditor";
 import { formatBytes, formatDate, formatDuration, plural } from "./format";
@@ -318,18 +319,21 @@ function DjSetPlayer({ set }: { set: DjSet }) {
 
 /**
  * The card's footer: who can see it (a guest's set; Tyler's are always public) with the
- * button that flips it, and Delete, all on one line. Delete asks in place first.
+ * button that flips it, Trim, and Delete, all on one line. Delete asks in place first.
  * @param props.isPrivate - Whether it's private now, or null for a set that can't be (Tyler's).
  * @param props.onPrivacyChange - Makes it private (true) or public (false). Resolves once saved.
+ * @param props.onTrim - Opens the trimmer.
  * @param props.onDelete - Deletes it.
  */
 function DjSetFooter({
   isPrivate,
   onPrivacyChange,
+  onTrim,
   onDelete,
 }: {
   isPrivate: boolean | null;
   onPrivacyChange: (isPrivate: boolean) => Promise<void>;
+  onTrim: () => void;
   onDelete: () => void;
 }) {
   const [saving, setSaving] = useState(false);
@@ -374,6 +378,9 @@ function DjSetFooter({
           {saving ? "Saving..." : isPrivate ? "Make public" : "Make private"}
         </Button>
       )}
+      <Button size="sm" onClick={onTrim}>
+        Trim
+      </Button>
       <Button size="sm" variant="danger" onClick={() => setConfirming(true)}>
         Delete
       </Button>
@@ -383,8 +390,8 @@ function DjSetFooter({
 
 /**
  * One set: its cover (click to change), when it was, its title and a player beside it,
- * the description under them, then who can see it and delete along the bottom. Save
- * shows up once the title or description's changed.
+ * the description under them, then who can see it, trim and delete along the bottom. Save
+ * shows up once the title or description's changed. Trim swaps the footer for the trimmer.
  * @param props.set - The set.
  * @param props.showDj - Mark a guest's set with their name and show its size (the admin's list, which has everyone's).
  * @param props.onSave - Saves the title and description. Resolves once saved.
@@ -392,8 +399,9 @@ function DjSetFooter({
  * @param props.onCoverChange - Called with the new cover's id, or null once it's removed.
  * @param props.djs - Every DJ on the site, to add one who played it too (null while loading).
  * @param props.onCoDjsChange - Called with the DJs added to it, after one's added or removed.
+ * @param props.onTrimmed - Called with the set once it's been trimmed.
  * @param props.onDelete - Deletes it (the footer's already confirmed).
- * @param props.onError - Called with what went wrong with the cover, for the list to show.
+ * @param props.onError - Called with what went wrong with the cover or a trim, for the list to show.
  */
 function DjSetCard({
   set,
@@ -403,6 +411,7 @@ function DjSetCard({
   onCoverChange,
   djs,
   onCoDjsChange,
+  onTrimmed,
   onDelete,
   onError,
 }: {
@@ -413,10 +422,12 @@ function DjSetCard({
   onCoverChange: (imageId: number | null) => void;
   djs: DjGuest[] | null;
   onCoDjsChange: (coDjs: DjGuest[]) => void;
+  onTrimmed: (set: DjSet) => void;
   onDelete: () => void;
   onError: (message: string) => void;
 }) {
   const inputClass = useInputClass();
+  const [trimming, setTrimming] = useState(false);
   const [title, setTitle] = useState(set.title ?? "");
   const [description, setDescription] = useState(set.description ?? "");
   const [saving, setSaving] = useState(false);
@@ -493,11 +504,24 @@ function DjSetCard({
           onError={onError}
         />
       )}
-      <DjSetFooter
-        isPrivate={set.dj ? Boolean(set.is_private) : null}
-        onPrivacyChange={onPrivacyChange}
-        onDelete={onDelete}
-      />
+      {trimming ? (
+        <DjSetTrimmer
+          set={set}
+          onTrimmed={(trimmed) => {
+            setTrimming(false);
+            onTrimmed(trimmed);
+          }}
+          onCancel={() => setTrimming(false)}
+          onError={onError}
+        />
+      ) : (
+        <DjSetFooter
+          isPrivate={set.dj ? Boolean(set.is_private) : null}
+          onPrivacyChange={onPrivacyChange}
+          onTrim={() => setTrimming(true)}
+          onDelete={onDelete}
+        />
+      )}
     </Card>
   );
 }
@@ -549,7 +573,7 @@ export function useDjSets(): AdminData<DjSet[]> {
 
 /**
  * The recorded sets as editable cards: cover, title, a player, description, private or
- * public (a guest's), delete. Errors from any card show above the list. The list comes with the page's login, so it has private sets too.
+ * public (a guest's), trim, delete. Errors from any card show above the list. The list comes with the page's login, so it has private sets too.
  * @param props.sets - From useDjSets.
  * @param props.guestId - Only the sets this dj played (their booth), the ones they were added to as JoinedSetCards; leave out for everyone's, marked by dj.
  */
@@ -557,6 +581,10 @@ export function DjSetList({ sets, guestId }: { sets: AdminData<DjSet[]>; guestId
   const adminFetch = useAdminFetch();
   const [flash, showFlash] = useFlash();
   const { data: djs } = usePoll(fetchDjProfiles, DJ_LIST_POLL_INTERVAL_MS);
+
+  const replaceSet = (updated: DjSet) => {
+    sets.setData((current) => current?.map((set) => (set.id === updated.id ? updated : set)) ?? null);
+  };
 
   const patchSet = async (id: number, change: DjSetEdit | { is_private: boolean }, saved: string) => {
     try {
@@ -567,7 +595,7 @@ export function DjSetList({ sets, guestId }: { sets: AdminData<DjSet[]>; guestId
         jsonBody("PATCH", change)
       );
       if (!updated) return;
-      sets.setData((current) => current?.map((set) => (set.id === id ? updated : set)) ?? null);
+      replaceSet(updated);
       showFlash("success", saved);
     } catch (err) {
       showFlash("error", errorMessage(err));
@@ -617,6 +645,10 @@ export function DjSetList({ sets, guestId }: { sets: AdminData<DjSet[]>; guestId
               onCoverChange={(imageId) => setCover(set.id, imageId)}
               djs={djs}
               onCoDjsChange={(coDjs) => setCoDjs(set.id, coDjs)}
+              onTrimmed={(trimmed) => {
+                replaceSet(trimmed);
+                showFlash("success", "Trimmed.");
+              }}
               onDelete={() => deleteSet(set.id)}
               onError={(message) => showFlash("error", message)}
             />

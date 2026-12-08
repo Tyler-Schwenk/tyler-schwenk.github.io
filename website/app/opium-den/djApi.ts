@@ -334,6 +334,27 @@ export function djSetImagePath(setId: number): string {
 }
 
 /**
+ * the admin api path for trimming a set: POST the part to keep ({ start_s, end_s }).
+ *
+ * @param {number} setId - the set's id.
+ * @returns {string} like "/dj/sets/3/trim".
+ */
+export function djSetTrimPath(setId: number): string {
+  return `${DJ_SETS_PATH}/${setId}/trim`;
+}
+
+/**
+ * the admin api path for a set's waveform, fetched with the page's login so a private
+ * set's works too.
+ *
+ * @param {number} setId - the set's id.
+ * @returns {string} like "/dj/sets/3/waveform".
+ */
+export function djSetWaveformPath(setId: number): string {
+  return `${DJ_SETS_PATH}/${setId}/waveform`;
+}
+
+/**
  * the api path for one dj added to a set: PUT to add them, DELETE to take them off.
  *
  * @param {number} setId - the set's id.
@@ -752,7 +773,7 @@ export function fetchDjSetPeople(setId: number): Promise<DjSetVisit[]> {
  * @returns {Promise<DjSetWaveform>} the peaks.
  */
 export function fetchDjSetWaveform(setId: number): Promise<DjSetWaveform> {
-  return fetchDjJson<DjSetWaveform>(`${DJ_SETS_PATH}/${setId}/waveform`, "load this set's waveform");
+  return fetchDjJson<DjSetWaveform>(djSetWaveformPath(setId), "load this set's waveform");
 }
 
 /**
