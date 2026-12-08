@@ -485,8 +485,18 @@ body {
   opacity: 1;
 }
 
+@keyframes world-scroll-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(4px); }
+}
+
+.world-scroll-hint {
+  animation: world-scroll-bob 1.6s steps(4) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .world-lift { transition: none; }
+  .world-scroll-hint { animation: none; }
 }
 
 /*

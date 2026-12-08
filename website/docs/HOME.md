@@ -19,6 +19,7 @@ There are two scenes, each composed for its screen:
 | `app/page.tsx` | Page shell: world/list toggle, ADMIN link |
 | `components/home/worldObjects.ts` | Every clickable object: label, link, sprite, size, and a placement per layout. Also the "I'm feeling lucky" route list |
 | `components/home/HomeWorld.tsx` | Renders the world: backdrop, depth-scaled sprites, hover/tap behavior, per-layout depth tuning |
+| `components/home/ScrollHint.tsx` | Mobile-only "there's more below" chevron |
 | `components/home/MainMenuList.tsx` | The list view, built from `MENU_ENTRIES` (`WORLD_OBJECTS` plus `LIST_ONLY_ENTRIES`) |
 | `components/home/world.generated.json` | Generated. Layout sizes, horizons, backdrop urls, house-fixed sprite placements (roof, stove, frame, light), sprite foot pads |
 | `app/globals.css` (`.world-*` rules) | Layout switching, hover lift, yellow pixel outline, name tags |
@@ -166,4 +167,6 @@ same files in both layouts and download once.
 ## Sizing
 
 Desktop fits the viewport (`min(96vw, 82svh * 16/9)` wide). Mobile is full width at its
-natural height and the page scrolls.
+natural height and the page scrolls. On mobile a small bobbing SCROLL chevron
+(`ScrollHint.tsx`) sits at the bottom of the screen while you're at the top of the page,
+and fades out once you scroll.

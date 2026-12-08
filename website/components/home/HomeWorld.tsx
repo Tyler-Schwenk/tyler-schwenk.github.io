@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, type CSSProperties } from "react";
 import { useDjLive } from "@/components/opium-den/useDjLive";
 import { useKilnFiring } from "@/components/kiln/useKilnFiring";
+import ScrollHint from "./ScrollHint";
 import worldMeta from "./world.generated.json";
 import { WORLD_OBJECTS, currentIconSrc, pickLuckyRoute, type LayoutName, type WorldObject } from "./worldObjects";
 
@@ -203,6 +204,8 @@ export default function HomeWorld() {
           onClick={(event) => handleActivate(event, obj)}
         />
       ))}
+
+      <ScrollHint />
     </div>
   );
 }
