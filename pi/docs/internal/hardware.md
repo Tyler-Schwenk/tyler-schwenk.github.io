@@ -62,10 +62,11 @@ ssh tyler@192.168.1.167
 ```
 
 ### Remote Access (off the home network)
-SSH and the private service ports (8000, 8090) are not reachable from outside the LAN. **Raspberry Pi Connect** is the way in from anywhere:
-- URL: https://connect.raspberrypi.com
-- Device Name: fart-pi
-- Capabilities: Remote terminal and remote desktop
+SSH and the private service ports (8000, 8090) are not reachable from outside the LAN. Away from home, use **Tailscale** from any device on our tailnet:
+```bash
+ssh tyler@fart-pi.taila4ff35.ts.net
+```
+Setup and ACLs: [tailscale.md](../services/tailscale.md).
 
 ## Network Diagnostics
 
@@ -223,6 +224,5 @@ All systems operational and verified working:
 - Boot from SD card
 - SSH over Wi-Fi
 - SSH over Ethernet
-- Raspberry Pi Connect remote terminal
-- Raspberry Pi Connect remote desktop
+- SSH over Tailscale
 - Headless operation

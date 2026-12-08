@@ -2,7 +2,7 @@
 
 ## Overview
 
-This document describes the configuration and network environment of a Raspberry Pi 5 system named **fart-pi**. The device is configured for headless operation and is accessible remotely via SSH and Raspberry Pi Connect.
+This document describes the configuration and network environment of a Raspberry Pi 5 system named **fart-pi**. The device is configured for headless operation and is accessible remotely via SSH, on the home LAN or over Tailscale.
 
 The system is fully operational and reachable over both Ethernet and Wi-Fi.
 
@@ -157,21 +157,13 @@ ssh tyler@192.168.1.167
 
 ## Remote Access (Outside Home Network)
 
-Configured:
-
-- Raspberry Pi Connect enabled
-
-Access URL:
+SSH over Tailscale from any device on our tailnet:
 
 ```
-https://connect.raspberrypi.com
+ssh tyler@fart-pi.taila4ff35.ts.net
 ```
 
-Device Name:
-
-```
-fart-pi
-```
+Setup and ACLs: `pi/docs/services/tailscale.md`.
 
 Capabilities:
 
@@ -245,8 +237,7 @@ Confirmed Working:
 - Boot from SD card
 - SSH over Wi-Fi
 - SSH over Ethernet
-- Raspberry Pi Connect remote terminal
-- Raspberry Pi Connect remote desktop
+- SSH over Tailscale
 
 ---
 

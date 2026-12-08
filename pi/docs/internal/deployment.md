@@ -147,7 +147,7 @@ Deployed services:
 
 To access services:
 - **Local (home LAN)**: http://192.168.1.116:PORT
-- **Remote**: Cloudflare Tunnel only (public API); other ports are LAN-only
+- **Remote**: the public API through the Cloudflare Tunnel; other ports over Tailscale (http://fart-pi.taila4ff35.ts.net:PORT)
 
 ### Firewall Configuration
 
@@ -214,18 +214,18 @@ ping 8.8.8.8
 
 ### Backing Up Service Data
 
-Each service stores data in its `data/` directory. Back up regularly:
+Each service stores data in its `data/` directory. Back up regularly (replace `<service>` with the service's folder name):
 
 ```bash
-tar -czf navidrome-backup-$(date +%Y%m%d).tar.gz ~/tyler-schwenk.github.io/pi/services/navidrome/data
+tar -czf <service>-backup-$(date +%Y%m%d).tar.gz ~/tyler-schwenk.github.io/pi/services/<service>/data
 ```
 
 ### Restoring Service Data
 
 ```bash
-cd ~/tyler-schwenk.github.io/pi/services/navidrome
+cd ~/tyler-schwenk.github.io/pi/services/<service>
 docker compose down
-tar -xzf navidrome-backup-YYYYMMDD.tar.gz
+tar -xzf <service>-backup-YYYYMMDD.tar.gz
 docker compose up -d
 ```
 
@@ -257,7 +257,7 @@ Change default passwords for all services after deployment.
 
 ### Remote Access
 
-Nothing is port-forwarded on the router. SSH and private service ports are LAN-only; use Raspberry Pi Connect (see [hardware.md](hardware.md)) when away from home.
+Nothing is port-forwarded on the router. SSH and private service ports are LAN-only, plus our tailnet; away from home, `ssh tyler@fart-pi.taila4ff35.ts.net` (see [tailscale.md](../services/tailscale.md)).
 
 ## Monitoring
 
