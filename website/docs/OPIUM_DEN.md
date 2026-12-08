@@ -107,8 +107,8 @@ in with its own DJ's photo. It's on every one of their pages, where it's named e
 though the other sets there aren't.
 
 Between the live monitors and the past sets, "DJs" (`GuestDjsSection`, in `DjBooth`) lists every approved DJ who's on, Tyler too, each
-linking to their page, with the way in for new ones: "Make a DJ account or log in" (the booth)
-and the setup guide.
+linking to their page. Top right of its heading, the booth's way in: "Log in / Sign up", or
+"Your booth" when the browser's logged in as a DJ or the admin.
 
 - **Header**: an "Opium Den" back link, "Live from the den." and a line on what it is.
 - **Live monitors** (`LiveHero`, one per DJ on air, stacked, from `status.streams`; one
@@ -338,9 +338,9 @@ The pages:
   both are stored. Every page of it is headed "DJ booth." under links back to the live
   section and to the guide.
 
-  Logged out, it's the way in (`GuestEntry`): a line on what it is, then two tabs, "Log in"
-  and "Make an account". The tab is in the url (`?join` is making an
-  account, `BOOTH_JOIN_PATH`), so a refresh, the back button or a shared link keeps it. If a
+  Logged out, it's the way in (`GuestEntry`): a line on what it is, then "Log in", with
+  "New here? Make an account" under it (and "Got an account? Log in" back). Which one's showing
+  is in the url (`?join` is making an account, `BOOTH_JOIN_PATH`), so a refresh, the back button or a shared link keeps it. If a
   login ran out while the booth was open (a `401` from any request), it lands back here
   saying so. A reset email's link (`?reset=<token>`, `BOOTH_RESET_PARAM`) opens "Set a new
   password." in place of the tabs, logged in or not (`ResetPasswordPanel`): the new one
@@ -352,7 +352,7 @@ The pages:
     (`PasswordInput`) and a "Forgot your password?" that opens asking for a reset link under
     the form (`ResetLinkRequest`): their handle or email, then "check your email", the same
     whether or not anyone matched. A wrong handle or password shows the backend's
-    message and "Make an account as <handle>". A waiting account logs in like any other.
+    message and "Make an account as <handle>", which opens making an account with that handle. A waiting account logs in like any other.
   - **Make an account** (`GuestJoinForm`): DJ name, handle, email, password and an optional
     note for Tyler. The handle follows the name (lowercased, dashes for anything else) until
     they type their own, with the page address it makes shown under it. Its shape is

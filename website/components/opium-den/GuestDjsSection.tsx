@@ -1,33 +1,41 @@
 "use client";
 
 import Link from "next/link";
-import {
-  djGuestPhotoUrl,
-  djProfilePath,
-  fetchDjProfiles,
-  BOOTH_PATH,
-  BOOTH_GUIDE_PATH,
-} from "@/app/opium-den/djApi";
+import { ADMIN_TOKEN_STORAGE_KEY } from "@/app/admin/adminApi";
+import { djGuestPhotoUrl, djProfilePath, fetchDjProfiles, BOOTH_PATH } from "@/app/opium-den/djApi";
+import { useAdminAuth } from "@/lib/useAdminAuth";
 import { usePoll } from "@/lib/usePoll";
+import { GUEST_TOKEN_STORAGE_KEY } from "./GuestBooth";
 import SetArt from "./SetArt";
 
 // the list only changes when tyler approves someone, so once in a while is plenty
 const GUEST_LIST_POLL_INTERVAL_MS = 300000;
-const LINK_CLASS = "border-b border-den-accent transition-colors hover:text-den-accent-soft";
 
 /**
  * the live section's djs: everyone who plays here, tyler included (each linking to their
- * page), and the way in for new ones: the booth (make an account or log in), and the setup
- * guide. the list hides until there's someone on it; the links are always there.
+ * page), with the booth's way in top right: "Log in / Sign up", or "Your booth" for a
+ * browser that's already logged in (as a dj or the admin). the list hides until there's
+ * someone on it.
  *
  * @returns {JSX.Element} the section.
  */
 export default function GuestDjsSection() {
   const { data: guests } = usePoll(fetchDjProfiles, GUEST_LIST_POLL_INTERVAL_MS);
+  const dj = useAdminAuth(GUEST_TOKEN_STORAGE_KEY);
+  const admin = useAdminAuth(ADMIN_TOKEN_STORAGE_KEY);
+  const loggedIn = Boolean(dj.token || admin.token);
 
   return (
     <section className="mt-20">
-      <h2 className="text-[2.5rem] font-extrabold leading-none tracking-[-0.045em] sm:text-[2.75rem]">DJs</h2>
+      <div className="flex items-end justify-between gap-4">
+        <h2 className="text-[2.5rem] font-extrabold leading-none tracking-[-0.045em] sm:text-[2.75rem]">DJs</h2>
+        <Link
+          href={BOOTH_PATH}
+          className="shrink-0 border border-den-ink px-3 py-2 font-den-mono text-[11px] uppercase transition-colors hover:border-den-accent hover:text-den-accent-soft"
+        >
+          {loggedIn ? <>Your booth &rarr;</> : "Log in / Sign up"}
+        </Link>
+      </div>
       {guests && guests.length > 0 && (
         <ul className="mt-6 flex flex-wrap gap-x-6 gap-y-4">
           {guests.map((guest) => (
@@ -45,17 +53,6 @@ export default function GuestDjsSection() {
           ))}
         </ul>
       )}
-      <p className="mt-6 max-w-xl text-den-muted">
-        DJ? Stream into the den from your own decks, wherever you are, with your own page for your sets.
-      </p>
-      <p className="mt-4 flex flex-wrap gap-x-5 gap-y-2 font-den-mono text-[11px] uppercase">
-        <Link href={BOOTH_PATH} className={LINK_CLASS}>
-          Make a DJ account or log in &rarr;
-        </Link>
-        <Link href={BOOTH_GUIDE_PATH} className={LINK_CLASS}>
-          Setup guide &rarr;
-        </Link>
-      </p>
     </section>
   );
 }

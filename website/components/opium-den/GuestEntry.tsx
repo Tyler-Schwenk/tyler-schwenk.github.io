@@ -16,22 +16,15 @@ import {
   DEN_LINK_CLASS,
   DenButton,
   DenField,
-  DenTabs,
   PasswordInput,
-  tabPanelProps,
-  type DenTab,
 } from "./DenForm";
 import GuestJoinForm from "./GuestJoinForm";
 import { ResetLinkRequest, ResetPasswordPanel } from "./GuestPasswordReset";
 
-/** which tab is picked. */
-type EntryTab = "login" | "join";
+/** which form is showing. */
+type EntryMode = "login" | "join";
 
-const ENTRY_TABS: DenTab<EntryTab>[] = [
-  { id: "login", label: "Log in" },
-  { id: "join", label: "Make an account" },
-];
-const TABS_ID = "booth-entry";
+const SWITCH_CLASS = "font-den-mono text-[11px] uppercase text-den-muted transition-colors hover:text-den-accent-soft";
 
 /**
  * a handle as typed, the way the backend matches it: no @ in front, no spaces, lowercase.
@@ -44,8 +37,8 @@ function normalizeHandle(typed: string): string {
 }
 
 /**
- * logging in with their handle and password. a wrong one offers making an account with
- * that handle (most likely they're new).
+ * logging in with their handle and password, with the way to make an account under it. a
+ * wrong one offers making an account with that handle (most likely they're new).
  * "forgot your password?" opens asking for a reset link under it (ResetLinkRequest).
  *
  * @param {object} props
@@ -133,9 +126,12 @@ function LoginForm({
             )}
           </div>
         )}
-        <DenButton disabled={busy} className="self-start">
-          {busy ? "Logging in..." : "Log in"}
-        </DenButton>
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+          <DenButton disabled={busy}>{busy ? "Logging in..." : "Log in"}</DenButton>
+          <button type="button" onClick={() => onMakeAccount(normalized)} className={SWITCH_CLASS}>
+            New here? Make an account
+          </button>
+        </div>
       </form>
       {forgot && (
         <div className="mt-8">
@@ -147,9 +143,9 @@ function LoginForm({
 }
 
 /**
- * the one way in for djs, before they're logged in: log in, or make an account, which
- * logs them straight in. the picked tab is in the url (`?join`), so a refresh or the back
- * button keeps it and it can be linked straight to. a reset email's link (`?reset=`) opens
+ * the one way in for djs, before they're logged in: log in, with a switch to making an
+ * account (and back), which logs them straight in. which one's showing is in the url
+ * (`?join`), so a refresh or the back button keeps it and it can be linked straight to. a reset email's link (`?reset=`) opens
  * setting a new password instead. needs a Suspense boundary above it, for the query.
  *
  * @param {object} props
@@ -166,15 +162,15 @@ export default function GuestEntry({
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const tab: EntryTab = searchParams.has(BOOTH_JOIN_PARAM) ? "join" : "login";
+  const mode: EntryMode = searchParams.has(BOOTH_JOIN_PARAM) ? "join" : "login";
   const resetToken = searchParams.get(BOOTH_RESET_PARAM);
   const [handle, setHandle] = useState("");
 
-  const pickTab = (next: EntryTab) =>
+  const pickMode = (next: EntryMode) =>
     router.replace(next === "join" ? BOOTH_JOIN_PATH : BOOTH_PATH, { scroll: false });
   const makeAccount = (asHandle: string) => {
     setHandle(asHandle);
-    pickTab("join");
+    pickMode("join");
   };
 
   // a spent reset token or ?join comes off the url before they're in
@@ -186,8 +182,7 @@ export default function GuestEntry({
   return (
     <div className="mt-6 max-w-xl">
       <p className="text-den-muted">
-        Stream live into the den&apos;s room from your own decks, wherever you are. Every set gets
-        recorded and lands on your own page, with its chat.
+        Stream into the den from your own decks, wherever you are. Every set lands on your own page.
       </p>
       {notice && (
         <p
@@ -202,32 +197,25 @@ export default function GuestEntry({
           <ResetPasswordPanel
             token={resetToken}
             onToken={enterBooth}
-            onCancel={() => pickTab("login")}
+            onCancel={() => pickMode("login")}
           />
         </div>
       )}
       {resetToken === null && (
-        <>
-          <DenTabs
-            tabs={ENTRY_TABS}
-            value={tab}
-            onChange={pickTab}
-            idPrefix={TABS_ID}
-            label="Log in or make an account"
-            className="mt-8"
-          />
-          <div {...tabPanelProps(TABS_ID, tab)} className="pt-8 focus:outline-none">
-            {tab === "login" && <LoginForm onToken={onToken} onMakeAccount={makeAccount} />}
-            {tab === "join" && (
-              <GuestJoinForm
-                key={handle}
-                initialHandle={handle}
-                onToken={enterBooth}
-                onShowLogin={() => pickTab("login")}
-              />
-            )}
-          </div>
-        </>
+        <section className="mt-8">
+          <h2 className="mb-5 text-2xl font-bold tracking-tight">
+            {mode === "login" ? "Log in" : "Make a DJ account"}
+          </h2>
+          {mode === "login" && <LoginForm onToken={onToken} onMakeAccount={makeAccount} />}
+          {mode === "join" && (
+            <GuestJoinForm
+              key={handle}
+              initialHandle={handle}
+              onToken={enterBooth}
+              onShowLogin={() => pickMode("login")}
+            />
+          )}
+        </section>
       )}
     </div>
   );
