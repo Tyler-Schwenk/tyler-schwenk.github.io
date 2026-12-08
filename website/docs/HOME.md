@@ -43,7 +43,7 @@ icons at 112px, except the ones the world draws big (`MAX_EDGE_OVERRIDES_PX`, e.
 480px roof the /solar page uses).
 
 Each scene is composed in its own `render_desktop()` / `render_mobile()` function from
-shared drawing helpers (pond, garden, crate, signpost, cave, house...). The
+shared drawing helpers (pond, garden, crate, cave, house...). The
 sprites are not painted in -- the backdrops only contain the set pieces they stand on.
 
 ### Clickable vs scenery
@@ -51,7 +51,7 @@ sprites are not painted in -- the backdrops only contain the set pieces they sta
 Anything clickable is an 8-bit icon sprite; anything painted into the backdrop is scenery.
 The two styles are kept apart on purpose so it's obvious what you can click: icons have a
 dark one-pixel outline, three or four tones per material, and pixels about half a backdrop
-pixel. Backdrop pieces (counter, cabinets, table, crate, signpost) have no outline and use
+pixel. Backdrop pieces (counter, cabinets, table, crate) have no outline and use
 backdrop-sized pixels. Sprites the generator draws follow the icon rules (`outlined()` adds
 the outline).
 

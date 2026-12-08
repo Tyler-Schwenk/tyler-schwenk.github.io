@@ -492,16 +492,6 @@ def draw_crate(draw: ImageDraw.ImageDraw, x: int, y: int, w: int, h: int) -> Non
     draw.rectangle((x, y, x + w, y + h), outline=WOOD_DEEP)
 
 
-def draw_signpost(draw: ImageDraw.ImageDraw, x: int, base: int, h: int) -> None:
-    """a wooden post with an arrow sign pointing down the road."""
-    draw.rectangle((x, base - h, x + 2, base), fill=WOOD_DARK)
-    top = base - h
-    arrow = [(x - 12, top), (x + 12, top), (x + 17, top + 5), (x + 12, top + 10), (x - 12, top + 10)]
-    draw.polygon(arrow, fill=WOOD_LIGHT, outline=WOOD_DEEP)
-    draw.line([(x - 8, top + 4), (x + 8, top + 4)], fill=WOOD_DARK)
-    draw.line([(x - 8, top + 7), (x + 4, top + 7)], fill=WOOD_DARK)
-
-
 def draw_rock(draw: ImageDraw.ImageDraw, x: int, y: int, r: int) -> None:
     """a little shaded boulder."""
     ellipse(draw, x + 1, y + 1, r + 1, r * 0.6 + 1, GRASS_DEEP)
@@ -828,7 +818,6 @@ def render_desktop() -> Image.Image:
     draw_path(img, draw, rng, desktop_path_span, h + 1, DESKTOP_H_PX)
 
     draw_clearing(draw, 240, 168, 38, 10)
-    draw_signpost(draw, 300, 154, 24)
     draw_crate(draw, 380, 148, 22, 14)
     draw_garden(draw, [(44, 172), (184, 172), (196, 204), (32, 204)])
     draw_pond(img, draw, (146, 300), (102, 34), [(208, 310), (100, 314), (174, 284)],
@@ -858,7 +847,6 @@ def render_mobile() -> Image.Image:
     draw_treeline(draw, rng, h, [(0, 150), (214, 248)], (14, 26))
     draw_path(img, draw, rng, mobile_path_span, h + 1, 700)
 
-    draw_signpost(draw, 140, 200, 22)
     draw_clearing(draw, 80, 262, 46, 12)
     draw_crate(draw, 266, 336, 26, 16)
     draw_pond(img, draw, (88, 452), (72, 32), [(124, 462), (52, 466), (104, 434)],

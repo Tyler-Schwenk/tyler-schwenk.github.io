@@ -154,8 +154,9 @@ export const WORLD_OBJECTS: WorldObject[] = [
     desktop: { x: 110, y: 300 }, mobile: { x: 60, y: 450 },
   },
   {
-    id: "trade-routes", label: "TRADE ROUTES", href: "/projects/trade-routes", iconSrc: "/images/8bit/traderoutes.png", size: 1.0,
-    desktop: { x: 342, y: 150 }, mobile: { x: 190, y: 198 },
+    // by the crate on desktop, right of the path under the cave on mobile
+    id: "trade-routes", label: "TRADE ROUTES", href: "https://www.traderoutes.cards/app", external: true, iconSrc: "/images/8bit/traderoutes.png", size: 1.0,
+    desktop: { x: 420, y: 172 }, mobile: { x: 292, y: 252 },
   },
   {
     id: "work", label: "PROFESSIONAL SERVICES", href: "https://tylerschwenktechnical.github.io/", external: true, iconSrc: "/images/8bit/work.png", size: 0.7,
