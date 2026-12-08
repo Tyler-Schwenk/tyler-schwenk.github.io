@@ -1,21 +1,29 @@
 "use client";
 
 import type { DentalProvider, DentalRecords, DentalToothStatus } from "@/app/dental/dentalApi";
-import { formatDentalDate, telHref } from "@/app/dental/dentalFormat";
-import { Section, ToothBadges } from "./DentalUi";
+import { formatDentalDate, keyRecords, telHref } from "@/app/dental/dentalFormat";
+import { RecordRow, Section, ToothBadges } from "./DentalUi";
 
 /**
- * the top of the page, for a dentist taking the patient on: what to know before treating,
- * where each tooth stands, what's due, who's treated him, and what isn't in these records.
- * everything below it is the history to dig into.
+ * the top of the page, for a dentist taking the patient on: why he's coming in, what to know
+ * before treating, what's open, what's due, where each tooth stands, the files to start with,
+ * who's treated him, and what isn't in these records. everything below it is the history.
  *
  * @param props.data - the records.
  * @param props.onPickTooth - opens a tooth's history (the "by tooth" view).
  */
 export default function DentalSnapshot({ data, onPickTooth }: { data: DentalRecords; onPickTooth: (tooth: string) => void }) {
   const { overview } = data;
+  const keyFiles = keyRecords(data);
   return (
     <div className="flex flex-col gap-4">
+      {overview.reason && (
+        <section className="rounded-xl border border-teal-200 bg-teal-50 p-4 sm:p-5">
+          <h2 className="mb-1 text-lg font-bold text-teal-900">Why he&apos;s coming in</h2>
+          <p className="leading-relaxed text-teal-950">{overview.reason}</p>
+        </section>
+      )}
+
       {overview.alerts.length > 0 && (
         <section className="rounded-xl border border-rose-200 bg-rose-50 p-4 sm:p-5">
           <h2 className="mb-2 text-lg font-bold text-rose-900">Before treating</h2>
@@ -24,9 +32,30 @@ export default function DentalSnapshot({ data, onPickTooth }: { data: DentalReco
       )}
 
       <div className="grid gap-4 md:grid-cols-[3fr_2fr]">
+        {overview.open_items.length > 0 && (
+          <Section title="Still open / to watch">
+            <BulletList items={overview.open_items} />
+          </Section>
+        )}
+        {overview.key_dates.length > 0 && (
+          <Section title="Key dates">
+            <dl className="flex flex-col gap-2 text-sm">
+              {overview.key_dates.map((keyDate) => (
+                <div key={keyDate.label}>
+                  <dt className="text-stone-500">{keyDate.label}</dt>
+                  <dd className="font-semibold text-stone-900">{keyDate.date ? formatDentalDate(keyDate.date) : "Not in these records"}</dd>
+                  {keyDate.note && <dd className="text-stone-600">{keyDate.note}</dd>}
+                </div>
+              ))}
+            </dl>
+          </Section>
+        )}
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-[3fr_2fr]">
         {data.tooth_status.length > 0 && (
           <Section title="Current teeth">
-            <p className="-mt-2 mb-2 text-xs text-stone-500 print:hidden">Tap one for its visits, notes and x-rays over time.</p>
+            <p className="-mt-2 mb-2 text-xs text-stone-500 print:hidden">Tap one for its visits, notes and x-rays, newest first.</p>
             <ul>
               {data.tooth_status.map((status) => (
                 <ToothStatusRow key={status.teeth.join("-")} status={status} onPick={() => onPickTooth(status.teeth[0])} />
@@ -34,26 +63,15 @@ export default function DentalSnapshot({ data, onPickTooth }: { data: DentalReco
             </ul>
           </Section>
         )}
-        <div className="flex flex-col gap-4">
-          {overview.key_dates.length > 0 && (
-            <Section title="Key dates">
-              <dl className="flex flex-col gap-2 text-sm">
-                {overview.key_dates.map((keyDate) => (
-                  <div key={keyDate.label}>
-                    <dt className="text-stone-500">{keyDate.label}</dt>
-                    <dd className="font-semibold text-stone-900">{keyDate.date ? formatDentalDate(keyDate.date) : "Not in these records"}</dd>
-                    {keyDate.note && <dd className="text-stone-600">{keyDate.note}</dd>}
-                  </div>
-                ))}
-              </dl>
-            </Section>
-          )}
-          {overview.open_items.length > 0 && (
-            <Section title="Still open / to watch">
-              <BulletList items={overview.open_items} />
-            </Section>
-          )}
-        </div>
+        {keyFiles.length > 0 && (
+          <Section title="Start with these files">
+            <ul>
+              {keyFiles.map((record) => (
+                <RecordRow key={record.id} record={record} />
+              ))}
+            </ul>
+          </Section>
+        )}
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">

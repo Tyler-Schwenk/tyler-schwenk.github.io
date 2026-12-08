@@ -30,7 +30,7 @@ says so (a 503 with the reason) and the backend log has the details.
 |-----|-----------|
 | `patient` | `name`, `dob` (YYYY-MM-DD) |
 | `updated` | When the manifest was last brought up to date |
-| `overview` | The snapshot, written for a dentist taking Tyler on, in the third person: `summary` (the history in a paragraph), `alerts` (what to know before treating: allergies, medications, anesthesia, anything to follow up), `good_to_know` (other background), `open_items` (still to do or watch), `key_dates` (each `label`, `date` or null for "not in these records", optional `note`: last cleaning, last full mouth x-rays and the like), `not_included` (records known to exist that aren't here) |
+| `overview` | The snapshot, written for a dentist taking Tyler on, in the third person: `reason` (optional: why he's coming in, so the office can book the right dentist), `summary` (the history in a paragraph), `alerts` (what to know before treating: allergies, medications, anesthesia, anything to follow up), `good_to_know` (other background), `open_items` (still to do or watch), `key_dates` (each `label`, `date` or null for "not in these records", optional `note`: last cleaning, last full mouth x-rays and the like), `not_included` (records known to exist that aren't here), `key_records` (ids of the few files worth opening first, in order: the reports, the perio chart, the open treatment plan) |
 | `tooth_status` | Where each tooth with any history stands now: `teeth` (one, or a run sharing one thing like a retainer wire), `status` (a short line), optional `detail`, `watch` (flags it on the page) |
 | `providers` | Each dentist, practice or lab: `id`, `name`, `role`, optional `practice`, `address`, `phone`, `fax`, `email`, `website` |
 | `visits` | Each appointment: `date`, `provider` (an id), `kind` (`exam`, `procedure`, `follow-up`, `cleaning`, `consult`, `other`), `title`, `summary` (plain words), `clinical_notes` (the chart notes as written, newlines kept), `teeth`, `records` (ids of that day's files) |
@@ -51,14 +51,15 @@ Categories: `report`, `clinical-notes`, `perio-chart`, `imaging`, `treatment-pla
 `prescription`, `visit-slip`, `lab`, `insurance`, `registration`, `other`.
 
 The checks: provider and record ids are unique, every provider and record a visit names
-exists, and no `file` is absolute or uses `..`.
+exists, every `key_records` id is a record that isn't `private`, and no `file` is absolute
+or uses `..`.
 
 ## Adding records from another dentist
 
 1. Put their files in `input/dental/`. A subfolder per dentist is fine (`input/dental/qadeer/...`).
 2. Add them to `records.json`: the provider, a visit per appointment, a record per file. Read
    each file and write the visit summaries and clinical notes from it. Update `overview`
-   (the key dates especially), `tooth_status` and `updated`. Look for identifiers like a
+   (the key dates especially, and `reason` and `key_records` for whoever's next), `tooth_status` and `updated`. Look for identifiers like a
    social security number in scanned headers: that file goes `private`, with its text typed
    into the visits instead.
 3. Sync: `python pi/scripts/sync_dental.py` from the repo root (on the home network, or

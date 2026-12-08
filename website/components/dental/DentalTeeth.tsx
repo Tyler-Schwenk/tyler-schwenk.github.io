@@ -15,7 +15,7 @@ const MARK_CLASS = {
 
 /**
  * the records tooth by tooth: a chart to pick one, then where it stands, every visit that
- * touched it, and its x-rays oldest first so changes show.
+ * touched it, and its x-rays newest first.
  *
  * @param props.data - the records.
  * @param props.tooth - the tooth picked, or null.
@@ -127,7 +127,7 @@ function ToothDetail({ data, tooth }: { data: DentalRecords; tooth: string }) {
       </Section>
 
       {history.images.length > 0 && (
-        <Section title={`X-rays and photos (${history.images.length}), oldest first`}>
+        <Section title={`X-rays and photos (${history.images.length}), newest first`}>
           <ol className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {history.images.map((record) => (
               <li key={record.id}>
@@ -142,7 +142,7 @@ function ToothDetail({ data, tooth }: { data: DentalRecords; tooth: string }) {
 
       {history.visits.length > 0 && (
         <div className="flex flex-col gap-3">
-          <h2 className="text-lg font-bold text-stone-900">Visits ({history.visits.length}), oldest first</h2>
+          <h2 className="text-lg font-bold text-stone-900">Visits ({history.visits.length}), newest first</h2>
           {history.visits.map((visit) => (
             <VisitCard key={`${visit.date}-${visit.title}`} visit={visit} provider={providers.get(visit.provider)} records={records} />
           ))}

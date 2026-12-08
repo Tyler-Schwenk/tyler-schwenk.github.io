@@ -17,19 +17,19 @@ const KIND_DOT_CLASS: Record<DentalVisitKind, string> = {
 };
 
 /**
- * the timeline: every visit in order, filterable by kind, with x-rays and photos mixed in
+ * the timeline: every visit, newest first, filterable by kind, with x-rays and photos mixed in
  * on their own dates if asked. each visit opens up to its clinical notes and files.
  *
  * @param props.data - the records.
  */
 export default function DentalTimeline({ data }: { data: DentalRecords }) {
   const [kinds, setKinds] = useState<DentalVisitKind[]>([]);
-  const [showImaging, setShowImaging] = useState(true);
-  const [newestFirst, setNewestFirst] = useState(false);
+  const [showImaging, setShowImaging] = useState(false);
+  const [oldestFirst, setOldestFirst] = useState(false);
 
   const entries = useMemo(
-    () => buildTimeline(data.visits, data.records, { kinds, showImaging, newestFirst }),
-    [data, kinds, showImaging, newestFirst]
+    () => buildTimeline(data.visits, data.records, { kinds, showImaging, oldestFirst }),
+    [data, kinds, showImaging, oldestFirst]
   );
   const presentKinds = (Object.keys(VISIT_KIND_LABELS) as DentalVisitKind[]).filter((kind) => data.visits.some((visit) => visit.kind === kind));
   const providers = new Map(data.providers.map((provider) => [provider.id, provider]));
@@ -53,8 +53,8 @@ export default function DentalTimeline({ data }: { data: DentalRecords }) {
         <Chip active={showImaging} onClick={() => setShowImaging(!showImaging)}>
           X-rays and photos
         </Chip>
-        <Chip active={newestFirst} onClick={() => setNewestFirst(!newestFirst)}>
-          Newest first
+        <Chip active={oldestFirst} onClick={() => setOldestFirst(!oldestFirst)}>
+          Oldest first
         </Chip>
       </div>
 

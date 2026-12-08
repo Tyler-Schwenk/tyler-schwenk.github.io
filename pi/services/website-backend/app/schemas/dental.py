@@ -66,6 +66,7 @@ class DentalOverview(BaseModel):
     The snapshot at the top of the page, written for a dentist taking the patient on.
 
     Attributes:
+        reason: Why he's seeing this dentist, so the office can book the right one.
         summary: A few sentences on the history, in the third person.
         alerts: Medical things to know before treating (allergies, medications, anesthesia,
             anything to follow up).
@@ -73,13 +74,16 @@ class DentalOverview(BaseModel):
         open_items: What's still to do or keep an eye on.
         key_dates: Last cleaning, last x-rays and the like.
         not_included: Records known to exist that aren't here, so a dentist knows the gaps.
+        key_records: Ids of the few files worth opening first (reports, perio chart, plans).
     """
+    reason: str | None = None
     summary: str
     alerts: list[str] = Field(default_factory=list)
     good_to_know: list[str] = Field(default_factory=list)
     open_items: list[str] = Field(default_factory=list)
     key_dates: list[DentalKeyDate] = Field(default_factory=list)
     not_included: list[str] = Field(default_factory=list)
+    key_records: list[str] = Field(default_factory=list)
 
 
 class DentalToothStatus(BaseModel):
@@ -218,6 +222,11 @@ class DentalManifest(BaseModel):
         for record in self.records:
             if record.provider is not None and record.provider not in known_providers:
                 raise ValueError(f"record {record.id}: unknown provider {record.provider!r}")
+        # private ones would show to the admin only and need dropping for share links: not worth it
+        shareable = {record.id for record in self.records if not record.private}
+        bad_keys = [record_id for record_id in self.overview.key_records if record_id not in shareable]
+        if bad_keys:
+            raise ValueError(f"overview.key_records: {bad_keys} aren't records, or are private")
         return self
 
     def record(self, record_id: str) -> DentalRecord | None:

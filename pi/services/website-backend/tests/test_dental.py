@@ -27,12 +27,14 @@ MANIFEST = {
     "patient": {"name": "Test Patient", "dob": "2000-01-01"},
     "updated": "2026-12-01",
     "overview": {
+        "reason": "Second opinion on what to do next.",
         "summary": "Two visits.",
         "alerts": ["no known allergies"],
         "good_to_know": ["grinds"],
         "open_items": ["crown on #31"],
         "key_dates": [{"label": "Last cleaning", "date": "2025-09-04", "note": "every 3-4 months"}, {"label": "Last panoramic"}],
         "not_included": ["the endodontist"],
+        "key_records": ["np-report"],
     },
     "tooth_status": [{"teeth": ["31"], "status": "Crown", "detail": "deep decay", "watch": True}],
     "providers": [{"id": "perio", "name": "Dr. Perio", "role": "Periodontist"}],
@@ -46,7 +48,17 @@ MANIFEST = {
             "clinical_notes": "line one\nline two",
             "teeth": ["31"],
             "records": ["np-report", "xray", "registration"],
-        }
+        },
+        {
+            "date": "2026-01-14",
+            "provider": "perio",
+            "kind": "follow-up",
+            "title": "Post-op check",
+            "summary": "Healing well.",
+            "clinical_notes": None,
+            "teeth": [],
+            "records": [],
+        },
     ],
     "records": [
         {"id": "np-report", "file": "np report.pdf", "title": "NP report", "category": "report", "date": "2025-11-05", "provider": "perio"},
@@ -142,6 +154,8 @@ def test_share_link_reads_files_and_zip(client, admin_headers, records_on_disk):
     assert "Last panoramic: not in these records" in readme
     assert "#31 [watch]: Crown -- deep decay" in readme
     assert "the endodontist" in readme
+    assert "Second opinion on what to do next." in readme
+    assert readme.index("Post-op check") < readme.index("New patient exam")
 
     listed = client.get("/dental/shares", headers=admin_headers).json()
     assert listed[0]["last_used_at"] is not None
@@ -193,5 +207,12 @@ def test_manifest_paths_cant_leave_the_folder(client, admin_headers, records_on_
 @pytest.mark.parametrize("teeth", [["33"], ["0"], ["UR"], []])
 def test_tooth_status_needs_real_tooth_numbers(client, admin_headers, records_on_disk, teeth):
     bad = {**MANIFEST, "tooth_status": [{"teeth": teeth, "status": "Crown"}]}
+    (records_on_disk / MANIFEST_FILENAME).write_text(json.dumps(bad), encoding="utf-8")
+    assert client.get("/dental", headers=admin_headers).status_code == 503
+
+
+@pytest.mark.parametrize("key_record", ["nope", "registration"])
+def test_key_records_must_be_shareable_records(client, admin_headers, records_on_disk, key_record):
+    bad = {**MANIFEST, "overview": {**MANIFEST["overview"], "key_records": [key_record]}}
     (records_on_disk / MANIFEST_FILENAME).write_text(json.dumps(bad), encoding="utf-8")
     assert client.get("/dental", headers=admin_headers).status_code == 503

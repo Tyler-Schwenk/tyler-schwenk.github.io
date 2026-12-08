@@ -6,6 +6,7 @@ import {
   groupRecords,
   imagingRecords,
   imagingTeeth,
+  keyRecords,
   readShareToken,
   LOWER_TEETH,
   UPPER_TEETH,
@@ -36,7 +37,7 @@ function records(overrides: Partial<DentalRecords>): DentalRecords {
   return {
     patient: { name: "T", dob: null },
     updated: "2026-12-01",
-    overview: { summary: "", alerts: [], good_to_know: [], open_items: [], key_dates: [], not_included: [] },
+    overview: { reason: null, summary: "", alerts: [], good_to_know: [], open_items: [], key_dates: [], not_included: [], key_records: [] },
     tooth_status: [],
     providers: [],
     visits: [],
@@ -87,31 +88,31 @@ describe("formatDentalDate", () => {
 });
 
 describe("buildTimeline", () => {
-  it("puts visits in date order", () => {
-    const rows = buildTimeline(VISITS, RECORDS, { kinds: [], showImaging: false, newestFirst: false });
-    expect(rows.map((row) => row.date)).toEqual(["2025-11-05", "2025-11-19", "2025-12-09"]);
+  it("puts visits newest first", () => {
+    const rows = buildTimeline(VISITS, RECORDS, { kinds: [], showImaging: false, oldestFirst: false });
+    expect(rows.map((row) => row.date)).toEqual(["2025-12-09", "2025-11-19", "2025-11-05"]);
   });
 
   it("filters by kind", () => {
-    const rows = buildTimeline(VISITS, RECORDS, { kinds: ["procedure"], showImaging: false, newestFirst: false });
+    const rows = buildTimeline(VISITS, RECORDS, { kinds: ["procedure"], showImaging: false, oldestFirst: false });
     expect(rows).toHaveLength(1);
   });
 
-  it("mixes dated imaging in after the same day's visit", () => {
-    const rows = buildTimeline(VISITS, RECORDS, { kinds: [], showImaging: true, newestFirst: false });
-    expect(rows.map((row) => row.type)).toEqual(["visit", "image", "image", "visit", "image", "visit"]);
+  it("mixes dated imaging in under the same day's visit", () => {
+    const rows = buildTimeline(VISITS, RECORDS, { kinds: [], showImaging: true, oldestFirst: false });
+    expect(rows.map((row) => row.type)).toEqual(["visit", "visit", "image", "visit", "image", "image"]);
   });
 
-  it("reverses for newest first", () => {
-    const rows = buildTimeline(VISITS, RECORDS, { kinds: [], showImaging: false, newestFirst: true });
-    expect(rows[0].date).toBe("2025-12-09");
+  it("goes oldest first when asked, visits still above their images", () => {
+    const rows = buildTimeline(VISITS, RECORDS, { kinds: [], showImaging: true, oldestFirst: true });
+    expect(rows.map((row) => row.type)).toEqual(["visit", "image", "image", "visit", "image", "visit"]);
   });
 });
 
 describe("imaging", () => {
-  it("lists dated images oldest first, optionally for one tooth", () => {
-    expect(imagingRecords(RECORDS).map((r) => r.id)).toEqual(["xray-before", "front", "xray-after"]);
-    expect(imagingRecords(RECORDS, "31").map((r) => r.id)).toEqual(["xray-before", "xray-after"]);
+  it("lists dated images newest first, optionally for one tooth", () => {
+    expect(imagingRecords(RECORDS).map((r) => r.id)).toEqual(["xray-after", "xray-before", "front"]);
+    expect(imagingRecords(RECORDS, "31").map((r) => r.id)).toEqual(["xray-after", "xray-before"]);
   });
 
   it("lists the teeth in number order", () => {
@@ -128,6 +129,14 @@ describe("groupRecords", () => {
   it("filters by category and puts undated last", () => {
     const [group] = groupRecords(RECORDS, "", "imaging");
     expect(group.records.map((r) => r.id)).toEqual(["xray-after", "xray-before", "front", "undated-image"]);
+  });
+});
+
+describe("keyRecords", () => {
+  it("keeps the overview's order and skips ones that aren't loaded", () => {
+    const data = records({ records: RECORDS });
+    data.overview.key_records = ["claim", "gone", "report"];
+    expect(keyRecords(data).map((r) => r.id)).toEqual(["claim", "report"]);
   });
 });
 
@@ -178,11 +187,11 @@ describe("tooth chart", () => {
     ],
   });
 
-  it("gathers one tooth's history, oldest first", () => {
+  it("gathers one tooth's history, newest first", () => {
     const history = toothHistory(data, "31");
     expect(history.statuses.map((s) => s.status)).toEqual(["Crown"]);
-    expect(history.visits.map((v) => v.date)).toEqual(["2025-09-29", "2026-02-16"]);
-    expect(history.images.map((r) => r.id)).toEqual(["x1", "x2"]);
+    expect(history.visits.map((v) => v.date)).toEqual(["2026-02-16", "2025-09-29"]);
+    expect(history.images.map((r) => r.id)).toEqual(["x2", "x1"]);
     expect(history.files.map((r) => r.id)).toEqual(["plan"]);
   });
 

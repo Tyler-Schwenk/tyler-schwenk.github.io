@@ -86,12 +86,16 @@ export interface DentalToothStatus {
 
 /** the snapshot at the top, written for a dentist taking the patient on. */
 export interface DentalOverview {
+  /** why he's seeing this dentist, so the office can book the right one. */
+  reason: string | null;
   summary: string;
   alerts: string[];
   good_to_know: string[];
   open_items: string[];
   key_dates: DentalKeyDate[];
   not_included: string[];
+  /** ids of the few files worth opening first. */
+  key_records: string[];
 }
 
 /** everything on the page. */

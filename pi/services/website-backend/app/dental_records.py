@@ -7,6 +7,7 @@ from the laptop by pi/scripts/sync_dental.py. Nothing here writes to that folder
 See pi/docs/services/dental-records.md.
 """
 
+import datetime as dt
 import json
 import logging
 import mimetypes
@@ -96,8 +97,8 @@ def media_type(path: Path) -> str:
 
 def summary_text(manifest: DentalManifest) -> str:
     """
-    The manifest as plain text: who, the snapshot (alerts, key dates, current teeth, open
-    items), the timeline and an index of the files.
+    The manifest as plain text: who, why he's coming in, the snapshot (alerts, key dates,
+    current teeth, open items), the timeline and an index of the files, newest first.
     Goes in the zip as README.txt, so the download makes sense without the website.
 
     Args:
@@ -112,6 +113,8 @@ def summary_text(manifest: DentalManifest) -> str:
         lines.append(f"Date of birth: {manifest.patient.dob.isoformat()}")
     overview = manifest.overview
     lines += [f"Summary updated: {manifest.updated.isoformat()}", ""]
+    if overview.reason:
+        lines += ["WHY HE'S COMING IN", overview.reason, ""]
     lines += _bullet_section("ALERTS", overview.alerts)
     lines += _bullet_section("KEY DATES", [_key_date_line(key_date) for key_date in overview.key_dates])
     lines += _bullet_section("CURRENT TEETH", [_tooth_status_line(status) for status in manifest.tooth_status])
@@ -126,8 +129,8 @@ def summary_text(manifest: DentalManifest) -> str:
         lines.append(f"- {provider.name} ({provider.role}){': ' + contact if contact else ''}")
     lines.append("")
 
-    lines.append("TIMELINE")
-    for visit in sorted(manifest.visits, key=lambda visit: visit.date):
+    lines.append("TIMELINE (newest first)")
+    for visit in sorted(manifest.visits, key=lambda visit: visit.date, reverse=True):
         teeth = f" [teeth {', '.join(visit.teeth)}]" if visit.teeth else ""
         lines.append(f"{visit.date.isoformat()}  {visit.title}{teeth} -- {providers[visit.provider].name}")
         lines.append(f"    {visit.summary}")
@@ -136,8 +139,8 @@ def summary_text(manifest: DentalManifest) -> str:
             lines += [f"      {note_line}" for note_line in visit.clinical_notes.splitlines()]
     lines.append("")
 
-    lines.append(f"FILES (in the {ZIP_FILES_FOLDER}/ folder)")
-    for record in manifest.records:
+    lines.append(f"FILES (in the {ZIP_FILES_FOLDER}/ folder, newest first)")
+    for record in sorted(manifest.records, key=lambda record: record.date or dt.date.min, reverse=True):
         when = record.date.isoformat() if record.date else "undated"
         lines.append(f"- {when}  {record.title}: {Path(record.file).name}")
     return "\n".join(lines) + "\n"

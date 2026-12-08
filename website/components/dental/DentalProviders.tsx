@@ -1,7 +1,7 @@
 "use client";
 
 import type { DentalProvider, DentalRecords } from "@/app/dental/dentalApi";
-import { telHref } from "@/app/dental/dentalFormat";
+import { newestVisitsFirst, telHref } from "@/app/dental/dentalFormat";
 import { VisitCard } from "./DentalTimeline";
 import { RecordRow, Section } from "./DentalUi";
 
@@ -18,7 +18,7 @@ export default function DentalProviders({ data }: { data: DentalRecords }) {
   return (
     <div className="flex flex-col gap-6">
       {data.providers.map((provider) => {
-        const visits = data.visits.filter((visit) => visit.provider === provider.id).sort((a, b) => (a.date < b.date ? -1 : 1));
+        const visits = newestVisitsFirst(data.visits.filter((visit) => visit.provider === provider.id));
         const otherFiles = data.records.filter((record) => record.provider === provider.id && !onVisits.has(record.id));
         return (
           <Section key={provider.id}>

@@ -88,13 +88,13 @@ export interface TimelineFilter {
   kinds: DentalVisitKind[];
   /** also put each x-ray and photo on the timeline as its own row. */
   showImaging: boolean;
-  /** newest first instead of oldest first. */
-  newestFirst: boolean;
+  /** oldest first instead of newest first. */
+  oldestFirst: boolean;
 }
 
 /**
- * the timeline: visits (filtered by kind) and, if asked, every dated image, in date order.
- * on the same day, the visit comes before its images.
+ * the timeline: visits (filtered by kind) and, if asked, every dated image, newest first
+ * unless asked otherwise. on the same day, the visit comes before its images either way.
  *
  * @param {DentalVisit[]} visits - every visit.
  * @param {DentalRecord[]} records - every record; only dated imaging is used.
@@ -109,25 +109,16 @@ export function buildTimeline(visits: DentalVisit[], records: DentalRecord[], fi
       entries.push({ type: "image", date: record.date as string, record });
     }
   }
-  const sorted = entries.sort(compareEntries);
-  return filter.newestFirst ? sorted.reverse() : sorted;
+  const direction = filter.oldestFirst ? 1 : -1;
+  return entries.sort((a, b) => {
+    if (a.date !== b.date) return (a.date < b.date ? -1 : 1) * direction;
+    if (a.type === b.type) return 0;
+    return a.type === "visit" ? -1 : 1;
+  });
 }
 
 /**
- * orders timeline rows by date, visits before images on the same day.
- *
- * @param {TimelineEntry} a - one row.
- * @param {TimelineEntry} b - another.
- * @returns {number} negative if a goes first.
- */
-function compareEntries(a: TimelineEntry, b: TimelineEntry): number {
-  if (a.date !== b.date) return a.date < b.date ? -1 : 1;
-  if (a.type === b.type) return 0;
-  return a.type === "visit" ? -1 : 1;
-}
-
-/**
- * the dated x-rays and photos, oldest first.
+ * the dated x-rays and photos, newest first.
  *
  * @param {DentalRecord[]} records - every record.
  * @param {string | null} [tooth] - only ones showing this tooth; null for all.
@@ -137,7 +128,7 @@ export function imagingRecords(records: DentalRecord[], tooth: string | null = n
   return records
     .filter((record) => record.category === "imaging" && record.date !== null)
     .filter((record) => tooth === null || record.teeth.includes(tooth))
-    .sort((a, b) => ((a.date as string) < (b.date as string) ? -1 : 1));
+    .sort(newestFirst);
 }
 
 /**
@@ -164,9 +155,9 @@ export const LOWER_TEETH: string[] = Array.from({ length: ADULT_TEETH_PER_ARCH }
 export interface ToothHistory {
   /** where it stands now. */
   statuses: DentalToothStatus[];
-  /** visits that involved it, oldest first. */
+  /** visits that involved it, newest first. */
   visits: DentalVisit[];
-  /** x-rays and photos that show it, oldest first. */
+  /** x-rays and photos that show it, newest first. */
   images: DentalRecord[];
   /** any other file about it (reports, plans), newest first. */
   files: DentalRecord[];
@@ -182,10 +173,31 @@ export interface ToothHistory {
 export function toothHistory(data: DentalRecords, tooth: string): ToothHistory {
   return {
     statuses: data.tooth_status.filter((status) => status.teeth.includes(tooth)),
-    visits: data.visits.filter((visit) => visit.teeth.includes(tooth)).sort((a, b) => (a.date < b.date ? -1 : 1)),
+    visits: newestVisitsFirst(data.visits.filter((visit) => visit.teeth.includes(tooth))),
     images: imagingRecords(data.records, tooth),
     files: data.records.filter((record) => record.category !== "imaging" && record.teeth.includes(tooth)).sort(newestFirst),
   };
+}
+
+/**
+ * visits newest first, as a copy.
+ *
+ * @param {DentalVisit[]} visits - the visits.
+ * @returns {DentalVisit[]} sorted newest first.
+ */
+export function newestVisitsFirst(visits: DentalVisit[]): DentalVisit[] {
+  return [...visits].sort((a, b) => (a.date > b.date ? -1 : a.date < b.date ? 1 : 0));
+}
+
+/**
+ * the overview's key files, in the order it lists them. ones a share link can't see aren't there.
+ *
+ * @param {DentalRecords} data - the records.
+ * @returns {DentalRecord[]} the key files.
+ */
+export function keyRecords(data: DentalRecords): DentalRecord[] {
+  const byId = new Map(data.records.map((record) => [record.id, record]));
+  return data.overview.key_records.map((id) => byId.get(id)).filter((record): record is DentalRecord => record !== undefined);
 }
 
 /**
