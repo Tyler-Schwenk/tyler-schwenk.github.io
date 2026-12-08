@@ -1,7 +1,7 @@
 /*
  * riso zine theme for /events and the plain event pages (anything without its own
  * route, so not disco or techno). two inks, pink and blue, printed on cream paper:
- * misregistered headlines, halftone duotone photos taped down, stamps and scribbles.
+ * misregistered headlines, halftone duotone photos taped down and scribbles.
  * everything is scoped under .zine since this file stays loaded after client nav.
  * see website/docs/EVENTS.md.
  */
@@ -75,17 +75,6 @@
 
 .zine-tape { position: absolute; width: 96px; height: 26px; background: var(--zine-tape); box-shadow: 0 1px 2px #0002; z-index: 2; }
 
-/* rubber stamp */
-.zine-stamp {
-  position: absolute; width: 150px; height: 150px; border-radius: 50%; z-index: 3; pointer-events: none;
-  border: 5px solid var(--zine-pink); color: var(--zine-pink); mix-blend-mode: multiply;
-  display: grid; place-items: center; text-align: center; transform: rotate(14deg);
-  font: 400 26px/.95 var(--zine-font-display); text-transform: uppercase;
-}
-.zine-stamp::before { content: ""; position: absolute; inset: 6px; border-radius: 50%; border: 2px dashed currentColor; }
-.zine-stamp small { display: block; font: 700 11px var(--zine-font-mono); letter-spacing: .12em; margin-bottom: 2px; text-transform: lowercase; }
-.zine-stamp.blue { border-color: var(--zine-blue); color: var(--zine-blue); transform: rotate(-8deg); opacity: .75; }
-
 /* section headers */
 .zine-section { margin-top: 74px; }
 .zine-sechead {
@@ -143,7 +132,6 @@
 .zine-photo:hover { transform: rotate(-.6deg); }
 .zine-photo img { display: block; width: 100%; height: auto; }
 .zine-photo .zine-tape { top: -12px; left: 40%; transform: rotate(3deg); }
-.zine-photo .zine-stamp { right: -26px; top: 26px; }
 .zine-cap { position: absolute; left: 16px; bottom: 12px; font: 26px/1.2 var(--zine-font-hand); color: var(--zine-ink); }
 
 .zine-facts { display: grid; grid-template-columns: 1fr 1fr; border: 2px solid var(--zine-ink); background: var(--zine-paper-raised); }
@@ -220,7 +208,6 @@
   .zine-card:nth-child(3n+2) { transform: rotate(1.2deg); }
   .zine-note { left: -8px; }
   .zine-spread, .zine-spread.solo { grid-template-columns: minmax(0, 1fr); gap: 40px; margin-top: 30px; }
-  .zine-photo .zine-stamp { width: 112px; height: 112px; font-size: 20px; right: -8px; top: -20px; }
   .zine-facts { grid-template-columns: 1fr; }
   .zine-facts div + div { border-left: 0; border-top: 2px solid var(--zine-ink); }
   .zine-btn { font-size: 17px; }

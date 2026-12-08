@@ -34,7 +34,7 @@ export default function EventsPage() {
           <div className="zine-top">
             <span>tyler&apos;s house &middot; events</span>
             <span className="zine-top-extra">
-              {upcomingEvents.length} coming up &middot; {pastEvents.length} already happened &middot; free, take one
+              {upcomingEvents.length} coming up &middot; {pastEvents.length} already happened &middot; free
             </span>
           </div>
           <ZineHeadline lines={HEADLINE_LINES} />

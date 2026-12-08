@@ -9,15 +9,14 @@ const FLIER_IMAGE_WIDTH_PX = 1200;
 const FLIER_IMAGE_HEIGHT_PX = 1600;
 
 /**
- * an event's flier taped down like a photo in the zine, with a rubber stamp on the
- * corner. tapping it opens the flier full screen; escape or tapping outside closes it.
+ * an event's flier taped down like a photo in the zine. tapping it opens the flier
+ * full screen; escape or tapping outside closes it.
  *
  * @param {object} props - component props.
  * @param {EventFlier} props.flier - the flier image.
- * @param {boolean} props.past - whether the event already happened, which picks the stamp.
  * @returns {JSX.Element} the taped flier, plus the full screen view while it's open.
  */
-export default function ZineFlier({ flier, past }: { flier: EventFlier; past: boolean }) {
+export default function ZineFlier({ flier }: { flier: EventFlier }) {
   const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
@@ -46,21 +45,6 @@ export default function ZineFlier({ flier, past }: { flier: EventFlier; past: bo
           priority
         />
         <span className="zine-cap">tap for the full flier</span>
-        {past ? (
-          <span className="zine-stamp blue">
-            <span>
-              <small>thanks!</small>
-              Been &amp;<br />gone
-            </span>
-          </span>
-        ) : (
-          <span className="zine-stamp">
-            <span>
-              <small>come thru</small>
-              See you<br />there
-            </span>
-          </span>
-        )}
       </button>
 
       {isOpen && (

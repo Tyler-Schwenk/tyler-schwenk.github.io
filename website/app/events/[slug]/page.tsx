@@ -81,7 +81,7 @@ export default async function EventDetailPage({
         <div className="zine-wrap">
           <div className="zine-top">
             <Link href="/events">&larr; all events</Link>
-            <span className="zine-top-extra">{past ? "already happened" : "coming up"} &middot; free, take one</span>
+            <span className="zine-top-extra">{past ? "already happened" : "coming up"} &middot; free</span>
           </div>
           <ZineHeadline lines={[event.title]} small />
           {event.summary && (
@@ -91,7 +91,7 @@ export default async function EventDetailPage({
           )}
 
           <section className={`zine-spread${event.flierImage ? "" : " solo"}`}>
-            {event.flierImage && <ZineFlier flier={event.flierImage} past={past} />}
+            {event.flierImage && <ZineFlier flier={event.flierImage} />}
             <div>
               <EventFacts event={event} />
               <EventSchedule event={event} />

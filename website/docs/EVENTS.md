@@ -31,4 +31,4 @@ Styles are in `app/events/zine.css`, imported by both zine pages and scoped unde
 - Fonts (loaded in `app/layout.tsx`): Bowlby One for headlines and buttons (`--font-zine-display`), Courier Prime for body text (`--font-zine-mono`), Gochi Hand for handwritten notes and card titles (`--font-zine-hand`).
 - Headline: `components/events/ZineHeadline.tsx`. The pink text gets reprinted in blue a few px off by `::after`, from the text in `data-t`.
 - Cards: white photo-print cards, each a little rotated, with tape on top. Photos are halftone duotones (grayscale screened onto pink or blue, alternating per card). Hovering a card brings back the real colors.
-- Detail page: the flier (`components/events/ZineFlier.tsx`) taped on the left with a stamp, and the when/where box, plan, rundown, link tags and RSVP button on the right. Without a flier it's one column.
+- Detail page: the flier (`components/events/ZineFlier.tsx`) taped on the left, and the when/where box, plan, rundown, link tags and RSVP button on the right. Without a flier it's one column.
