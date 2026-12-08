@@ -1,5 +1,7 @@
 """Video model."""
 
+from pathlib import Path
+
 from app.database import Base
 from sqlalchemy import (
     Boolean,
@@ -10,6 +12,8 @@ from sqlalchemy import (
     Text,
 )
 from sqlalchemy.sql import func
+
+PUBLIC_CUT_SUFFIX = "-public"
 
 
 class Video(Base):
@@ -48,3 +52,13 @@ class Video(Base):
     is_public = Column(Boolean, default=True, nullable=False)
     slug = Column(String(200), unique=True, nullable=False, index=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    @property
+    def public_cut_path(self) -> Path:
+        """where an edited cut for logged-out viewers goes, e.g. bugs-public.mp4 next to bugs.mp4."""
+        path = Path(self.file_path)
+        return path.with_name(f"{path.stem}{PUBLIC_CUT_SUFFIX}{path.suffix}")
+
+    @property
+    def has_public_cut(self) -> bool:
+        return self.public_cut_path.exists()

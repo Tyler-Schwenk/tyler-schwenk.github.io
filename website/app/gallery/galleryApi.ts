@@ -37,6 +37,8 @@ export interface ApiVideo {
   title: string;
   description: string | null;
   slug: string;
+  /** logged-out viewers get an edited cut; logins get the full video by sending their token */
+  has_public_cut: boolean;
   created_at: string;
 }
 

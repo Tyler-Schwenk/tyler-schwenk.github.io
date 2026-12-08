@@ -46,7 +46,7 @@ type GalleryEntry = {
   title: string;
   description: string;
   coverImage: string;
-  media: Array<{ src: string; thumbSrc?: string; alt: string; type: "image" | "video" }>;
+  media: Array<{ src: string; thumbSrc?: string; alt: string; type: "image" | "video"; fullForLogins?: boolean }>;
   externalUrl?: string;
   externalLinkText?: string;
 };
@@ -168,7 +168,14 @@ export default async function GalleryPage() {
           title: video.title,
           description: video.description ?? "",
           coverImage: videoThumbnailUrl(video.id),
-          media: [{ src: videoStreamUrl(video.id), alt: video.title, type: "video" as const }],
+          media: [
+            {
+              src: videoStreamUrl(video.id),
+              alt: video.title,
+              type: "video" as const,
+              fullForLogins: video.has_public_cut,
+            },
+          ],
         },
       ])
   );

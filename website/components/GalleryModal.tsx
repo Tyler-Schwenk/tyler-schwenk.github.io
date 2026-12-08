@@ -2,6 +2,13 @@
 
 import Image from "next/image";
 import { useEffect, useState } from "react";
+import { ADMIN_TOKEN_STORAGE_KEY } from "@/app/admin/adminApi";
+import { KILN_TOKEN_KEY } from "@/app/kiln/kilnJournalApi";
+import { ADMIN_TOKEN_STORAGE_KEY as KITCHEN_TOKEN_STORAGE_KEY } from "@/components/kitchen/types";
+import { GUEST_TOKEN_STORAGE_KEY } from "@/components/opium-den/GuestBooth";
+import { useAnyLoginToken } from "@/lib/useAdminAuth";
+
+const LOGIN_TOKEN_KEYS = [ADMIN_TOKEN_STORAGE_KEY, KITCHEN_TOKEN_STORAGE_KEY, KILN_TOKEN_KEY, GUEST_TOKEN_STORAGE_KEY];
 
 interface MediaItem {
   src: string;
@@ -9,6 +16,8 @@ interface MediaItem {
   thumbSrc?: string;
   alt: string;
   type: "image" | "video";
+  /** the backend has a cut of this video for logged-out viewers; send a login token to get the full one */
+  fullForLogins?: boolean;
 }
 
 interface Gallery {
@@ -27,6 +36,10 @@ interface GalleryModalProps {
 export default function GalleryModal({ galleries }: GalleryModalProps) {
   const [selectedGallery, setSelectedGallery] = useState<string | null>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
+  const loginToken = useAnyLoginToken(LOGIN_TOKEN_KEYS);
+
+  const mediaSrc = (item: MediaItem) =>
+    item.fullForLogins && loginToken ? `${item.src}?token=${loginToken}` : item.src;
 
   const openGallery = (galleryKey: string) => {
     setSelectedGallery(galleryKey);
@@ -159,7 +172,7 @@ export default function GalleryModal({ galleries }: GalleryModalProps) {
                   ) : (
                     <video
                       className="w-full h-full object-contain"
-                      src={currentGallery.media[currentIndex].src}
+                      src={mediaSrc(currentGallery.media[currentIndex])}
                       controls
                       playsInline
                       preload="metadata"
@@ -248,7 +261,7 @@ export default function GalleryModal({ galleries }: GalleryModalProps) {
                           ) : (
                             <video
                               className="w-full h-full object-cover"
-                              src={item.src}
+                              src={mediaSrc(item)}
                               muted
                               playsInline
                               preload="metadata"

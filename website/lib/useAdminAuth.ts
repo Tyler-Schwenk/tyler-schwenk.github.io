@@ -15,7 +15,7 @@ const TOO_MANY_REQUESTS_STATUS = 429;
  * @param {string} token - The stored JWT.
  * @returns {boolean} True if the token is expired or unreadable; false if it's still valid.
  */
-function isTokenExpired(token: string): boolean {
+export function isTokenExpired(token: string): boolean {
   try {
     const payloadB64 = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
     const payload = JSON.parse(window.atob(payloadB64));
@@ -81,6 +81,28 @@ export async function requestLoginToken(
     return { error, status: res.status };
   }
   return { token: data.access_token };
+}
+
+/**
+ * The first live token stored under any of these keys, read after mount like useAdminAuth.
+ *
+ * @param {string[]} storageKeys - localStorage keys logins keep their tokens under.
+ * @returns {string | null} A token, or null when none of those logins is live.
+ */
+export function useAnyLoginToken(storageKeys: string[]): string | null {
+  const [token, setToken] = useState<string | null>(null);
+  const keys = storageKeys.join(" ");
+
+  useEffect(() => {
+    const live = keys
+      .split(" ")
+      .map((key) => window.localStorage.getItem(key))
+      .find((stored) => stored !== null && !isTokenExpired(stored));
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setToken(live ?? null);
+  }, [keys]);
+
+  return token;
 }
 
 /** the admin login (pi/services/website-backend/app/routers/auth.py). */

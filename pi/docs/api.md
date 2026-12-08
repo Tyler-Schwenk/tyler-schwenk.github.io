@@ -185,6 +185,14 @@ be in the container. `GET /videos/{id}/stream` supports `Range` (`206`) so brows
 A video that's private or missing is `404` on the metadata, stream and thumbnail endpoints
 unless the admin token is sent, see Auth model.
 
+A video can have a public cut: an edited copy saved next to it as `<slug>-public.<ext>`
+(say `bugs-public.mp4` beside `bugs.mp4`), made by hand with ffmpeg on the Pi. Its metadata
+then has `has_public_cut: true`. The stream sends the cut to anyone logged out and the full
+file to any live login (admin, kiln editor, approved dj), which `<video>` tags pass as
+`?token=<jwt>` since they can't send headers. A bad or expired token gets the cut. The
+thumbnail and metadata (`duration` included) are the full video's. Deleting the video
+deletes its cut too. `bugs` has one, with the smoking at 5:11-5:30 taken out.
+
 ## In-memory state
 
 Display control, presence and monitor keep their state in memory only. They rely on uvicorn

@@ -38,6 +38,7 @@ class VideoRead(VideoBase):
     duration: int | None = None
     file_size: int | None = None
     mime_type: str | None = None
+    has_public_cut: bool = False
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)

@@ -7,6 +7,10 @@ video content with support for range requests (seeking).
 Private videos (is_public false) only show up for the admin in the list and when read by
 id or slug. The stream and thumbnail 404 for private videos too (a <video> or <img> tag
 can't send the admin token, so the admin previews a private one through the admin page).
+
+A video can have a public cut: an edited copy saved next to it as <slug>-public.<ext>.
+The stream sends that to logged-out viewers and the full one to anyone logged in, who
+pass their token as ?token= since a <video> tag can't send headers.
 """
 
 import json
@@ -16,12 +20,22 @@ from pathlib import Path
 
 from app.config import settings
 from app.database import get_db
-from app.dependencies import is_admin, require_admin
+from app.dependencies import is_admin, is_logged_in, require_admin
 from app.file_streaming import ranged_file_response
 from app.image_utils import save_upload_file
 from app.models import Video
 from app.schemas import VideoRead, VideoUpdate
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Query,
+    Request,
+    UploadFile,
+    status,
+)
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
@@ -335,9 +349,9 @@ def delete_video(
     if not db_video:
         raise HTTPException(status_code=404, detail="Video not found")
     
-    video_path = Path(db_video.file_path)
-    if video_path.exists():
-        video_path.unlink()
+    for video_path in (Path(db_video.file_path), db_video.public_cut_path):
+        if video_path.exists():
+            video_path.unlink()
     
     if db_video.thumbnail_path:
         thumbnail_path = Path(db_video.thumbnail_path)
@@ -352,6 +366,7 @@ def delete_video(
 def stream_video(
     video_id: int,
     request: Request,
+    token: str | None = Query(None),
     db: Session = Depends(get_db),
     admin: bool = Depends(is_admin),
 ):
@@ -364,6 +379,7 @@ def stream_video(
     Args:
         video_id: Video ID
         request: Incoming HTTP request (needed to read Range header)
+        token: A login token, so logged-in viewers get the full video over its public cut.
         db: Database session
         admin: Whether the admin's asking (private videos 404 for everyone else)
 
@@ -373,6 +389,8 @@ def stream_video(
     video = visible_video(db.query(Video).filter(Video.id == video_id).first(), admin)
 
     video_path = Path(video.file_path)
+    if video.has_public_cut and not (admin or is_logged_in(db, token)):
+        video_path = video.public_cut_path
     if not video_path.exists():
         raise HTTPException(status_code=404, detail="Video file not found")
 

@@ -35,7 +35,7 @@ import GuestProfileCard from "./GuestProfileCard";
 import GuestSetup from "./GuestSetup";
 
 // its own key, so a dj login and the admin login on one browser don't trip over each other
-const GUEST_TOKEN_STORAGE_KEY = "djGuestToken";
+export const GUEST_TOKEN_STORAGE_KEY = "djGuestToken";
 // often enough to spot going on air without sitting on refresh
 const STATUS_POLL_INTERVAL_MS = 10000;
 const EXPIRED_NOTICE = "Your login ran out. Log in again to get back to your booth.";

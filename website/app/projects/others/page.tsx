@@ -192,14 +192,15 @@ export default function Others() {
                   Read her story here.
                 </a>
               </p>
-              <p className="text-slate-300 leading-relaxed">
-                Hey Mariana, below is the report for the campaign contributions.
-              </p>
+              
               <p className="text-slate-300 leading-relaxed">
                 &ldquo;Airbnb&rdquo; never appears by name as a donor or payee in these campaign finance records. Instead, their presence shows up indirectly through California Strategies LLC, the lobbying and public affairs firm that represents Airbnb in San Diego.
               </p>
               <p className="text-slate-300 leading-relaxed">
                 Three people listed as California Strategies employees — Craig Benedetto, Marshall Anderson, and Ben Haddad — show up repeatedly making personal contributions to San Diego City Council and City Attorney candidates. Under California campaign finance law, individuals can give directly; the firm itself cannot. So the lobbyists give personally, and their employer affiliation is what ties them back to Airbnb.
+              </p>
+              <p className="text-slate-300 leading-relaxed">
+                I helped Mariana locate their lobbying activities in the City's records via this report on campaign contributions.
               </p>
               <a
                 href="/airbnb-report.html"

@@ -204,6 +204,30 @@ def is_admin(
     return payload.get("scope") is None
 
 
+def is_logged_in(db: Session, token: str | None) -> bool:
+    """
+    Says whether a token belongs to anyone who can log in to the site: the admin, a kiln
+    editor or an approved dj. A bad, expired or turned off login counts as logged out.
+
+    Args:
+        db: Database session, for the kiln and dj lookups.
+        token: The raw JWT, if one was sent.
+
+    Returns:
+        bool: True for a valid login.
+    """
+    if token is None:
+        return False
+    try:
+        payload = decode_token(token)
+        if payload.get("scope") == DJ_GUEST_SCOPE:
+            _active_guest(db, payload)
+            return True
+    except HTTPException:
+        return False
+    return _can_edit_kiln(db, payload)
+
+
 def is_kiln_editor(
     credentials: HTTPAuthorizationCredentials | None = Depends(optional_bearer_scheme),
     db: Session = Depends(get_db),

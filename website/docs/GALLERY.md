@@ -79,7 +79,7 @@ Client component rendering gallery cards and a full-screen modal viewer.
     title: string;
     description: string;
     coverImage: string;
-    media: Array<{ src: string; thumbSrc?: string; alt: string; type: "image" | "video" }>;
+    media: Array<{ src: string; thumbSrc?: string; alt: string; type: "image" | "video"; fullForLogins?: boolean }>;
     externalUrl?: string;
     externalLinkText?: string;
   }>;
@@ -87,6 +87,8 @@ Client component rendering gallery cards and a full-screen modal viewer.
 ```
 
 Features: card grid, full-screen modal, keyboard nav (Escape/arrows), image preloading, video support, external-link overlay.
+
+A video item with `fullForLogins` (set from the backend's `has_public_cut`) gets `?token=<jwt>` added to its stream url when this browser has any live login stored (admin, kitchen, kiln or dj token), so logged-in viewers get the full video and everyone else the edited public cut. See the Videos section of `pi/docs/api.md`.
 
 `src` is the full-res photo shown in the main viewer; `thumbSrc` is the Pi thumbnail used in the bottom strip (falls back to `src` if missing). Always set `thumbSrc` for Pi photos -- the strip is 80px tiles, so loading originals there wastes megabytes.
 

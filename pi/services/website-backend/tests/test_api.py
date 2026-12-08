@@ -8,7 +8,9 @@ from pathlib import Path
 import pytest
 from app.config import settings
 from app.database import SessionLocal
+from app.dependencies import KILN_EDITOR_SCOPE, kiln_editor_subject
 from app.models import Video
+from app.routers.auth import create_access_token
 
 from tests.conftest import NO_BEARER_TOKEN_STATUSES, TEST_ADMIN_EMAIL
 
@@ -186,3 +188,29 @@ def test_private_video_files_are_served_to_the_admin(client, admin_headers, tmp_
 def test_public_video_files_are_served_to_anyone(client, tmp_path, suffix):
     video_id = _add_video(tmp_path, is_public=True)
     assert client.get(f"/videos/{video_id}/{suffix}").status_code == 200
+
+
+def _add_public_cut(tmp_path: Path) -> None:
+    (tmp_path / "clip-public.mp4").write_bytes(b"the public cut")
+
+
+def test_public_cut_is_streamed_to_logged_out_viewers(client, tmp_path):
+    video_id = _add_video(tmp_path, is_public=True)
+    _add_public_cut(tmp_path)
+    assert client.get(f"/videos/{video_id}/stream").content == b"the public cut"
+    assert client.get(f"/videos/{video_id}/stream?token=not-a-jwt").content == b"the public cut"
+    assert client.get(f"/videos/{video_id}").json()["has_public_cut"] is True
+
+
+def test_full_video_is_streamed_to_a_login_token_in_the_query(client, admin_headers, tmp_path):
+    video_id = _add_video(tmp_path, is_public=True)
+    _add_public_cut(tmp_path)
+    token = admin_headers["Authorization"].removeprefix("Bearer ")
+    assert client.get(f"/videos/{video_id}/stream?token={token}").content == b"not really a video"
+
+
+def test_removed_kiln_login_gets_the_public_cut(client, tmp_path):
+    video_id = _add_video(tmp_path, is_public=True)
+    _add_public_cut(tmp_path)
+    token = create_access_token(kiln_editor_subject("gone"), scope=KILN_EDITOR_SCOPE)
+    assert client.get(f"/videos/{video_id}/stream?token={token}").content == b"the public cut"
