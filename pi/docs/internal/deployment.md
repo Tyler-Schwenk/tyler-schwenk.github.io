@@ -59,7 +59,7 @@ To deploy a service:
 4. Navigate to the service directory
 5. Run docker compose
 
-For day-to-day updates, `pi/scripts/deploy.sh` does steps 3 to 5 for you: it pulls main and rebuilds or restarts only the services that changed since their last deploy. Name services to force them (`pi/scripts/deploy.sh website-backend`).
+For day-to-day updates, `pi/scripts/deploy.sh` does steps 3 to 5 for you: it pulls main and rebuilds or restarts only the services that changed since their last deploy. Name services to force them (`pi/scripts/deploy.sh website-backend`). From your own machine, `pi/scripts/deploy-remote.sh [service...]` runs it over Tailscale, after backing up the database, then smoke tests the API (see [docs/development.md](../../../docs/development.md)).
 
 Example:
 ```bash

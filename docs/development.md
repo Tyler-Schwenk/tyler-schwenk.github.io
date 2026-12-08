@@ -1,6 +1,6 @@
 # Development workflow
 
-Machine addresses and SSH commands live in [CLAUDE.md](../CLAUDE.md) (Infrastructure section).
+Machine addresses and SSH commands live in [CLAUDE.md](../CLAUDE.md) (Machines section).
 
 ## Frontend deploy
 
