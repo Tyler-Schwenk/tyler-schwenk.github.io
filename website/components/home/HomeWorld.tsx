@@ -305,27 +305,25 @@ function WorldObjectBody({
 
   return (
     <>
-      {!obj.floating && !obj.noShadow && iconSrc && (
+      {!obj.noShadow && iconSrc && (
         <span className="absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2 w-3/4 aspect-[4/1] rounded-[50%] bg-black/25 pointer-events-none" />
       )}
 
       {/* relative so the live notes ride along when the sprite lifts */}
       <span className="world-lift relative block">
-        <span className={`block ${obj.floating ? "world-float" : ""}`}>
-          {iconSrc ? (
-            <Image
-              src={iconSrc}
-              alt=""
-              width={SPRITE_SOURCE_PX}
-              height={SPRITE_SOURCE_PX}
-              draggable={false}
-              className="world-sprite pixelated block w-full h-auto select-none"
-              style={{ transform: `translateY(${footPad}%)` }}
-            />
-          ) : (
-            <span className="world-hotspot block aspect-square border-2 border-dashed border-transparent" />
-          )}
-        </span>
+        {iconSrc ? (
+          <Image
+            src={iconSrc}
+            alt=""
+            width={SPRITE_SOURCE_PX}
+            height={SPRITE_SOURCE_PX}
+            draggable={false}
+            className="world-sprite pixelated block w-full h-auto select-none"
+            style={{ transform: `translateY(${footPad}%)` }}
+          />
+        ) : (
+          <span className="world-hotspot block aspect-square border-2 border-dashed border-transparent" />
+        )}
         {notes && <LiveNotes />}
       </span>
 

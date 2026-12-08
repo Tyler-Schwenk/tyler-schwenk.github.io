@@ -2,7 +2,7 @@
 
 The home page (`/`) is a small pixel-art world. Every section of the site is an 8-bit
 object sitting somewhere in the scene -- the frog on a lily pad in the pond, the stove in the
-kitchen, the bookshelf inside the cutaway house -- and clicking one goes to that section.
+kitchen, the picture frame on the cutaway house's wall -- and clicking one goes to that section.
 A "LIST VIEW" button under the world swaps to the classic scrollable MAIN MENU list, which
 shows the same objects.
 
@@ -20,8 +20,8 @@ There are two scenes, each composed for its screen:
 | `components/home/worldObjects.ts` | Every clickable object: label, link, sprite, size, and a placement per layout. Also the "I'm feeling lucky" route list |
 | `components/home/HomeWorld.tsx` | Renders the world: backdrop, depth-scaled sprites, hover/tap behavior, per-layout depth tuning |
 | `components/home/MainMenuList.tsx` | The list view, built from `MENU_ENTRIES` (`WORLD_OBJECTS` plus `LIST_ONLY_ENTRIES`) |
-| `components/home/world.generated.json` | Generated. Layout sizes, horizons, backdrop urls, roof footprints, sprite foot pads |
-| `app/globals.css` (`.world-*` rules) | Layout switching, hover lift, yellow pixel outline, name tags, floating bob |
+| `components/home/world.generated.json` | Generated. Layout sizes, horizons, backdrop urls, house-fixed sprite placements (roof, stove, frame, light), sprite foot pads |
+| `app/globals.css` (`.world-*` rules) | Layout switching, hover lift, yellow pixel outline, name tags |
 | `scripts/generate_home_world.py` | Paints both backdrops and writes the json |
 | `public/images/home/world-desktop.png`, `world-mobile.png` | Generated backdrops |
 
@@ -42,21 +42,40 @@ icons at 112px, except the ones the world draws big (`MAX_EDGE_OVERRIDES_PX`, e.
 480px roof the /solar page uses).
 
 Each scene is composed in its own `render_desktop()` / `render_mobile()` function from
-shared drawing helpers (pond, garden, crate, tripod, signpost, cave, house...). The
+shared drawing helpers (pond, garden, crate, signpost, cave, house...). The
 sprites are not painted in -- the backdrops only contain the set pieces they stand on.
+
+### Clickable vs scenery
+
+Anything clickable is an 8-bit icon sprite; anything painted into the backdrop is scenery.
+The two styles are kept apart on purpose so it's obvious what you can click: icons have a
+dark one-pixel outline, three or four tones per material, and pixels about half a backdrop
+pixel. Backdrop pieces (counter, cabinets, table, crate, signpost) have no outline and use
+backdrop-sized pixels. Sprites the generator draws follow the icon rules (`outlined()` adds
+the outline).
 
 The house is a cutaway room in one-point perspective (`HouseSpec`): the front wall is
 sliced off like a dollhouse so you see the back wall, side walls, plank floor, rug and
 table inside, with plum "cut" faces where the walls are sliced. Along the back wall is a
 kitchen (`HouseSpec.kitchen`): wall cabinets left of the window, a tiled backsplash, and a
-counter run with a sink under the window. The stove sprite stands at the counter's left end
-and the Pi sits on the counter right of the sink, so those objects use the counter's numbers.
+counter run with a sink under the window. The Pi sits on the counter right of the sink, so it
+uses the counter's numbers. Right of the kitchen, the picture frame (gallery) hangs on the
+back wall (`HouseSpec.art`) over the console, and the hanging light (inspiration) dangles
+from under the roof over the table (`HouseSpec.light_x`).
 
-The generator also draws two sprites into `public/images/8bit/`, so rerunning it refreshes
-them: `stove.png` (the kitchen) and `solar-roof.png` (the house roof).
+The generator draws four sprites into `public/images/8bit/`, so rerunning it refreshes
+them: `stove.png` (the kitchen), `frame.png` (the gallery), `light.png` (inspiration:
+`lightbulb.png` flipped on a cord, so edit that to change the bulb) and `solar-roof.png`
+(the house roof).
+
+Sprites fixed to the house -- roof, stove, frame, light -- are placed by the generator,
+which writes each one's `{x, y, widthPx}` into the json per layout (`roof`, `stove`, `art`,
+`light`), and the objects use those numbers directly. So the stove's cooktop always lines up
+with the counter top, the frame fills its wall spot, and the light's cord starts under the
+roof.
 
 The roof isn't painted -- it's the solar sprite (`solar-roof.png`, a low roof with a row of
-panels, drawn at the desktop roof's width so its pixels match the backdrop's). The
+panels, drawn at twice the desktop roof's width so its pixels match the icons'). The
 generator works out where it goes (`HouseSpec.roof_footprint()`: centered on the back wall,
 eaves overhanging it, resting on the wall's cut top) and writes that into the json as each
 layout's `roof`. The solar object uses those numbers directly as its placement, so the roof
@@ -75,16 +94,16 @@ pixels** of that layout -- read coordinates straight off the png in any image ed
   numbers as the generator (e.g. the coffee's `y` is the table top).
 - `size` (optional) -- overrides the object's `size` for that layout only.
 - `scale` (optional) -- pins the depth scale instead of deriving it from `y`. Used for things
-  above the horizon (the lightbulb, the cave hotspot).
+  above the horizon (the radio tower).
 - `widthPx` (optional) -- exact width in backdrop px, skipping depth scaling and `size`. Used
-  for sprites that must fit a painted shape (the roof).
+  for sprites that must fit a painted shape (the roof, stove, frame, light, cave hotspot).
 
 Object-level fields:
 
 - `size` -- multiplier for things that are small or large in real life (a mug vs. a
   bookshelf).
-- `floating` -- bobs in the air with no ground shadow (the lightbulb).
-- `noShadow` -- skips the ground shadow for things not standing on the ground (the roof).
+- `noShadow` -- skips the ground shadow for things not standing on the ground (the roof, the
+  frame, the light).
 - `firingIconSrc` / `liveIconSrc` -- a second sprite to show while the kiln's firing (the
   kiln) or while the DJ stream's on air (the radio tower). `currentIconSrc` picks the sprite
   for both the world and the list view. A pair of sprites should share one canvas size with

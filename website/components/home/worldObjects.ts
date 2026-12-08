@@ -7,8 +7,10 @@ import worldMeta from "./world.generated.json";
  * each object has a placement per layout (desktop landscape, mobile tall
  * scroll) in that layout's backdrop pixels -- read coords straight off
  * public/images/home/world-*.png in any image editor. things standing on a
- * painted prop (grill, crate, table, lily pad...) use the same numbers as
- * scripts/generate_home_world.py, so move both together.
+ * painted prop (crate, table, counter, lily pad...) use the same numbers as
+ * scripts/generate_home_world.py, so move both together. things fixed to the
+ * house (roof, stove, picture frame, light) take their placement straight from
+ * world.generated.json.
  */
 
 /** where an object sits in one layout. */
@@ -19,9 +21,9 @@ export type Placement = {
   y: number;
   /** overrides the object's size for this layout only. */
   size?: number;
-  /** pins the depth scale instead of deriving it from y -- for floaters and hotspots above the horizon. */
+  /** pins the depth scale instead of deriving it from y -- for things above the horizon (the radio tower). */
   scale?: number;
-  /** exact width in backdrop px, skipping depth scaling and size -- for sprites that must fit a painted shape (the roof). */
+  /** exact width in backdrop px, skipping depth scaling and size -- for sprites that must fit a painted shape (the roof, stove, frame, light). */
   widthPx?: number;
 };
 
@@ -49,9 +51,7 @@ export type MenuEntry = {
 export type WorldObject = MenuEntry & {
   /** multiplier on the depth-based size, for things that are small/big in real life. */
   size: number;
-  /** bobs in the air with no ground shadow. */
-  floating?: boolean;
-  /** skips the ground shadow -- for things that aren't standing on the ground (the roof). */
+  /** skips the ground shadow -- for things that aren't standing on the ground (the roof, the picture frame). */
   noShadow?: boolean;
   /** music notes float up off it while the dj stream is on air (the opium den's cave). */
   djNotes?: boolean;
@@ -101,15 +101,16 @@ export const pickLuckyRoute = (): string =>
 export const WORLD_OBJECTS: WorldObject[] = [
   {
     id: "lucky", label: "I'M FEELING LUCKY", lucky: true, iconSrc: "/images/8bit/dice.png", size: 0.25,
-    desktop: { x: 502, y: 311 }, mobile: { x: 158, y: 883, size: 0.3 },
+    desktop: { x: 503, y: 311 }, mobile: { x: 158, y: 883, size: 0.3 },
   },
   {
     id: "events", label: "UPCOMING EVENTS", href: "/events", iconSrc: "/images/8bit/events.png", size: 0.75,
     desktop: { x: 392, y: 146 }, mobile: { x: 280, y: 334 },
   },
   {
-    id: "gallery", label: "GALLERY", href: "/gallery", iconSrc: "/images/8bit/camera.png", size: 0.75,
-    desktop: { x: 44, y: 164 }, mobile: { x: 300, y: 258 },
+    // the picture frame on the house's back wall, over the console
+    id: "gallery", label: "GALLERY", href: "/gallery", iconSrc: "/images/8bit/frame.png", size: 1, noShadow: true,
+    desktop: worldMeta.layouts.desktop.art, mobile: worldMeta.layouts.mobile.art,
   },
   {
     id: "biking", label: "BIKING", href: "/biking", iconSrc: "/images/8bit/bike.png", size: 1.1,
@@ -117,16 +118,16 @@ export const WORLD_OBJECTS: WorldObject[] = [
   },
   {
     // the stove at the left end of the house's painted counter (HouseSpec.kitchen)
-    id: "kitchen", label: "THE KITCHEN", href: "/kitchen", iconSrc: "/images/8bit/stove.png", size: 0.52,
-    desktop: { x: 468, y: 272 }, mobile: { x: 98, y: 824, size: 0.7 },
+    id: "kitchen", label: "THE KITCHEN", href: "/kitchen", iconSrc: "/images/8bit/stove.png", size: 1,
+    desktop: worldMeta.layouts.desktop.stove, mobile: worldMeta.layouts.mobile.stove,
   },
   {
     id: "garden", label: "THE GARDEN", href: "/garden", iconSrc: "/images/8bit/plant.png", size: 0.9,
-    desktop: { x: 140, y: 186 }, mobile: { x: 282, y: 456 },
+    desktop: { x: 116, y: 188 }, mobile: { x: 282, y: 456 },
   },
   {
     id: "sd-workspaces", label: "SD WORKSPACES", href: "/sd-workspaces", iconSrc: "/images/8bit/coffee.png", size: 0.4,
-    desktop: { x: 532, y: 311 }, mobile: { x: 200, y: 883, size: 0.5 },
+    desktop: { x: 527, y: 311 }, mobile: { x: 200, y: 883, size: 0.5 },
   },
   {
     id: "frog", label: "FROG WORK", href: "/projects/ribbit-radar", iconSrc: "/images/8bit/crlf_8bit.png", size: 0.7,
@@ -140,11 +141,13 @@ export const WORLD_OBJECTS: WorldObject[] = [
   {
     id: "kiln", label: "THE KILN", href: "/kiln", iconSrc: "/images/8bit/kiln-idle.png",
     firingIconSrc: "/images/8bit/kiln-firing.png", size: 1,
-    desktop: { x: 372, y: 342, size: 0.85 }, mobile: { x: 292, y: 548, size: 0.9 },
+    // outside the house's left wall on desktop, just above its right corner on mobile
+    desktop: { x: 364, y: 342, size: 0.85 }, mobile: { x: 330, y: 650, size: 0.8 },
   },
   {
+    // against the back wall under the picture frame
     id: "console", label: "THE CONSOLE", href: "/console", iconSrc: "/images/8bit/console.png", size: 0.8,
-    desktop: { x: 444, y: 338, size: 0.7 }, mobile: { x: 70, y: 930, size: 0.9 },
+    desktop: { x: 563, y: 284, size: 0.7 }, mobile: { x: 250, y: 824, size: 0.9 },
   },
   {
     id: "mallard", label: "MALLARD COUNTER", href: "/mallard", iconSrc: "/images/8bit/mallard.png", size: 0.6,
@@ -164,24 +167,25 @@ export const WORLD_OBJECTS: WorldObject[] = [
   },
   {
     id: "library", label: "THE LIBRARY", href: "/library", iconSrc: "/images/8bit/library.png", size: 0.8,
-    desktop: { x: 574, y: 270 }, mobile: { x: 264, y: 820, size: 0.95 },
+    desktop: { x: 604, y: 338 }, mobile: { x: 300, y: 912, size: 0.95 },
   },
   {
     id: "flies", label: "FLY KILL COUNT", href: "/flies", iconSrc: "/images/8bit/fly.png", size: 0.35,
-    desktop: { x: 600, y: 334 }, mobile: { x: 310, y: 905, size: 0.45 },
+    desktop: { x: 418, y: 338 }, mobile: { x: 44, y: 916, size: 0.45 },
   },
   {
     // on the kitchen counter, right of the sink
     id: "monitor", label: "SYSTEM MONITOR", href: "/monitor", iconSrc: "/images/8bit/pi.png", size: 0.4,
-    desktop: { x: 539, y: 246 }, mobile: { x: 212, y: 777, size: 0.45 },
+    desktop: { x: 514, y: 251 }, mobile: { x: 184, y: 770, size: 0.45 },
   },
   {
     id: "round-table", label: "ROUND TABLE", href: "/public-square", iconSrc: "/images/8bit/round_table.png", size: 1.3,
     desktop: { x: 240, y: 172 }, mobile: { x: 80, y: 266 },
   },
   {
-    id: "inspiration", label: "INSPIRATION/MISC", href: "/projects/others", iconSrc: "/images/8bit/lightbulb.png", size: 1.0, floating: true,
-    desktop: { x: 300, y: 96, scale: 0.55 }, mobile: { x: 150, y: 110, scale: 0.7 },
+    // the light hanging over the table, its cord tucked under the roof
+    id: "inspiration", label: "INSPIRATION/MISC", href: "/projects/others", iconSrc: "/images/8bit/light.png", size: 1, noShadow: true,
+    desktop: worldMeta.layouts.desktop.light, mobile: worldMeta.layouts.mobile.light,
   },
   {
     // no sprite: the painted cave itself is the way in, an invisible hotspot the size of its
@@ -193,7 +197,7 @@ export const WORLD_OBJECTS: WorldObject[] = [
   {
     // the den's broadcast tower, up on the near hill's crest left of the cave (draw_hill at
     // (560, 150), its top around y 87 here), clear of the house roof below it. above the
-    // horizon on desktop, so its scale is pinned like the lightbulb's
+    // horizon on desktop, so its scale is pinned
     id: "live-room", label: "LIVE FROM THE OPIUM DEN", href: "/opium-den/live",
     iconSrc: "/images/8bit/radio-tower-idle.png", liveIconSrc: "/images/8bit/radio-tower-live.png",
     size: 0.55, liveTag: true,

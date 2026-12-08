@@ -6,9 +6,24 @@
       "horizonPx": 124,
       "backdropSrc": "/images/home/world-desktop.png",
       "roof": {
-        "x": 520,
-        "y": 184,
-        "widthPx": 162
+        "x": 515,
+        "y": 178,
+        "widthPx": 182
+      },
+      "stove": {
+        "x": 449.6,
+        "y": 282,
+        "widthPx": 27.1
+      },
+      "art": {
+        "x": 563.0,
+        "y": 237,
+        "widthPx": 46
+      },
+      "light": {
+        "x": 515,
+        "y": 225.9,
+        "widthPx": 23.8
       }
     },
     "mobile": {
@@ -18,8 +33,23 @@
       "backdropSrc": "/images/home/world-mobile.png",
       "roof": {
         "x": 180,
-        "y": 681,
+        "y": 675,
         "widthPx": 254
+      },
+      "stove": {
+        "x": 94.8,
+        "y": 822,
+        "widthPx": 45.5
+      },
+      "art": {
+        "x": 250.0,
+        "y": 759,
+        "widthPx": 68
+      },
+      "light": {
+        "x": 180,
+        "y": 741.0,
+        "widthPx": 32.8
       }
     }
   },
@@ -35,9 +65,11 @@
     "/images/8bit/dj_board.png": 0.0,
     "/images/8bit/events.png": 17.9,
     "/images/8bit/fly.png": 0.0,
+    "/images/8bit/frame.png": 0.0,
     "/images/8bit/kiln-firing.png": 0.0,
     "/images/8bit/kiln-idle.png": 0.0,
     "/images/8bit/library.png": 0.0,
+    "/images/8bit/light.png": 0.0,
     "/images/8bit/lightbulb.png": 19.6,
     "/images/8bit/mallard.png": 0.0,
     "/images/8bit/pacman.png": 3.6,

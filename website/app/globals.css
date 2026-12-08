@@ -485,17 +485,7 @@ body {
   opacity: 1;
 }
 
-@keyframes world-bob {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-10%); }
-}
-
-.world-float {
-  animation: world-bob 2.4s steps(6) infinite;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .world-float { animation: none; }
   .world-lift { transition: none; }
 }
 
