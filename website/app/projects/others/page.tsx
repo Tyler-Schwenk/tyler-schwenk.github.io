@@ -200,7 +200,7 @@ export default function Others() {
                 Three people listed as California Strategies employees — Craig Benedetto, Marshall Anderson, and Ben Haddad — show up repeatedly making personal contributions to San Diego City Council and City Attorney candidates. Under California campaign finance law, individuals can give directly; the firm itself cannot. So the lobbyists give personally, and their employer affiliation is what ties them back to Airbnb.
               </p>
               <p className="text-slate-300 leading-relaxed">
-                I helped Mariana locate their lobbying activities in the City's records via this report on campaign contributions.
+                I helped Mariana locate their lobbying activities in the City&rsquo;s records via this report on campaign contributions.
               </p>
               <a
                 href="/airbnb-report.html"
