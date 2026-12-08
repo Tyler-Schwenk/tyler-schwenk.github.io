@@ -116,8 +116,9 @@ export const WORLD_OBJECTS: WorldObject[] = [
     desktop: { x: 300, y: 322 }, mobile: { x: 186, y: 520 },
   },
   {
-    id: "kitchen", label: "THE KITCHEN", href: "/kitchen", iconSrc: "/images/8bit/chef.png", size: 0.6,
-    desktop: { x: 80, y: 311 }, mobile: { x: 40, y: 535 },
+    // the stove at the left end of the house's painted counter (HouseSpec.kitchen)
+    id: "kitchen", label: "THE KITCHEN", href: "/kitchen", iconSrc: "/images/8bit/stove.png", size: 0.52,
+    desktop: { x: 468, y: 272 }, mobile: { x: 98, y: 824, size: 0.7 },
   },
   {
     id: "garden", label: "THE GARDEN", href: "/garden", iconSrc: "/images/8bit/plant.png", size: 0.9,
@@ -133,7 +134,7 @@ export const WORLD_OBJECTS: WorldObject[] = [
   },
   {
     // the sprite is the house roof, so it's placed from the roof footprint the generator measured
-    id: "solar", label: "SOLAR SETUP", href: "/solar", iconSrc: "/images/8bit/solar.png", size: 1, noShadow: true,
+    id: "solar", label: "SOLAR SETUP", href: "/solar", iconSrc: "/images/8bit/solar-roof.png", size: 1, noShadow: true,
     desktop: worldMeta.layouts.desktop.roof, mobile: worldMeta.layouts.mobile.roof,
   },
   {
@@ -143,7 +144,7 @@ export const WORLD_OBJECTS: WorldObject[] = [
   },
   {
     id: "console", label: "THE CONSOLE", href: "/console", iconSrc: "/images/8bit/console.png", size: 0.8,
-    desktop: { x: 470, y: 270 }, mobile: { x: 104, y: 820, size: 1.1 },
+    desktop: { x: 444, y: 338, size: 0.7 }, mobile: { x: 70, y: 930, size: 0.9 },
   },
   {
     id: "mallard", label: "MALLARD COUNTER", href: "/mallard", iconSrc: "/images/8bit/mallard.png", size: 0.6,
@@ -163,16 +164,16 @@ export const WORLD_OBJECTS: WorldObject[] = [
   },
   {
     id: "library", label: "THE LIBRARY", href: "/library", iconSrc: "/images/8bit/library.png", size: 0.8,
-    desktop: { x: 568, y: 270 }, mobile: { x: 254, y: 820, size: 1.1 },
+    desktop: { x: 574, y: 270 }, mobile: { x: 264, y: 820, size: 0.95 },
   },
   {
     id: "flies", label: "FLY KILL COUNT", href: "/flies", iconSrc: "/images/8bit/fly.png", size: 0.35,
     desktop: { x: 600, y: 334 }, mobile: { x: 310, y: 905, size: 0.45 },
   },
   {
-    // on the floor by the console, across the rug from the fly
-    id: "monitor", label: "SYSTEM MONITOR", href: "/monitor", iconSrc: "/images/8bit/pi.png", size: 0.5,
-    desktop: { x: 438, y: 334 }, mobile: { x: 60, y: 905, size: 0.6 },
+    // on the kitchen counter, right of the sink
+    id: "monitor", label: "SYSTEM MONITOR", href: "/monitor", iconSrc: "/images/8bit/pi.png", size: 0.4,
+    desktop: { x: 539, y: 246 }, mobile: { x: 212, y: 777, size: 0.45 },
   },
   {
     id: "round-table", label: "ROUND TABLE", href: "/public-square", iconSrc: "/images/8bit/round_table.png", size: 1.3,

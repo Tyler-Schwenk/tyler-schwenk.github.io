@@ -18,6 +18,10 @@ it also writes components/home/world.generated.json with:
   - each 8-bit sprite's footPad -- the percent of its height that's empty
     below the art -- so sprites can stand on the ground instead of hovering
 
+it also draws two sprites into public/images/8bit/: the solar roof
+(solar-roof.png, sized to the desktop roof so its pixels match the backdrop's)
+and the kitchen stove (stove.png).
+
 the clickable sprites aren't painted in -- components/home/worldObjects.ts
 places them in backdrop pixel coords, so if you move a landmark here (pond,
 house, crate...) move the matching objects there too. read coords straight off
@@ -144,6 +148,38 @@ WINDOW_GLASS = "#88c0ec"
 WINDOW_GLASS_LIGHT = "#c0e0f8"
 BLIND = "#e8dcc8"
 FRAME_ART = "#5888c0"
+
+# kitchen counter along the back wall
+CABINET = "#b88850"
+CABINET_DARK = "#946a3c"
+CABINET_LIGHT = "#d0a46c"
+COUNTER_TOP = "#e8e4dc"
+COUNTER_EDGE = "#a8a49c"
+TILE = "#f4f8fc"
+TILE_GROUT = "#b8d0e0"
+SINK = "#8890a0"
+SINK_DEEP = "#5a6270"
+
+# stove sprite
+ENAMEL = "#f0ece4"
+ENAMEL_SHADE = "#c8c2b6"
+OVEN_GLASS = "#383c48"
+OVEN_GLOW = "#e87830"
+POT = "#c84848"
+POT_DARK = "#983434"
+STEAM = "#c8d0d8"
+STEAM_SHADE = "#98a4b0"
+KNOB = "#303438"
+
+# solar roof sprite
+SHINGLE = "#5a5e66"
+SHINGLE_DARK = "#44484f"
+SHINGLE_LIGHT = "#6c7078"
+RIDGE = "#3a3e46"
+PANEL_FRAME = "#c0c8d0"
+PANEL = "#1c3a78"
+PANEL_CELL = "#3c64b0"
+PANEL_GLINT = "#a8c8f0"
 
 
 # helpers -----------------------------------------------------------------------
@@ -427,17 +463,6 @@ def draw_crate(draw: ImageDraw.ImageDraw, x: int, y: int, w: int, h: int) -> Non
     draw.rectangle((x, y, x + w, y + h), outline=WOOD_DEEP)
 
 
-def draw_grill(draw: ImageDraw.ImageDraw, cx: int, top: int, r: int) -> None:
-    """a kettle grill. `top` is the rim row a chef hat can sit on."""
-    ellipse(draw, cx, top + r + 14, r + 6, 4, GRASS_DEEP)
-    for dx in (-r * 2 // 3, 0, r * 2 // 3):
-        draw.line([(cx, top + r // 2), (cx + dx, top + r + 14)], fill=METAL, width=2)
-    draw.pieslice((cx - r, top - r, cx + r, top + r), 0, 180, fill=METAL)
-    draw.arc((cx - r + 3, top - r + 3, cx + r - 3, top + r - 3), 20, 70, fill=METAL_LIGHT, width=2)
-    draw.rectangle((cx - r - 1, top - 1, cx + r + 1, top + 1), fill=METAL_LIGHT)
-    draw.point([(cx - r // 2, top - 2), (cx, top - 3), (cx + r // 2, top - 2)], fill="#e86030")
-
-
 def draw_tripod(draw: ImageDraw.ImageDraw, x: int, top: int, h: int) -> None:
     """three metal legs meeting at `top` -- the camera sprite stands on it."""
     for dx in (-h // 2, 0, h // 2):
@@ -513,6 +538,8 @@ class HouseSpec:
         depth: back wall size as a fraction of the front opening (0..1).
         window: (x0, x1) of the back-wall window, or None.
         table: (cx, floor y, half width, leg height) of the table, or None.
+        kitchen: (x0, x1, counter top y, counter base y) of the counter run along
+            the back wall, with a sink under the window, or None.
     """
 
     left: int
@@ -523,6 +550,7 @@ class HouseSpec:
     depth: float
     window: tuple[int, int] | None
     table: tuple[int, int, int, int] | None
+    kitchen: tuple[int, int, int, int] | None
 
     def back(self, x: float, y: float) -> tuple[int, int]:
         """projects a front-plane point onto the back wall plane."""
@@ -563,6 +591,8 @@ def draw_house(draw: ImageDraw.ImageDraw, house: HouseSpec) -> None:
     for x in range(bl_top[0] + 4, br_top[0], 8):
         draw.line([(x, bl_top[1]), (x, bl_floor[1])], fill=WALL_BACK_STRIPE)
     draw.rectangle((bl_floor[0], bl_floor[1] - 4, br_floor[0], bl_floor[1]), fill=BASEBOARD)
+    if house.kitchen:
+        draw_upper_cabinets(draw, house, bl_top[1], bl_floor[1])
     if house.window:
         draw_window(draw, house.window, bl_top[1], bl_floor[1])
 
@@ -572,6 +602,8 @@ def draw_house(draw: ImageDraw.ImageDraw, house: HouseSpec) -> None:
     draw.line([br_floor, (fr, ff)], fill=BASEBOARD, width=3)
 
     draw_floor(draw, house, bl_floor, br_floor)
+    if house.kitchen:
+        draw_counter(draw, house)
     if house.table:
         draw_table(draw, *house.table)
 
@@ -628,6 +660,56 @@ def draw_floor(draw: ImageDraw.ImageDraw, house: HouseSpec, bl_floor: tuple[int,
     draw.line([((inner[0][0] + inner[3][0]) / 2 + 6, mid_y), ((inner[1][0] + inner[2][0]) / 2 - 6, mid_y)], fill=RUG_DARK, width=2)
 
 
+def draw_upper_cabinets(draw: ImageDraw.ImageDraw, house: HouseSpec, wall_top: int, wall_bottom: int) -> None:
+    """wall cabinets from the counter's left end up to the window."""
+    x0 = house.kitchen[0]
+    x1 = house.window[0] - 8
+    wall_h = wall_bottom - wall_top
+    y0, y1 = wall_top + wall_h // 10, wall_top + wall_h * 2 // 5
+    draw.rectangle((x0, y0, x1, y1), fill=CABINET)
+    draw.line([(x0, y1), (x1, y1)], fill=CABINET_DARK, width=2)
+    doors = max(1, (x1 - x0) // 14)
+    door_w = (x1 - x0) / doors
+    for i in range(doors):
+        dx0, dx1 = round(x0 + i * door_w) + 2, round(x0 + (i + 1) * door_w) - 2
+        draw.rectangle((dx0, y0 + 2, dx1, y1 - 3), outline=CABINET_DARK, fill=CABINET_LIGHT)
+        knob_x = dx1 - 2 if i % 2 == 0 else dx0 + 2
+        draw.point((knob_x, y1 - 6), fill=WOOD_DEEP)
+
+
+def draw_counter(draw: ImageDraw.ImageDraw, house: HouseSpec) -> None:
+    """
+    the kitchen counter run: tiled backsplash, countertop, a sink under the
+    window, and base cabinets. the stove sprite stands in at its left end.
+    """
+    x0, x1, top, base = house.kitchen
+    lip = max(3, (base - top) // 8)
+    draw.rectangle((x0, top - lip * 3, x1, top), fill=TILE)
+    for x in range(x0 + 3, x1, 4):
+        draw.line([(x, top - lip * 3), (x, top)], fill=TILE_GROUT)
+    draw.line([(x0, top - lip * 3 // 2), (x1, top - lip * 3 // 2)], fill=TILE_GROUT)
+
+    draw.rectangle((x0, top, x1, top + lip), fill=COUNTER_TOP)
+    draw.rectangle((x0, top + lip, x1, top + lip + 1), fill=COUNTER_EDGE)
+    draw.rectangle((x0, top + lip + 2, x1, base), fill=CABINET)
+    draw.rectangle((x0, base - 2, x1, base), fill=WOOD_DEEP)
+    doors = max(1, (x1 - x0) // 16)
+    door_w = (x1 - x0) / doors
+    for i in range(doors):
+        dx0, dx1 = round(x0 + i * door_w) + 2, round(x0 + (i + 1) * door_w) - 2
+        draw.rectangle((dx0, top + lip + 4, dx1, base - 4), outline=CABINET_DARK, fill=CABINET_LIGHT)
+        draw.line([((dx0 + dx1) // 2 - 2, top + lip + 7), ((dx0 + dx1) // 2 + 2, top + lip + 7)], fill=WOOD_DEEP)
+
+    if house.window:
+        sink_cx = (house.window[0] + house.window[1]) // 2
+        sink_half = (house.window[1] - house.window[0]) // 4
+        draw.rectangle((sink_cx - sink_half, top + 1, sink_cx + sink_half, top + lip - 1), fill=SINK)
+        draw.line([(sink_cx - sink_half + 1, top + lip - 1), (sink_cx + sink_half - 1, top + lip - 1)], fill=SINK_DEEP)
+        spout = lip * 2
+        draw.line([(sink_cx, top), (sink_cx, top - spout)], fill=METAL_LIGHT, width=2)
+        draw.line([(sink_cx, top - spout), (sink_cx + lip, top - spout)], fill=METAL_LIGHT, width=2)
+
+
 def draw_table(draw: ImageDraw.ImageDraw, cx: int, floor_y: int, half_w: int, leg_h: int) -> None:
     """
     a small wooden side table. its top surface is at floor_y - leg_h, which
@@ -651,9 +733,11 @@ MOBILE_W_PX, MOBILE_H_PX, MOBILE_HORIZON_PX = 360, 960, 170
 
 
 DESKTOP_HOUSE = HouseSpec(left=410, right=630, wall_top=212, floor=342, vanish=(520, 124),
-                          depth=0.66, window=(498, 540), table=(518, 326, 30, 12))
+                          depth=0.66, window=(498, 540), table=(518, 326, 30, 12),
+                          kitchen=(448, 552, 243, 272))
 MOBILE_HOUSE = HouseSpec(left=16, right=344, wall_top=728, floor=928, vanish=(180, 560),
-                         depth=0.7, window=(156, 204), table=(180, 900, 42, 14))
+                         depth=0.7, window=(156, 204), table=(180, 900, 42, 14),
+                         kitchen=(66, 232, 772, 824))
 
 
 def desktop_path_span(y: int) -> tuple[int, int]:
@@ -702,7 +786,6 @@ def render_desktop() -> Image.Image:
               [(54, 252), (238, 248), (230, 258)])
     for x, y in [(24, 300), (226, 300), (452, 196), (612, 200), (368, 252)]:
         draw_rock(draw, x, y, 7)
-    draw_grill(draw, 80, 312, 20)
     draw_house(draw, DESKTOP_HOUSE)
     return img
 
@@ -735,9 +818,100 @@ def render_mobile() -> Image.Image:
     draw_garden(draw, [(232, 424), (330, 424), (340, 462), (222, 462)])
     for x, y in [(20, 330), (340, 390), (18, 612), (330, 530)]:
         draw_rock(draw, x, y, 7)
-    # up and left, clear of the roof sprite
-    draw_grill(draw, 40, 536, 20)
     draw_house(draw, MOBILE_HOUSE)
+    return img
+
+
+# sprites -----------------------------------------------------------------------
+
+STOVE_W_PX, STOVE_H_PX = 32, 42
+
+
+def render_stove() -> Image.Image:
+    """the kitchen's sprite: an enamel stove with a glowing oven, a steaming pot and a pan."""
+    img = Image.new("RGBA", (STOVE_W_PX, STOVE_H_PX), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+    # backguard with knobs
+    draw.rectangle((1, 9, 30, 15), fill=OUTLINE)
+    draw.rectangle((2, 10, 29, 14), fill=ENAMEL_SHADE)
+    for x in (6, 12, 19, 25):
+        draw.rectangle((x, 11, x + 1, 12), fill=KNOB)
+    # body
+    draw.rectangle((0, 15, 31, 40), fill=OUTLINE)
+    draw.rectangle((1, 16, 30, 39), fill=ENAMEL)
+    draw.rectangle((27, 16, 30, 39), fill=ENAMEL_SHADE)
+    draw.rectangle((1, 16, 30, 17), fill=METAL_LIGHT)
+    # oven door: handle, then glass with the bake glowing inside
+    draw.rectangle((5, 20, 26, 20), fill=METAL_LIGHT)
+    draw.rectangle((5, 23, 26, 35), fill=OUTLINE)
+    draw.rectangle((7, 25, 24, 33), fill=OVEN_GLASS)
+    draw.rectangle((9, 30, 22, 33), fill=OVEN_GLOW)
+    draw.line([(8, 26), (10, 26)], fill=METAL_LIGHT)
+    draw.rectangle((1, 37, 30, 39), fill=ENAMEL_SHADE)
+    draw.rectangle((2, 40, 4, 41), fill=OUTLINE)
+    draw.rectangle((27, 40, 29, 41), fill=OUTLINE)
+    # pot on the left burner, steam curling up off it
+    draw.rectangle((4, 7, 15, 15), fill=OUTLINE)
+    draw.rectangle((5, 8, 14, 14), fill=POT)
+    draw.rectangle((12, 8, 14, 14), fill=POT_DARK)
+    draw.rectangle((3, 7, 16, 7), fill=OUTLINE)
+    draw.rectangle((8, 5, 11, 6), fill=OUTLINE)
+    for x, y, color in [(8, 3, STEAM), (7, 2, STEAM), (8, 1, STEAM_SHADE), (11, 3, STEAM_SHADE),
+                        (12, 2, STEAM), (11, 0, STEAM), (10, 4, STEAM)]:
+        draw.point((x, y), fill=color)
+    # pan on the right burner, handle sticking off the side
+    draw.rectangle((18, 13, 26, 15), fill=OUTLINE)
+    draw.rectangle((19, 13, 25, 13), fill=METAL_LIGHT)
+    draw.rectangle((27, 13, 31, 14), fill=OUTLINE)
+    return img
+
+
+def render_solar_roof(width: int) -> Image.Image:
+    """
+    a low shingled roof with a row of solar panels, seen from the front and a
+    little above. drawn at the desktop roof's width so a sprite pixel is a
+    backdrop pixel there.
+
+    Args:
+        width: sprite width in px.
+    """
+    height = width // 4
+    img = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+    inset, top, eave = width // 12, 2, height - 5
+
+    def at(u: float, v: float) -> tuple[float, float]:
+        """a point on the roof face: u across 0..1, v from ridge 0 to eave 1."""
+        left = lerp(inset, 0, v)
+        right = lerp(width - 1 - inset, width - 1, v)
+        return lerp(left, right, u), lerp(top, eave, v)
+
+    draw.polygon([at(0, 0), at(1, 0), at(1, 1), at(0, 1)], fill=SHINGLE)
+    for row, y in enumerate(range(top + 3, eave, 3)):
+        v = (y - top) / (eave - top)
+        (lx, _), (rx, _) = at(0, v), at(1, v)
+        draw.line([(lx, y), (rx, y)], fill=SHINGLE_DARK)
+        for x in range(round(lx) + (row % 2) * 3, round(rx), 6):
+            draw.point((x, y - 1), fill=SHINGLE_LIGHT)
+    draw.rectangle((0, eave, width - 1, height - 1), fill=RIDGE)
+    draw.line([(0, eave), (width - 1, eave)], fill=SHINGLE_LIGHT)
+    draw.line([at(0, 0), at(1, 0)], fill=RIDGE, width=2)
+
+    cols, margin_u, gap_u, v0, v1 = 5, 0.06, 0.012, 0.2, 0.86
+    panel_u = (1 - 2 * margin_u - (cols - 1) * gap_u) / cols
+    for c in range(cols):
+        u0 = margin_u + c * (panel_u + gap_u)
+        u1 = u0 + panel_u
+        draw.polygon([at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)], fill=PANEL_FRAME)
+        draw.polygon([at(u0 + 0.006, v0 + 0.05), at(u1 - 0.006, v0 + 0.05),
+                      at(u1 - 0.006, v1 - 0.06), at(u0 + 0.006, v1 - 0.06)], fill=PANEL)
+        for k in (1, 2):
+            u = lerp(u0, u1, k / 3)
+            draw.line([at(u, v0 + 0.1), at(u, v1 - 0.08)], fill=PANEL_CELL)
+        mid = (v0 + v1) / 2
+        draw.line([at(u0 + 0.01, mid), at(u1 - 0.01, mid)], fill=PANEL_CELL)
+        gx, gy = at(u0 + 0.02, v0 + 0.14)
+        draw.line([(gx, gy), (gx + 3, gy)], fill=PANEL_GLINT)
     return img
 
 
@@ -786,6 +960,8 @@ def main() -> int:
     """
     try:
         OUT_DIR.mkdir(parents=True, exist_ok=True)
+        render_stove().save(SPRITE_DIR / "stove.png", "PNG", optimize=True)
+        render_solar_roof(DESKTOP_HOUSE.roof_footprint()["widthPx"]).save(SPRITE_DIR / "solar-roof.png", "PNG", optimize=True)
         for name, render in [("desktop", render_desktop), ("mobile", render_mobile)]:
             out = OUT_DIR / f"world-{name}.png"
             render().save(out, "PNG", optimize=True)

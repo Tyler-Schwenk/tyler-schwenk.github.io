@@ -1,8 +1,8 @@
 # Home Page
 
 The home page (`/`) is a small pixel-art world. Every section of the site is an 8-bit
-object sitting somewhere in the scene -- the frog on a lily pad in the pond, the chef hat on
-the grill, the bookshelf inside the cutaway house -- and clicking one goes to that section.
+object sitting somewhere in the scene -- the frog on a lily pad in the pond, the stove in the
+kitchen, the bookshelf inside the cutaway house -- and clicking one goes to that section.
 A "LIST VIEW" button under the world swaps to the classic scrollable MAIN MENU list, which
 shows the same objects.
 
@@ -39,17 +39,24 @@ python website/scripts/generate_home_world.py
 Rerun it after editing the scenes or adding/replacing a sprite in `public/images/8bit/`
 (that refreshes the foot pads). Run `shrink_8bit_icons.py` first on new sprites -- it caps
 icons at 112px, except the ones the world draws big (`MAX_EDGE_OVERRIDES_PX`, e.g. the
-480px roof).
+480px roof the /solar page uses).
 
 Each scene is composed in its own `render_desktop()` / `render_mobile()` function from
-shared drawing helpers (pond, garden, crate, grill, tripod, signpost, cave, house...). The
+shared drawing helpers (pond, garden, crate, tripod, signpost, cave, house...). The
 sprites are not painted in -- the backdrops only contain the set pieces they stand on.
 
 The house is a cutaway room in one-point perspective (`HouseSpec`): the front wall is
 sliced off like a dollhouse so you see the back wall, side walls, plank floor, rug and
-table inside, with plum "cut" faces where the walls are sliced.
+table inside, with plum "cut" faces where the walls are sliced. Along the back wall is a
+kitchen (`HouseSpec.kitchen`): wall cabinets left of the window, a tiled backsplash, and a
+counter run with a sink under the window. The stove sprite stands at the counter's left end
+and the Pi sits on the counter right of the sink, so those objects use the counter's numbers.
 
-The roof isn't painted -- it's the solar sprite (`solar.png`, panels on a roof). The
+The generator also draws two sprites into `public/images/8bit/`, so rerunning it refreshes
+them: `stove.png` (the kitchen) and `solar-roof.png` (the house roof).
+
+The roof isn't painted -- it's the solar sprite (`solar-roof.png`, a low roof with a row of
+panels, drawn at the desktop roof's width so its pixels match the backdrop's). The
 generator works out where it goes (`HouseSpec.roof_footprint()`: centered on the back wall,
 eaves overhanging it, resting on the wall's cut top) and writes that into the json as each
 layout's `roof`. The solar object uses those numbers directly as its placement, so the roof
