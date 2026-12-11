@@ -52,7 +52,7 @@ export default function DentalSnapshot({ data, onPickTooth }: { data: DentalReco
         )}
       </div>
 
-      <div className="grid gap-4 md:grid-cols-[3fr_2fr]">
+      <div className="grid gap-4 md:grid-cols-[11fr_9fr]">
         {data.tooth_status.length > 0 && (
           <Section title="Current teeth">
             <p className="-mt-2 mb-2 text-xs text-stone-500 print:hidden">Tap one for its visits, notes and x-rays, newest first.</p>
