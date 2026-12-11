@@ -5,12 +5,15 @@ import { DANCERS, NIGHT_SKY_BOTTOM, NIGHT_SKY_TOP } from "@/components/disco/con
 import { beatPhase, countBeat, type BeatCounter } from "./bpmAgent";
 import type { BpmViewProps } from "./BpmPanel";
 
-const BEATS_PER_DANCER = 4;
-// with no beat (silence, no lock) the dancers still take turns, just slower
-const NO_BEAT_DANCER_INTERVAL_MS = 8_000;
+const BEATS_PER_BAR = 4;
+// a clip this many bars long or more plays from its start for as many whole bars as it holds
+const MIN_LONG_CLIP_BARS = 2;
+// with no beat (silence, no lock) turns run on this stand-in beat, so a bar is 8 s
+const NO_BEAT_PERIOD_MS = 2_000;
+const MS_PER_S = 1000;
 
 const CLIP_DIR = "/video/disco/clips";
-// the attire clips from the flier, the soul train line's wildest dancers, the kid in sunglasses and john
+// the attire clips from the flier, the soul train line's wildest dancers, the kid in sunglasses, john and pulp fiction
 const CLIP_NAMES = [
   "attire1",
   "attire2",
@@ -22,6 +25,8 @@ const CLIP_NAMES = [
   "soul-train-floor",
   "kid-dancing",
   "john",
+  "pulp1",
+  "pulp2",
 ];
 
 interface Turn {
@@ -32,44 +37,59 @@ interface Turn {
 
 const PEANUT_TURNS: Turn[] = DANCERS.map((dancer) => ({ kind: "peanut", name: dancer.name, src: dancer.animSrc }));
 const CLIP_TURNS: Turn[] = CLIP_NAMES.map((name) => ({ kind: "clip", name, src: `${CLIP_DIR}/${name}.mp4` }));
-
 const TURNS: Turn[] = [...PEANUT_TURNS, ...CLIP_TURNS];
 
-// the top screen shows the dancer this far on from the bottom's pick, so the two never match
-const SECONDARY_TURN_OFFSET = Math.floor(TURNS.length / 2);
-// both screens open bpm mode together, so seeding with the minute gives them the same random picks
+// both screens open the view together, so seeding with the minute gives them the same split
 const SEED_WINDOW_MS = 60_000;
-const SEED_MIX = 997;
 
-/** a well mixed 32 bit hash of an integer (mulberry32's step) */
-function hashInt(value: number): number {
-  let t = (value + 0x6d2b79f5) | 0;
-  t = Math.imul(t ^ (t >>> 15), t | 1);
-  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-  return (t ^ (t >>> 14)) >>> 0;
-}
-
-interface Pick {
-  count: number;
-  index: number;
-}
-
-/** the next random dancer, never the one just shown */
-function nextPick(seed: number, previous: Pick): Pick {
-  const count = previous.count + 1;
-  const index = hashInt(seed * SEED_MIX + count) % TURNS.length;
-  return { count, index: index === previous.index ? (index + 1) % TURNS.length : index };
+/** a seeded random 0-1 generator (mulberry32) */
+function seededRandom(seed: number): () => number {
+  let state = seed | 0;
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), state | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
+  };
 }
 
 /**
- * A random dancer every BEATS_PER_DANCER beats: the peanuts kids from the
- * disco flier and 70s dance floor clips. Clips stay loaded and pick up where
- * they left off on their next turn.
+ * this screen's share of the dancers: a seeded shuffle split in half, the
+ * bottom screen taking one half and the top the other, so they never match
+ */
+function screenPool(seed: number, side: BpmViewProps["side"]): Turn[] {
+  const random = seededRandom(seed);
+  const shuffled = TURNS.map((turn) => ({ turn, key: random() }))
+    .sort((a, b) => a.key - b.key)
+    .map(({ turn }) => turn);
+  const half = Math.ceil(shuffled.length / 2);
+  return side === "primary" ? shuffled.slice(0, half) : shuffled.slice(half);
+}
+
+/** a random dancer from the pool, never the one just shown */
+function randomTurn(pool: Turn[], previous: Turn | null): Turn {
+  const choices = pool.filter((turn) => turn !== previous);
+  return choices[Math.floor(Math.random() * choices.length)];
+}
+
+/** how many bars a dancer stays up: a long clip as many as it holds, anyone else one */
+function turnBars(video: HTMLVideoElement | undefined, barMs: number): number {
+  if (!video || !Number.isFinite(video.duration)) return 1;
+  const bars = Math.floor((video.duration * MS_PER_S) / barMs);
+  return bars >= MIN_LONG_CLIP_BARS ? bars : 1;
+}
+
+/**
+ * A random dancer each turn, changing on a bar line: the peanuts kids from the
+ * disco flier for a bar, and 70s dance clips for as many whole bars as they
+ * hold, played from their start (a clip under MIN_LONG_CLIP_BARS gets a bar
+ * and carries on from where it left off).
  */
 export default function BpmDancers({ stream, side }: BpmViewProps) {
-  const [seed] = useState(() => Math.floor(Date.now() / SEED_WINDOW_MS));
-  const [pick, setPick] = useState(() => nextPick(seed, { count: 0, index: -1 }));
   const { tempoRef } = stream;
+  const [pool] = useState(() => screenPool(Math.floor(Date.now() / SEED_WINDOW_MS), side));
+  const [current, setCurrent] = useState(() => randomTurn(pool, null));
+  const currentRef = useRef(current);
   const videoRefs = useRef(new Map<string, HTMLVideoElement>());
 
   useEffect(() => {
@@ -79,24 +99,31 @@ export default function BpmDancers({ stream, side }: BpmViewProps) {
 
   useEffect(() => {
     const beats: BeatCounter = { count: 0, lastPhase: null };
-    let lastChangeMs = performance.now();
+    let beatsLeft = BEATS_PER_BAR;
+    let lastStandInBeatMs = performance.now();
     let animationFrameId = 0;
     const tick = (frameMs: number) => {
       animationFrameId = requestAnimationFrame(tick);
-      const phase = beatPhase(tempoRef.current, Date.now());
-      const isNewBeat = countBeat(beats, phase);
-      const isBeatDue = isNewBeat && beats.count % BEATS_PER_DANCER === 0;
-      const isIdleDue = phase === null && frameMs - lastChangeMs >= NO_BEAT_DANCER_INTERVAL_MS;
-      if (!isBeatDue && !isIdleDue) return;
-      lastChangeMs = frameMs;
-      setPick((previous) => nextPick(seed, previous));
+      const tempo = tempoRef.current;
+      const phase = beatPhase(tempo, Date.now());
+      const isStandInBeat = phase === null && frameMs - lastStandInBeatMs >= NO_BEAT_PERIOD_MS;
+      if (isStandInBeat) lastStandInBeatMs = frameMs;
+      if (!countBeat(beats, phase) && !isStandInBeat) return;
+      beatsLeft--;
+      if (beatsLeft > 0) return;
+
+      const next = randomTurn(pool, currentRef.current);
+      const video = videoRefs.current.get(next.name);
+      const beatMs = phase === null ? NO_BEAT_PERIOD_MS : (tempo?.period_ms ?? NO_BEAT_PERIOD_MS);
+      const bars = turnBars(video, beatMs * BEATS_PER_BAR);
+      if (video && bars >= MIN_LONG_CLIP_BARS) video.currentTime = 0;
+      beatsLeft = bars * BEATS_PER_BAR;
+      currentRef.current = next;
+      setCurrent(next);
     };
     animationFrameId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(animationFrameId);
-  }, [tempoRef, seed]);
-
-  const offset = side === "secondary" ? SECONDARY_TURN_OFFSET : 0;
-  const current = TURNS[(pick.index + offset) % TURNS.length];
+  }, [tempoRef, pool]);
 
   useEffect(() => {
     for (const [name, video] of videoRefs.current) {
@@ -111,21 +138,23 @@ export default function BpmDancers({ stream, side }: BpmViewProps) {
       className="fixed inset-0 flex items-end justify-center pb-[6%]"
       style={{ background: `linear-gradient(${NIGHT_SKY_TOP}, ${NIGHT_SKY_BOTTOM})` }}
     >
-      {CLIP_TURNS.map((clip) => (
-        <video
-          key={clip.name}
-          ref={(video) => {
-            if (video) videoRefs.current.set(clip.name, video);
-            else videoRefs.current.delete(clip.name);
-          }}
-          src={clip.src}
-          muted
-          loop
-          playsInline
-          preload="auto"
-          className={`absolute inset-0 h-full w-full object-contain ${clip.name === current.name ? "" : "invisible"}`}
-        />
-      ))}
+      {pool
+        .filter((turn) => turn.kind === "clip")
+        .map((clip) => (
+          <video
+            key={clip.name}
+            ref={(video) => {
+              if (video) videoRefs.current.set(clip.name, video);
+              else videoRefs.current.delete(clip.name);
+            }}
+            src={clip.src}
+            muted
+            loop
+            playsInline
+            preload="auto"
+            className={`absolute inset-0 h-full w-full object-contain ${clip.name === current.name ? "" : "invisible"}`}
+          />
+        ))}
       {current.kind === "peanut" && (
         // eslint-disable-next-line @next/next/no-img-element -- an animated webp, next/image would freeze it
         <img key={current.name} src={current.src} alt={current.name} className="h-[85%] w-auto object-contain" />
