@@ -2,6 +2,7 @@
 
 import type { ComponentType } from "react";
 import BpmCalibration from "./BpmCalibration";
+import BpmDancers from "./BpmDancers";
 import BpmDjView from "./BpmDjView";
 import BpmHalo from "./BpmHalo";
 import BpmMilkdrop from "./BpmMilkdrop";
@@ -31,6 +32,7 @@ const BPM_VIEW_COMPONENTS: Record<BpmViewInfo["id"], ComponentType<BpmViewProps>
   halo: BpmHalo,
   dj: BpmDjView,
   milkdrop: BpmMilkdrop,
+  dancers: BpmDancers,
 };
 
 /**

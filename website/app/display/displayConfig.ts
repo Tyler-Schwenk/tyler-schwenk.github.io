@@ -59,7 +59,7 @@ export const ROTATION_SLOTS: RotationSlotInfo[] = [
 
 /** One of bpm mode's views. BpmPanel pairs each id with its component. */
 export interface BpmViewInfo {
-  id: "bars" | "calibration" | "halo" | "dj" | "milkdrop";
+  id: "bars" | "calibration" | "halo" | "dj" | "milkdrop" | "dancers";
   /** Name in the menu, on the readout, and on the remote. */
   label: string;
   /** Show the calibration keys on the readout while it's up. */
@@ -77,6 +77,7 @@ export const BPM_VIEW_INFO: BpmViewInfo[] = [
   { id: "halo", label: "halo" },
   { id: "dj", label: "dj meters" },
   { id: "milkdrop", label: "milkdrop", needsWaveform: true, hasPresets: true },
+  { id: "dancers", label: "dancers" },
 ];
 
 // digit shortcuts: 1-3 fixed, then one per cam in rotation order (4 = the first cam, ...),

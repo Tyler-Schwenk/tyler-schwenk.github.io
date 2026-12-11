@@ -44,6 +44,7 @@ so its polling/timers stop automatically — an inactive panel costs nothing.
 | `website/app/display/BpmCalibration.tsx` | View 2, calibration: spectrogram, onset curve with detected beats, level meter, tempo scores, beat flash |
 | `website/app/display/BpmHalo.tsx` | View 3, halo: turning ring of spectrum spokes round a bass-driven core, light trails, sparks on each beat |
 | `website/app/display/BpmDjView.tsx` | View 4, dj meters: low/mid/high meters in dB, beat counter, three-band scrolling waveform with beat grid |
+| `website/app/display/BpmDancers.tsx` | View 6, dancers: the disco flier's peanuts kids taking turns dancing, a new one every 4 beats |
 | `website/app/display/BpmMilkdrop.tsx` | View 5, milkdrop: all ~395 MilkDrop presets via butterchurn (WebGL), fed the agent's raw waveform, a new preset every 32 beats or by hand with ] / [ |
 | `website/app/display/milkdropPresets.ts` | Loads and merges the four preset packs (`loadPresetLibrary`) and gives the fixed sorted order (`sortedPresetNames`) that `preset-<n>` keys index; shared with the admin remote's preset browser |
 | `website/app/display/butterchurn.d.ts` | Minimal types for the `butterchurn` and `butterchurn-presets` packages |
@@ -148,7 +149,7 @@ Inside bpm mode the keys work on its views instead (the tab menu lists them):
 
 | Key | Does |
 |-----|------|
-| `1`-`5` | hold that view (in `BPM_VIEWS` order: spectrum bars, calibration, halo, dj meters, milkdrop); other digits do nothing |
+| `1`-`6` | hold that view (in `BPM_VIEWS` order: spectrum bars, calibration, halo, dj meters, milkdrop, dancers); other digits do nothing |
 | `]` / `[` | next / previous view, and hold there. On milkdrop: next / previous preset instead, holding the view and the preset |
 | `b` | back to cycling, from the view that's up |
 | `-` / `=` | move the beat earlier / later on screen by 10 ms (calibration, see "BPM Visualizer") |
@@ -343,6 +344,7 @@ screen is set to (below). The views, in `BPM_VIEWS` order:
 | 3 | halo (`BpmHalo`) | A slowly turning ring of spectrum spokes round a glowing core that swells with the bass, drawn with light trails. Each beat throws a burst of sparks outward, kicks the spin and steps the colours |
 | 4 | dj meters (`BpmDjView`) | The room split like a mixer's three-band EQ (low < 250 Hz, mid to 2.5 kHz, high above): a meter per band in dB with peak hold, the tempo with a four-beat counter and phase bar, and a scrolling three-band waveform (blue lows, orange mids, white highs, like CDJ waveforms) under the detected beat grid |
 | 5 | milkdrop (`BpmMilkdrop`) | MilkDrop presets (below) |
+| 6 | dancers (`BpmDancers`) | One peanuts kid at a time from the disco flier (`DANCERS` in `components/disco/constants.ts`), dancing their looping webp on the flier's night sky. The next kid steps in every 4 beats (every 8 s with no beat). The top screen runs half way round the line-up from the bottom, so the two never show the same kid |
 
 Bpm mode starts cycling through them every `PANEL_ROTATE_INTERVAL_MS`, or holds one (keys
 under "Keyboard Control"). `BpmPanel` is the same component whichever view is up, so
