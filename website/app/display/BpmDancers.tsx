@@ -15,7 +15,7 @@ const CAT_BARS = 4;
 const MS_PER_S = 1000;
 
 const CLIP_DIR = "/video/disco/clips";
-// the attire clips from the flier, the soul train line's wildest dancers, the kid in sunglasses, john, pulp fiction and nathan
+// the attire clips from the flier, the soul train line's wildest dancers, the kid in sunglasses, john, pulp fiction, nathan, the eiffel tower crip walk and the dog
 const CLIP_NAMES = [
   "attire1",
   "attire2",
@@ -30,6 +30,8 @@ const CLIP_NAMES = [
   "pulp1",
   "pulp2",
   "nathan",
+  "crip-walk",
+  "dawg",
 ];
 
 interface Turn {

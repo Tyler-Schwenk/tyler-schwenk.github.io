@@ -359,7 +359,7 @@ To add a view, build it as a component taking `{ stream }` that draws through
 to `BPM_VIEW_COMPONENTS` in `BpmPanel.tsx` (digits 1-9 can pick up to
 nine views). A view that needs the raw audio sets `needsWaveform` (see MilkDrop).
 
-**Dancers** (`BpmDancers`): the clips are in `website/public/video/disco/clips/` (13 files, ~23 MB,
+**Dancers** (`BpmDancers`): the clips are in `website/public/video/disco/clips/` (15 clips plus the cat, ~25 MB,
 720 px tall, 30 fps, h264 crf 26, no audio), all of a screen's half kept loaded with only the current one playing. Cut from gitignored `input/disco/`:
 
 | Clip | Source |
@@ -374,6 +374,8 @@ nine views). A view that needs the raw audio sets `needsWaveform` (see MilkDrop)
 | `john.mp4` | `john.mp4` whole (9 s) |
 | `pulp1.mp4`, `pulp2.mp4` | `pulp1.mp4` (25 s) and `pulp2.mp4` (34 s) whole |
 | `nathan.mp4` | `nathan.mp4` whole (20 s) |
+| `crip-walk.mp4` | `crip_walk.mp4` whole (24 s) |
+| `dawg.mp4` | `dawg.mp4` whole (12 s) |
 | `cat-head.webp` | Not a clip: frames 228-281 of `cat head.mp4` (four nods, ending where it started), each 640x464, tiled 9x6 into one webp (~320 KB) |
 
 The cat (`DancingCat.tsx`) is drawn from that sprite sheet on a canvas, its frame picked from the beat clock: `NOD_FRAMES` holds the frame of each nod's lowest point, and between beats it runs from one nod's frame to the next, so every nod bottoms out on a beat whatever the tempo (with no beat, at the video's own pace, a nod every 450 ms).
