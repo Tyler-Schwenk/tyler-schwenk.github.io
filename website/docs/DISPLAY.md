@@ -344,7 +344,7 @@ screen is set to (below). The views, in `BPM_VIEWS` order:
 | 3 | halo (`BpmHalo`) | A slowly turning ring of spectrum spokes round a glowing core that swells with the bass, drawn with light trails. Each beat throws a burst of sparks outward, kicks the spin and steps the colours |
 | 4 | dj meters (`BpmDjView`) | The room split like a mixer's three-band EQ (low < 250 Hz, mid to 2.5 kHz, high above): a meter per band in dB with peak hold, the tempo with a four-beat counter and phase bar, and a scrolling three-band waveform (blue lows, orange mids, white highs, like CDJ waveforms) under the detected beat grid |
 | 5 | milkdrop (`BpmMilkdrop`) | MilkDrop presets (below) |
-| 6 | dancers (`BpmDancers`) | One dancer at a time on the flier's night sky, the next stepping in every 4 beats (every 8 s with no beat): the peanuts kids from the disco flier (`DANCERS` in `components/disco/constants.ts`) taking turns with 70s dance floor clips (below). The top screen runs half way round the line-up from the bottom, so the two never show the same dancer (with 14 turns, one shows a kid while the other shows a clip) |
+| 6 | dancers (`BpmDancers`) | One dancer at a time on the flier's night sky, the next stepping in every 4 beats (every 8 s with no beat): the peanuts kids from the disco flier (`DANCERS` in `components/disco/constants.ts`) taking turns with 70s dance floor clips (below). The top screen runs half way round the line-up from the bottom, so the two never show the same dancer |
 
 Bpm mode starts cycling through them every `PANEL_ROTATE_INTERVAL_MS`, or holds one (keys
 under "Keyboard Control"). `BpmPanel` is the same component whichever view is up, so
@@ -358,7 +358,7 @@ To add a view, build it as a component taking `{ stream }` that draws through
 to `BPM_VIEW_COMPONENTS` in `BpmPanel.tsx` (digits 1-9 can pick up to
 nine views). A view that needs the raw audio sets `needsWaveform` (see MilkDrop).
 
-**Dancers** (`BpmDancers`): the clips are in `website/public/video/disco/clips/` (8 files, ~9.6 MB,
+**Dancers** (`BpmDancers`): the clips are in `website/public/video/disco/clips/` (9 files, ~13 MB,
 720 px tall, 30 fps, h264 crf 26, no audio), all kept loaded with only the current one playing,
 so a clip picks up where it left off on its next turn. Cut from gitignored `input/disco/`:
 
@@ -370,6 +370,7 @@ so a clip picks up where it left off on its next turn. Cut from gitignored `inpu
 | `soul-train-splits.mp4` | 64.1-74.2 s |
 | `soul-train-green-shirt.mp4` | 108.5-118.3 s |
 | `soul-train-floor.mp4` | 118.6-125.9 s |
+| `kid-dancing.mp4` | `kid_dancing.mp4` whole (one handheld shot of a kid in sunglasses at a club) |
 
 Each soul train clip is one shot of the line. To add one, cut it the same way and add its name to
 `CLIP_NAMES`.

@@ -10,7 +10,7 @@ const BEATS_PER_DANCER = 4;
 const NO_BEAT_DANCER_INTERVAL_MS = 8_000;
 
 const CLIP_DIR = "/video/disco/clips";
-// the attire clips from the flier, then the soul train line's wildest dancers
+// the attire clips from the flier, the soul train line's wildest dancers, and the kid in sunglasses
 const CLIP_NAMES = [
   "attire1",
   "soul-train-yellow-suits",
@@ -19,6 +19,7 @@ const CLIP_NAMES = [
   "attire3",
   "soul-train-green-shirt",
   "soul-train-purple",
+  "kid-dancing",
   "soul-train-floor",
 ];
 
