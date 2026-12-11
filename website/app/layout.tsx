@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Instrument_Sans, Instrument_Serif, Inter, Inter_Tight, Press_Start_2P, Caveat, Newsreader, DM_Sans, Geist_Mono, Archivo_Black, JetBrains_Mono, Libre_Caslon_Display, Libre_Caslon_Text, IBM_Plex_Mono, Ultra, Shrikhand, Bowlby_One, Courier_Prime, Gochi_Hand } from "next/font/google";
 import "./globals.css";
+import PageViewTracker from "@/components/analytics/PageViewTracker";
 import DenPlayerProvider from "@/components/opium-den/DenPlayerProvider";
 import { DEFAULT_PREVIEW_IMAGE, SITE_NAME, SITE_URL } from "@/lib/siteMetadata";
 
@@ -201,7 +202,7 @@ export const metadata: Metadata = {
 };
 
 /**
- * Root layout for the site shell. Holds the opium den's player, so a set or the live
+ * Root layout for the site shell. Sends each page view to the site's analytics, and holds the opium den's player, so a set or the live
  * stream keeps playing (with its bar along the bottom) wherever you go on the site.
  *
  * @param {Readonly<{ children: React.ReactNode }>} props - Layout properties.
@@ -222,6 +223,7 @@ export default function RootLayout({
         <link rel="manifest" href="/images/favicon/site.webmanifest" />
       </head>
       <body className={`${kilnDisplay.variable} ${kilnText.variable} ${inter.variable} ${pressStart2P.variable} ${caveat.variable} ${newsreader.variable} ${dmSans.variable} ${geistMono.variable} ${archivoBlack.variable} ${jetbrainsMono.variable} ${caslonDisplay.variable} ${caslonText.variable} ${plexMono.variable} ${discoDisplay.variable} ${discoScript.variable} ${zineDisplay.variable} ${zineMono.variable} ${zineHand.variable} ${denSans.variable} font-sans antialiased`}>
+        <PageViewTracker />
         <DenPlayerProvider>{children}</DenPlayerProvider>
       </body>
     </html>

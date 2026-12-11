@@ -5,6 +5,14 @@ Defines data structures for API endpoints including users, posts, comments,
 galleries, and photos with comprehensive validation rules.
 """
 
+from app.schemas.analytics import (
+    MAX_ANALYTICS_DAYS,
+    AnalyticsCount,
+    AnalyticsDay,
+    AnalyticsPerson,
+    AnalyticsSummary,
+    PageViewIn,
+)
 from app.schemas.common import (
     HealthCheck,
     MallardCelebration,
@@ -223,6 +231,12 @@ from app.schemas.videos import (
 )
 
 __all__ = [
+    "MAX_ANALYTICS_DAYS",
+    "AnalyticsCount",
+    "AnalyticsDay",
+    "AnalyticsPerson",
+    "AnalyticsSummary",
+    "PageViewIn",
     "DentalManifest",
     "DentalRecordsRead",
     "DentalShareCreate",

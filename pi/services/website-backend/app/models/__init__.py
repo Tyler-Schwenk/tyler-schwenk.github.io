@@ -1,13 +1,16 @@
 """
 SQLAlchemy database models.
 
-Defines database schema for users, Public Square posts/comments/votes,
+Defines database schema for users, page views for the site's analytics, Public Square posts/comments/votes,
 galleries, photos, recipes, kiln readings, firings and their notes and photos,
 the house fly kill count, dental record share links, recorded dj sets and their cover images, guest djs (their logins,
 photos and sets), the live room chat and who holds each chat name this session, and who
 wants an email when the stream goes live.
 """
 
+from app.models.analytics import (
+    PageView,
+)
 from app.models.dental import (
     DentalShareLink,
 )
@@ -90,6 +93,7 @@ __all__ = [
     "KilnNote",
     "KilnPhoto",
     "KilnReading",
+    "PageView",
     "Post",
     "PostVote",
     "Recipe",

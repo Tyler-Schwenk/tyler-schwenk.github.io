@@ -14,6 +14,7 @@
 | Upload | `#upload` | Photos into an existing or new gallery, or a video (with the existing videos list and delete) |
 | RSVPs | `#rsvps` | Event RSVPs grouped by event, with responses and a rough headcount (responders + friends); delete a response |
 | Public Square | `#square` | Moderation: newest posts, expand to read comments, hard-delete a post (with its comments and votes) or a comment |
+| Analytics | `#analytics` | Site traffic: visitors, page views, views per day, top pages, referrers, countries, devices, and the people the site knows by name (`pi/docs/services/analytics.md`) |
 
 The DJ admin isn't a tab: it lives in the den at `/opium-den/live/admin` (below).
 
@@ -61,6 +62,7 @@ Dark slate with an orange accent, matching the gallery pages.
 | `website/app/admin/galleryApi.ts` | `createGallery`, `uploadPhotos` (one file at a time, carrying on past failures), `ALL_GALLERIES_PATH` |
 | `website/app/admin/UploadTab.tsx` | Photo and video upload |
 | `website/app/admin/RsvpsTab.tsx` | RSVPs |
+| `website/app/admin/AnalyticsTab.tsx` | Analytics: range picker (today, 7d, 30d, 90d, 1y), stat tiles, views-per-day bars (tap or hover a day for its numbers), ranked lists, known people |
 | `website/app/admin/PublicSquareTab.tsx` | Public Square moderation |
 | `website/app/admin/DjSetsTab.tsx` | DJ admin page: the on-air set's cover, live alerts, chat moderation, the live room's uploaded pictures, then sets (cover, title and description, play, private or public, trim, delete). Covers upload straight away. Types and urls come from `website/app/opium-den/djApi.ts`. Exports `OnAirCard`, `DjSetList` and `useDjSets` for the DJ booth, which passes a DJ's id to show only theirs |
 | `website/app/admin/DjSetTrimmer.tsx` | Trimming a set: its waveform with a handle at each end, listened to through the site's player |

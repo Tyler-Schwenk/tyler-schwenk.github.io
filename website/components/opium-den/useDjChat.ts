@@ -75,11 +75,12 @@ export function useDjChat(room: string | null): DjChat {
 
 /**
  * reads the saved nickname. storage can be blocked (private windows, previews), which
- * just means the name only lasts until the page closes.
+ * just means the name only lasts until the page closes. the site's analytics labels a
+ * browser's page views with it too.
  *
  * @returns {string} the nickname, or "".
  */
-function readNickname(): string {
+export function readChatNickname(): string {
   try {
     return window.localStorage.getItem(NICKNAME_STORAGE_KEY) ?? sessionNickname;
   } catch {
@@ -125,6 +126,6 @@ function saveNickname(nickname: string): void {
  * @returns {[string, (nickname: string) => void]} the name and a setter that saves it.
  */
 export function useChatNickname(): [string, (nickname: string) => void] {
-  const nickname = useSyncExternalStore(subscribeNickname, readNickname, () => "");
+  const nickname = useSyncExternalStore(subscribeNickname, readChatNickname, () => "");
   return [nickname, saveNickname];
 }

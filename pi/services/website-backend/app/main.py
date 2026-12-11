@@ -1,7 +1,7 @@
 """
 Website Backend API - Main application entry point.
 
-Backend API providing forum (Public Square), photo gallery, and recipe box
+Backend API providing the site's own page view analytics, forum (Public Square), photo gallery, and recipe box
 (The Kitchen) services, plus the relay that lets the admin page remote
 control the display kiosk, the kiln logger's readings and firings with
 Jude's notes and photos on them, the entrance song on the big speakers,
@@ -20,6 +20,7 @@ from app.database import init_db
 from app.mallard import watcher as mallard_watcher
 from app.rate_limit import limiter
 from app.routers import (
+    analytics,
     auth,
     dental,
     display_control,
@@ -124,6 +125,7 @@ async def root():
 
 # Include routers
 app.include_router(auth.router)
+app.include_router(analytics.router)
 app.include_router(gallery.router)
 app.include_router(videos.router)
 app.include_router(pac_tyler.router)

@@ -66,6 +66,7 @@ One row per file in `app/routers/`. Every router is included in `app/main.py`.
 | Router | Prefix | What it's for | Called by | Auth |
 |---|---|---|---|---|
 | `auth` | `/auth` | admin login | admin page (`lib/useAdminAuth.ts`) | none (rate limited) |
+| `analytics` | `/analytics` | the site's own page view counts | every page (`components/analytics/PageViewTracker.tsx`), admin | beacon public (rate limited, any login token labels it), summary admin |
 | `gallery` | `/galleries` | photo galleries and photos, thumbnails | gallery pages, garden, display kiosk, admin | reads public, writes admin |
 | `videos` | `/videos` | video upload, ranged streaming, thumbnails | garden, video pages, admin | reads public, writes admin |
 | `pac_tyler` | `/pac-tyler` | tracks, activity list and street coverage, written by the updater service | `/pac-tyler` page | none |
@@ -99,6 +100,7 @@ low-traffic site. Tighten them only if abuse shows up.
 | Any password login (`/auth/login`, `/kiln/auth/login`, `/dj/guests/login`, `PUT /dj/guests/me/password`) | 5/minute (`LOGIN_RATE_LIMIT`, `app/rate_limit.py`) |
 | `POST /dj/guests/signup` | 5/hour (`SIGNUP_RATE_LIMIT`), and at most 20 requests waiting at once (`429` past that) |
 | `POST /dj/guests/password-reset` | 5/hour (`RESET_REQUEST_RATE_LIMIT`); its `/confirm` is a password login, 5/minute |
+| `POST /analytics/views` | 60/minute |
 | `POST /public-square/posts` | 5/hour |
 | `POST /public-square/posts/{id}/comments` | 20/hour |
 | Votes on a post or comment | 60/minute |
@@ -343,6 +345,12 @@ if their phone answered within `away_after_ms` (90 minutes). `arrived_at_ms` is 
 after at least that long a silence while the agent was pushing. `agent_online` means the agent
 pushed in the last 2 minutes; if not, the times are stale. `people` is empty until the first
 push after a restart. See `pi/docs/services/presence-agent.md`.
+
+### Analytics
+
+`POST /analytics/views` takes `{visitor_id, path, referrer?, nickname?}` and answers `204`,
+quietly dropping bot user agents. `GET /analytics/summary?days=&tz_offset_min=` is the admin
+tab's numbers. How visitors, logins and known people work: `pi/docs/services/analytics.md`.
 
 ### Fly kills
 

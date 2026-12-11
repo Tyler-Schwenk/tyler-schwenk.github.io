@@ -228,6 +228,37 @@ def is_logged_in(db: Session, token: str | None) -> bool:
     return _can_edit_kiln(db, payload)
 
 
+ADMIN_DISPLAY_NAME = "Tyler"
+
+
+def login_name(db: Session, token: str | None) -> str | None:
+    """
+    Who a token belongs to, for labeling their page views in the analytics.
+
+    Args:
+        db: Database session, for the kiln and dj lookups.
+        token: The raw JWT, if one was sent.
+
+    Returns:
+        str | None: "Tyler" for the admin, a kiln editor's username capitalized ("Jude"),
+            a dj's name, or None for no token or a bad one.
+    """
+    if token is None:
+        return None
+    try:
+        payload = decode_token(token)
+        scope = payload.get("scope")
+        if scope is None:
+            return ADMIN_DISPLAY_NAME
+        if scope == DJ_GUEST_SCOPE:
+            return _dj_login(db, payload).name
+    except HTTPException:
+        return None
+    if scope == KILN_EDITOR_SCOPE and _kiln_editor_exists(db, payload):
+        return str(payload["sub"]).removeprefix(KILN_EDITOR_SUBJECT_PREFIX).capitalize()
+    return None
+
+
 def is_kiln_editor(
     credentials: HTTPAuthorizationCredentials | None = Depends(optional_bearer_scheme),
     db: Session = Depends(get_db),

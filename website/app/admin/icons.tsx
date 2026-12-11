@@ -96,6 +96,15 @@ export function ChatIcon(props: { className?: string }) {
   );
 }
 
+/** A bar chart, for analytics. */
+export function ChartIcon(props: { className?: string }) {
+  return (
+    <Icon {...props}>
+      <path d="M4 20h16M7 16v-5M12 16V6M17 16v-8" />
+    </Icon>
+  );
+}
+
 /** A chevron pointing up (rotate it for the other directions). */
 export function ChevronIcon(props: { className?: string }) {
   return (
