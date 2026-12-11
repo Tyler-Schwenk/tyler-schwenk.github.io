@@ -53,7 +53,8 @@ each on its own thread:
   agent's `POST /offset/earlier|later` instead, like the `-` and `=` keys. Besides the
   keyboard's keys it accepts the remote's own (`REMOTE_KEY_PATTERN`, `is_control_key`):
   `preset-<n>` (jump to a milkdrop preset), `preset-next|prev|hold|auto`, and
-  `top-same|tempo|<n>` (what bpm mode's top screen shows). On startup it
+  `top-same|tempo|<n>` (what bpm mode's top screen shows) and `dancers-cat|auto` (hold the
+  cat on the dancers view). On startup it
   sends `after=-1`, which skips presses queued before it was listening
 - **push**: `PUT /kiosk/log` with the whole key log and the playing preset every time
   either changes (`ControlLog.wait_for_push`), and every 25 s anyway as a heartbeat (that's what makes the admin page show the kiosk as online)

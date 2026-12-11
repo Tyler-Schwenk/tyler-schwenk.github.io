@@ -22,8 +22,11 @@ CONTROL_KEYS = {"tab", "escape", "backspace", "next", "prev", "b", *map(str, ran
 
 # the admin page's remote has keys no physical key sends: preset-<index into the page's
 # sorted preset list> jumps to a milkdrop preset, preset-next/prev/hold/auto work the
-# presets, and top-same/tempo/<view> picks what the top screen shows in bpm mode
-REMOTE_KEY_PATTERN = re.compile(r"^(preset-(\d{1,4}|next|prev|hold|auto)|top-(same|tempo|[1-9]))$")
+# presets, top-same/tempo/<view> picks what the top screen shows in bpm mode, and
+# dancers-cat/auto holds the cat on the dancers view or lets the dancers take turns
+REMOTE_KEY_PATTERN = re.compile(
+    r"^(preset-(\d{1,4}|next|prev|hold|auto)|top-(same|tempo|[1-9])|dancers-(cat|auto))$"
+)
 
 # the screens that can report a playing preset; the primary's wins when both run milkdrop
 PRESET_SCREENS = ("primary", "secondary")

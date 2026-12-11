@@ -35,7 +35,10 @@ import { SURFCAM_AGENT_URL } from "./surfCams";
  * `preset-auto`). `preset-<n>` jumps to preset n of the sorted preset list
  * (milkdropPresets.ts) and holds it. A preset key with no preset view on
  * either screen puts the bottom one on the first view with presets, entering
- * bpm mode if it isn't up. None of these have a physical key.
+ * bpm mode if it isn't up. `dancers-cat` keeps the cat up on the dancers view
+ * (putting the bottom screen on it if neither screen has it, entering bpm mode
+ * if needed) until `dancers-auto` or leaving bpm mode. None of these have a
+ * physical key.
  */
 
 /** A key press as the agent logs it. `at_ms` is epoch ms on the kiosk's clock. */
@@ -110,13 +113,15 @@ export const DEFAULT_BPM_TOP: BpmTopView = "same";
 /**
  * Bpm mode: the bottom screen stays on view `heldView`, or cycles through the
  * views from the anchor when it's null. `top` is what the top screen shows,
- * and `preset` is what the preset keys have done.
+ * `preset` is what the preset keys have done, and `catHeld` keeps the dancers
+ * view on the cat.
  */
 export interface BpmMode {
   kind: "bpm";
   heldView: number | null;
   top: BpmTopView;
   preset: PresetControl;
+  catHeld: boolean;
 }
 
 export interface ControlState {
@@ -145,6 +150,8 @@ export interface ControlConfig {
   bpmViewCount: number;
   /** The bpm views whose presets ] and [ step (indexes). */
   bpmPresetViews: number[];
+  /** The dancers view's index, which the cat keys put on screen. */
+  bpmDancersView: number;
 }
 
 export const INITIAL_CONTROL_STATE: ControlState = {
@@ -178,6 +185,10 @@ const PRESET_ACTIONS: Record<PresetAction, (preset: PresetControl) => PresetCont
 const TOP_KEY_PREFIX = "top-";
 const TOP_KEY_PATTERN = /^top-(same|tempo|[1-9])$/;
 
+// the remote's cat hold on the dancers view: dancers-cat, dancers-auto
+const DANCERS_KEY_PREFIX = "dancers-";
+const DANCERS_KEY_PATTERN = /^dancers-(cat|auto)$/;
+
 /**
  * The key that jumps to a preset.
  * @param index - Index into the sorted preset list (milkdropPresets.ts).
@@ -206,6 +217,15 @@ export function topViewKey(top: BpmTopView): string {
 }
 
 /**
+ * The remote's key that holds the cat on the dancers view, or lets the dancers take turns again.
+ * @param catHeld - Hold the cat.
+ * @returns "dancers-cat" or "dancers-auto".
+ */
+export function dancersKey(catHeld: boolean): string {
+  return `${DANCERS_KEY_PREFIX}${catHeld ? "cat" : "auto"}`;
+}
+
+/**
  * Which view the top screen shows in bpm mode.
  * @param top - The top screen's setting.
  * @param bottomView - The view on the bottom screen.
@@ -217,6 +237,18 @@ export function bpmTopViewIndex(top: BpmTopView, bottomView: number): number | n
 }
 
 /**
+ * Whether either screen shows one of some views.
+ * @param top - The top screen's setting.
+ * @param bottomView - The view on the bottom screen.
+ * @param views - The views to look for.
+ * @returns True if one of them is up somewhere.
+ */
+function anyViewShown(top: BpmTopView, bottomView: number, views: number[]): boolean {
+  const topView = bpmTopViewIndex(top, bottomView);
+  return views.includes(bottomView) || (topView !== null && views.includes(topView));
+}
+
+/**
  * Whether either screen shows a view with presets.
  * @param top - The top screen's setting.
  * @param bottomView - The view on the bottom screen.
@@ -224,8 +256,7 @@ export function bpmTopViewIndex(top: BpmTopView, bottomView: number): number | n
  * @returns True if a preset view is up somewhere.
  */
 function presetViewShown(top: BpmTopView, bottomView: number, config: ControlConfig): boolean {
-  const topView = bpmTopViewIndex(top, bottomView);
-  return config.bpmPresetViews.includes(bottomView) || (topView !== null && config.bpmPresetViews.includes(topView));
+  return anyViewShown(top, bottomView, config.bpmPresetViews);
 }
 
 /**
@@ -331,18 +362,28 @@ function stepBpm(state: ControlState, mode: BpmMode, delta: number, atMs: number
 }
 
 /**
+ * Bpm mode as it starts: views cycling, visuals on both screens, nothing held.
+ * @param heldView - A view to hold the bottom screen on, or null to cycle.
+ * @param preset - Preset control to start with.
+ * @returns The mode.
+ */
+function freshBpmMode(heldView: number | null, preset: PresetControl): BpmMode {
+  return { kind: "bpm", heldView, top: DEFAULT_BPM_TOP, preset, catHeld: false };
+}
+
+/**
  * Bpm mode cycling through its views, starting from one view at a moment.
  * Presets move on by themselves again; the preset steps and jumps carry over,
- * so a view with presets doesn't jump.
+ * so a view with presets doesn't jump, and so do the top screen and the cat.
  * @param fromView - The view to start on.
  * @param atMs - When cycling starts (it gets a full interval).
- * @param presets - Preset control so far (INITIAL_PRESET_CONTROL entering bpm mode).
- * @param top - What the top screen shows (DEFAULT_BPM_TOP entering bpm mode).
+ * @param from - The bpm mode so far, or null entering bpm mode.
  * @returns The new state, menu closed.
  */
-function cycleBpmViews(fromView: number, atMs: number, presets: PresetControl, top: BpmTopView): ControlState {
-  const preset = { ...presets, held: false };
-  return { ...INITIAL_CONTROL_STATE, mode: { kind: "bpm", heldView: null, top, preset }, anchorMs: atMs, anchorIndex: fromView };
+function cycleBpmViews(fromView: number, atMs: number, from: BpmMode | null): ControlState {
+  const base = from ?? freshBpmMode(null, INITIAL_PRESET_CONTROL);
+  const mode: BpmMode = { ...base, heldView: null, preset: { ...base.preset, held: false } };
+  return { ...INITIAL_CONTROL_STATE, mode, anchorMs: atMs, anchorIndex: fromView };
 }
 
 /**
@@ -357,7 +398,7 @@ function goBack(state: ControlState, atMs: number): ControlState {
   const mode = state.mode;
   if (mode.kind !== "bpm") return INITIAL_CONTROL_STATE;
   if (mode.preset.held) return { ...state, mode: { ...mode, preset: { ...mode.preset, held: false } } };
-  if (mode.heldView !== null) return cycleBpmViews(mode.heldView, atMs, mode.preset, mode.top);
+  if (mode.heldView !== null) return cycleBpmViews(mode.heldView, atMs, mode);
   return INITIAL_CONTROL_STATE;
 }
 
@@ -404,8 +445,8 @@ function setBpmTop(state: ControlState, choice: string, config: ControlConfig): 
  */
 function startShortcut(action: ShortcutAction, atMs: number, state: ControlState, config: ControlConfig): ControlState {
   if (action.kind === "bpm") {
-    if (state.mode.kind !== "bpm") return cycleBpmViews(0, atMs, INITIAL_PRESET_CONTROL, DEFAULT_BPM_TOP);
-    return cycleBpmViews(bpmViewAt(state, config, atMs), atMs, state.mode.preset, state.mode.top);
+    if (state.mode.kind !== "bpm") return cycleBpmViews(0, atMs, null);
+    return cycleBpmViews(bpmViewAt(state, config, atMs), atMs, state.mode);
   }
   if (action.kind === "hold-photo") {
     return { ...INITIAL_CONTROL_STATE, mode: { kind: "hold-photo", frozenAtMs: atMs, photoStep: 0 } };
@@ -452,11 +493,37 @@ function changePresets(
   const mode = state.mode;
   if (mode.kind !== "bpm") {
     const preset = change(INITIAL_PRESET_CONTROL);
-    return { ...INITIAL_CONTROL_STATE, anchorMs: atMs, mode: { kind: "bpm", heldView: firstPresetView, top: DEFAULT_BPM_TOP, preset } };
+    return { ...INITIAL_CONTROL_STATE, anchorMs: atMs, mode: freshBpmMode(firstPresetView, preset) };
   }
   const preset = change(mode.preset);
   const heldView = preset.held ? presetHoldView(mode, bpmViewAt(state, config, atMs), config) : mode.heldView;
   return { ...state, menuOpen: false, mode: { ...mode, heldView, preset } };
+}
+
+/**
+ * The remote's cat hold. Holding the cat puts the bottom screen on the dancers
+ * view if neither screen has it (entering bpm mode if it isn't up); a held
+ * preset stays held only if a view with presets is still up. Letting go
+ * outside bpm mode does nothing.
+ * @param state - State before the press.
+ * @param catHeld - Hold the cat, or let the dancers take turns again.
+ * @param atMs - When the key was pressed.
+ * @param config - Rotation config.
+ * @returns State after it.
+ */
+function holdCat(state: ControlState, catHeld: boolean, atMs: number, config: ControlConfig): ControlState {
+  const mode = state.mode;
+  const dancersView = config.bpmDancersView;
+  if (mode.kind !== "bpm") {
+    if (!catHeld) return state;
+    return { ...INITIAL_CONTROL_STATE, anchorMs: atMs, mode: { ...freshBpmMode(dancersView, INITIAL_PRESET_CONTROL), catHeld } };
+  }
+  const bottomView = bpmViewAt(state, config, atMs);
+  if (!catHeld || anyViewShown(mode.top, bottomView, [dancersView])) {
+    return { ...state, menuOpen: false, mode: { ...mode, catHeld } };
+  }
+  const preset = { ...mode.preset, held: mode.preset.held && presetViewShown(mode.top, dancersView, config) };
+  return { ...state, menuOpen: false, mode: { ...mode, heldView: dancersView, preset, catHeld } };
 }
 
 /**
@@ -496,6 +563,8 @@ export function applyControlEvent(state: ControlState, event: ControlEvent, conf
   if (presetAction) return changePresets(state, PRESET_ACTIONS[presetAction[1] as PresetAction], atMs, config);
   const topChoice = TOP_KEY_PATTERN.exec(key);
   if (topChoice) return setBpmTop(state, topChoice[1], config);
+  const dancersChoice = DANCERS_KEY_PATTERN.exec(key);
+  if (dancersChoice) return holdCat(state, dancersChoice[1] === "cat", atMs, config);
   if (state.mode.kind === "bpm" && BPM_VIEW_KEY_PATTERN.test(key)) return holdBpmView(state, key, config);
   const shortcut = config.shortcuts.find((candidate) => candidate.key === key);
   return shortcut ? startShortcut(shortcut.action, atMs, state, config) : state;

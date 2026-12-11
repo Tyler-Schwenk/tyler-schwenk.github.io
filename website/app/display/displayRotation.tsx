@@ -37,12 +37,13 @@ import {
  * simulation, so the two can't show different things for the same state.
  */
 
-/** What a panel needs to know beyond its own props: the photo hold, and bpm mode's views and preset stepping. */
+/** What a panel needs to know beyond its own props: the photo hold, and bpm mode's views, preset stepping and cat hold. */
 interface PanelContext {
   photoHold: PhotoHold | null;
   bpmView: number;
   bpmTop: BpmTopView;
   bpmPresets: PresetControl;
+  bpmCatHeld: boolean;
 }
 
 /** One screen's content during a slot. */
@@ -81,13 +82,13 @@ const MONITOR_HEADLINES: DisplayPanel = { render: () => <MonitorHeadlinePanel />
 const BPM_SLOT: RotationSlot = {
   id: "bpm",
   primary: {
-    render: ({ bpmView, bpmTop, bpmPresets }) => (
-      <BpmPanel side="primary" bottomView={bpmView} top={bpmTop} presets={bpmPresets} />
+    render: ({ bpmView, bpmTop, bpmPresets, bpmCatHeld }) => (
+      <BpmPanel side="primary" bottomView={bpmView} top={bpmTop} presets={bpmPresets} catHeld={bpmCatHeld} />
     ),
   },
   secondary: {
-    render: ({ bpmView, bpmTop, bpmPresets }) => (
-      <BpmPanel side="secondary" bottomView={bpmView} top={bpmTop} presets={bpmPresets} />
+    render: ({ bpmView, bpmTop, bpmPresets, bpmCatHeld }) => (
+      <BpmPanel side="secondary" bottomView={bpmView} top={bpmTop} presets={bpmPresets} catHeld={bpmCatHeld} />
     ),
   },
 };
@@ -217,5 +218,6 @@ export function DisplayScreen({ side, state, clockSlot }: { side: ScreenSide; st
   const bpmView = pickBpmView(state, clockSlot);
   const bpmTop = state.mode.kind === "bpm" ? state.mode.top : DEFAULT_BPM_TOP;
   const bpmPresets = state.mode.kind === "bpm" ? state.mode.preset : INITIAL_PRESET_CONTROL;
-  return current[side].render({ photoHold, bpmView, bpmTop, bpmPresets });
+  const bpmCatHeld = state.mode.kind === "bpm" && state.mode.catHeld;
+  return current[side].render({ photoHold, bpmView, bpmTop, bpmPresets, bpmCatHeld });
 }

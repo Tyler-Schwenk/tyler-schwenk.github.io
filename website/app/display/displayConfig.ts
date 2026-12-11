@@ -111,6 +111,7 @@ export const CONTROL_CONFIG: ControlConfig = {
   shortcuts: SHORTCUTS,
   bpmViewCount: BPM_VIEW_INFO.length,
   bpmPresetViews: BPM_VIEW_INFO.flatMap((view, i) => (view.hasPresets ? [i] : [])),
+  bpmDancersView: BPM_VIEW_INFO.findIndex((view) => view.id === "dancers"),
 };
 
 /** What the screens are doing, in words, for the remote. */
@@ -178,7 +179,7 @@ export function describeDisplay(state: ControlState, atMs: number): DisplayDescr
     const view = BPM_VIEW_INFO[bpmViewAt(state, CONTROL_CONFIG, atMs)];
     return {
       showing: `BPM: ${view?.label ?? "unknown view"}`,
-      mode: `${bpmModeLabel(mode.heldView, mode.preset.held)}, ${bpmTopLabel(mode.top)}`,
+      mode: `${bpmModeLabel(mode.heldView, mode.preset.held)}, ${bpmTopLabel(mode.top)}${mode.catHeld ? ", cat held" : ""}`,
       nextChangeInMs: mode.heldView === null ? msUntilNextItem(state, atMs) : null,
     };
   }

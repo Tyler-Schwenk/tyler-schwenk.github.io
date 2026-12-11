@@ -166,8 +166,10 @@ page uses the backend's clock (`now_ms` in each answer) rather than the phone's.
 The remote has two layouts. Normally it shows the rotation's controls: a big "Start BPM
 visuals" button, the step and back buttons, the shortcuts, and the preset list. In bpm mode
 it becomes a dj remote, laid out for one thumb mid-set: the preset deck at the top (what's
-playing, big previous/next, auto/hold), then a picker for each screen, then the preset
-search, beat sync (folded away) and "Leave BPM".
+playing, big previous/next, auto/hold), the dancers' "Take turns / Cat only" switch, then a
+picker for each screen, then the preset search, beat sync (folded away) and "Leave BPM".
+Buttons show no keyboard keys (they mean nothing on a phone), and the pickers sit three
+across so each screen's choices fit in a few rows.
 
 Presses queue up and go to the backend one after another, so the buttons never grey out
 waiting on the network and quick taps still land in order.
@@ -183,6 +185,7 @@ The remote's buttons:
 | Each shortcut in "Show" (from `SHORTCUTS`) | `escape` then its key, so it means the same in every mode (in bpm mode the digits pick bpm views instead) |
 | Bottom screen (bpm mode) | the view's digit; "cycle all" sends `b` |
 | Top screen (bpm mode) | `top-same`, `top-<n>` (the view's digit) or `top-tempo` |
+| Dancers: Take turns / Cat only (bpm mode) | `dancers-auto` / `dancers-cat`: cat only puts the bottom screen on dancers if neither screen has them |
 | Previous / Next preset (bpm mode) | `preset-prev` / `preset-next`: step and hold, on whichever screen milkdrop is (the bottom one's put on milkdrop if neither is) |
 | Auto / Hold (bpm mode) | `preset-auto` / `preset-hold` |
 | Leave BPM | `escape` |
@@ -198,7 +201,7 @@ place in it is its `n`. The packs are ~450 KB gzipped, so they're only fetched w
 the numbers can point at the wrong preset until its browsers reload. If both screens run
 milkdrop, "Playing" is the bottom screen's.
 
-The button for what's on screen now is outlined orange (`isShortcutActive`, the same
+The button for what's on screen now is outlined orange with a filled dot (`isShortcutActive`, the same
 check the kiosk's own menu uses).
 
 **Online / offline:** the backend counts the kiosk online if the agent has checked in in

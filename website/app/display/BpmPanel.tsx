@@ -13,11 +13,13 @@ import { useDisplayEnvironment } from "./displayEnvironment";
 import { BPM_VIEW_INFO, type BpmViewInfo } from "./displayConfig";
 import { bpmTopViewIndex, type BpmTopView, type PresetControl } from "./kioskControl";
 
-/** What every bpm view gets. Views without presets just ignore `presets` (and most ignore `side`). */
+/** What every bpm view gets. Views without presets just ignore `presets`, and most ignore `side` and `catHeld`. */
 export interface BpmViewProps {
   stream: BpmStream;
   presets: PresetControl;
   side: "primary" | "secondary";
+  /** The dancers view shows only the cat. */
+  catHeld: boolean;
 }
 
 /** One of the bpm mode's views: its info plus the component that draws it. */
@@ -56,17 +58,20 @@ export const BPM_VIEWS: BpmView[] = BPM_VIEW_INFO.map((info) => ({
  * @param props.bottomView - Index into BPM_VIEWS of the view on the primary screen.
  * @param props.top - What the secondary screen shows.
  * @param props.presets - Preset stepping, for a view with presets.
+ * @param props.catHeld - Keep the dancers view on the cat.
  */
 export default function BpmPanel({
   side,
   bottomView,
   top,
   presets,
+  catHeld,
 }: {
   side: "primary" | "secondary";
   bottomView: number;
   top: BpmTopView;
   presets: PresetControl;
+  catHeld: boolean;
 }) {
   const bottom = BPM_VIEWS[bottomView] ?? BPM_VIEWS[0];
   const shownIndex = side === "primary" ? bottomView : bpmTopViewIndex(top, bottomView);
@@ -87,5 +92,5 @@ export default function BpmPanel({
     return <BpmReadout stream={stream} viewLabel={bottom.label} calibrating={bottom.calibration ?? false} />;
   }
   const View = view.component;
-  return <View stream={stream} presets={presets} side={side} />;
+  return <View stream={stream} presets={presets} side={side} catHeld={catHeld} />;
 }

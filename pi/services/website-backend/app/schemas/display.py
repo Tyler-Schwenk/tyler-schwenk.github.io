@@ -8,12 +8,13 @@ from pydantic import BaseModel, Field
 #
 # Key names must match what pi/services/surfcam-agent/kiosk_control.py accepts
 # (CONTROL_KEYS, plus REMOTE_KEY_PATTERN: preset-<n> jumps to a milkdrop preset,
-# preset-next/prev/hold/auto, and top-same/tempo/<n> for bpm mode's top screen),
+# preset-next/prev/hold/auto, top-same/tempo/<n> for bpm mode's top screen, and
+# dancers-cat/auto to hold the cat on the dancers view),
 # which is what the display page's state machine understands, plus the two bpm
 # calibration nudges the agent forwards to the bpm agent instead of its log.
 DISPLAY_KEY_PATTERN = (
     r"^(tab|escape|backspace|next|prev|b|[1-9]|beat-earlier|beat-later"
-    r"|preset-(\d{1,4}|next|prev|hold|auto)|top-(same|tempo|[1-9]))$"
+    r"|preset-(\d{1,4}|next|prev|hold|auto)|top-(same|tempo|[1-9])|dancers-(cat|auto))$"
 )
 
 

@@ -24,6 +24,7 @@ const CONFIG: ControlConfig = {
   ],
   bpmViewCount: 3,
   bpmPresetViews: [1],
+  bpmDancersView: 2,
 };
 
 const press = (key: string, atMs = 0) => ({ key, at_ms: atMs });
@@ -96,6 +97,25 @@ describe("applyControlEvent", () => {
     if (jumped.mode.kind !== "bpm") return;
     expect(jumped.mode.heldView).toBe(1);
     expect(jumped.mode.preset).toMatchObject({ held: true, jump: 12, jumps: 1 });
+  });
+
+  it("holds the cat by entering bpm mode on the dancers view", () => {
+    const held = applyControlEvent(INITIAL_CONTROL_STATE, press("dancers-cat"), CONFIG);
+    expect(held.mode).toMatchObject({ kind: "bpm", heldView: 2, catHeld: true });
+    expect(applyControlEvent(held, press("dancers-auto"), CONFIG).mode).toMatchObject({ heldView: 2, catHeld: false });
+  });
+
+  it("puts the dancers on the bottom screen for the cat only if neither screen has them", () => {
+    const bpm = applyControlEvent(INITIAL_CONTROL_STATE, press("4"), CONFIG);
+    const topDancers = applyControlEvent(bpm, press("top-3"), CONFIG);
+    expect(applyControlEvent(topDancers, press("dancers-cat"), CONFIG).mode).toMatchObject({ heldView: null, catHeld: true });
+    expect(applyControlEvent(bpm, press("dancers-cat"), CONFIG).mode).toMatchObject({ heldView: 2, catHeld: true });
+  });
+
+  it("keeps the cat when bpm mode cycles again, and drops it leaving bpm mode", () => {
+    const held = applyControlEvent(INITIAL_CONTROL_STATE, press("dancers-cat"), CONFIG);
+    expect(applyControlEvent(held, press("backspace"), CONFIG).mode).toMatchObject({ heldView: null, catHeld: true });
+    expect(applyControlEvent(INITIAL_CONTROL_STATE, press("dancers-auto"), CONFIG)).toBe(INITIAL_CONTROL_STATE);
   });
 
   it("does nothing for a preset key when no view has presets", () => {

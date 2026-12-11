@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import {
   bpmPresetsShown,
   bpmViewAt,
+  dancersKey,
   isShortcutActive,
   presetActionKey,
   topViewKey,
@@ -34,8 +35,8 @@ import { useDisplayControl, type DisplayControl } from "./useDisplayControl";
  * they mean the same thing whatever mode the screens are in (a digit means
  * something else in bpm mode), and the step and back buttons are labelled
  * with what they'd do right now. In bpm mode it turns into a dj remote: the
- * presets up top with big previous/next buttons, then what each screen shows,
- * so everything needed mid-set is a thumb's reach away.
+ * presets up top with big previous/next buttons, then the dancers' cat hold
+ * and what each screen shows, so everything needed mid-set is a thumb's reach away.
  */
 
 // how often the "now showing" line and countdown refresh
@@ -58,6 +59,15 @@ const PRESET_MODE_OPTIONS: { value: PresetMode; label: string }[] = [
   { value: "auto", label: "Auto" },
   { value: "hold", label: "Hold" },
 ];
+
+type DancerMode = "turns" | "cat";
+const DANCER_OPTIONS: { value: DancerMode; label: string }[] = [
+  { value: "turns", label: "Take turns" },
+  { value: "cat", label: "Cat only" },
+];
+
+// the bpm view pickers have up to 8 short labels, so 3 across keeps them to a few rows on a phone
+const CHOICE_GRID_CLASS = "grid grid-cols-3 gap-2";
 
 /** Sends keys to the kiosk, in order, as one press. */
 type Press = (keys: string[]) => void;
@@ -83,7 +93,7 @@ function useNow(): number {
  */
 function Section({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-3">
+    <section className="flex flex-col gap-2.5">
       <h2 className="flex items-baseline justify-between gap-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
         {title}
         {note && <span className="font-normal normal-case tracking-normal text-slate-500">{note}</span>}
@@ -94,14 +104,15 @@ function Section({ title, note, children }: { title: string; note?: string; chil
 }
 
 /**
- * A big remote button, outlined orange while it's what the screens are doing.
- * @param props.label - What it does.
- * @param props.detail - A smaller line under it (the kiosk key, or what's on now).
- * @param props.active - Highlight it.
+ * One choice in a grid of them, marked with a dot and an orange outline while
+ * it's what the screens are doing, so it doesn't rely on colour alone.
+ * @param props.label - What it picks.
+ * @param props.detail - A smaller line under it.
+ * @param props.active - It's the current choice.
  * @param props.disabled - Grey it out.
  * @param props.onPress - Called on tap.
  */
-function RemoteButton({
+function Choice({
   label,
   detail,
   active = false,
@@ -120,49 +131,45 @@ function RemoteButton({
       onClick={onPress}
       disabled={disabled}
       aria-pressed={active}
-      className={`flex min-h-14 flex-col items-start justify-center rounded-xl border px-4 py-2 text-left transition active:scale-[0.97] disabled:opacity-40 ${
+      className={`flex min-h-12 items-center gap-2 rounded-lg border px-3 py-2 text-left transition focus-visible:outline-2 focus-visible:outline-orange-400 active:scale-[0.97] disabled:opacity-40 ${
         active
           ? "border-orange-500 bg-orange-500/15 text-white"
-          : "border-slate-800 bg-slate-900 text-slate-100 hover:border-slate-600"
+          : "border-slate-800 bg-slate-900 text-slate-200 hover:border-slate-600"
       }`}
     >
-      <span className="text-sm font-semibold first-letter:uppercase">{label}</span>
-      {detail && <span className="text-[11px] text-slate-500">{detail}</span>}
+      <span
+        aria-hidden
+        className={`h-2 w-2 shrink-0 rounded-full ${active ? "bg-orange-400" : "border border-slate-600"}`}
+      />
+      <span className="flex min-w-0 flex-col">
+        <span className="text-sm font-semibold leading-tight first-letter:uppercase">{label}</span>
+        {detail && <span className="text-[11px] leading-tight text-slate-400">{detail}</span>}
+      </span>
     </button>
   );
 }
 
 /**
- * Whether the kiosk is up, and when it last checked in.
- * @param props.control - From useDisplayControl.
- * @param props.nowMs - Current time on the backend's clock.
- */
-function KioskStatus({ control, nowMs }: { control: DisplayControl; nowMs: number }) {
-  const seen = control.kioskSeenMs === null ? "never checked in" : `checked in ${formatElapsed(nowMs - control.kioskSeenMs)} ago`;
-  return (
-    <div className="flex items-center gap-2 text-xs text-slate-400">
-      <span className={`h-2 w-2 rounded-full ${control.online ? "bg-green-400" : "bg-slate-600"}`} />
-      <span className={control.online ? "text-green-300" : "text-slate-300"}>{control.online ? "Online" : "Offline"}</span>
-      <span>- {seen}</span>
-    </div>
-  );
-}
-
-/**
- * The "now showing" card.
+ * The status card: online or not, what's on screen, and how it got there.
  * @param props.control - From useDisplayControl.
  * @param props.nowMs - Current time on the backend's clock.
  */
 function NowShowing({ control, nowMs }: { control: DisplayControl; nowMs: number }) {
   const description = control.state ? describeDisplay(control.state, nowMs) : null;
+  const seen = control.kioskSeenMs === null ? "never" : `${formatElapsed(nowMs - control.kioskSeenMs)} ago`;
   return (
     <Card className="p-4">
-      <KioskStatus control={control} nowMs={nowMs} />
-      <div className="mt-4 text-xs font-semibold uppercase tracking-wider text-slate-500">Now showing</div>
-      <div className="mt-1 text-2xl font-bold text-white">{description?.showing ?? "Unknown"}</div>
-      <div className="mt-1 text-sm text-slate-400">
+      <div className="flex items-center justify-between gap-3 text-xs">
+        <span className="font-semibold uppercase tracking-wider text-slate-500">Now showing</span>
+        <span className="flex items-center gap-1.5 text-slate-400">
+          <span className={`h-2 w-2 rounded-full ${control.online ? "bg-green-400" : "bg-slate-600"}`} />
+          {control.online ? "Online" : "Offline"} · {seen}
+        </span>
+      </div>
+      <div className="mt-1 text-xl font-bold text-white">{description?.showing ?? "Unknown"}</div>
+      <div className="mt-0.5 text-sm text-slate-400">
         {description ? description.mode : "the kiosk hasn't reported in since the backend started"}
-        {description?.nextChangeInMs != null && ` - next in ${Math.ceil(description.nextChangeInMs / MS_PER_S)} s`}
+        {description?.nextChangeInMs != null && ` · next in ${Math.ceil(description.nextChangeInMs / MS_PER_S)} s`}
       </div>
     </Card>
   );
@@ -196,20 +203,19 @@ function PresetDeck({
 }) {
   const shown = bpmPresetsShown(state, CONTROL_CONFIG, nowMs);
   return (
-    <Section title="Milkdrop presets">
-      <Card className="p-3">
-        <div className="text-xs text-slate-500">{shown ? "Playing" : "Milkdrop isn't on either screen"}</div>
-        <div className="mt-0.5 flex flex-wrap items-center gap-2 break-words text-sm font-semibold text-white">
-          {shown ? (playing ?? "starting...") : "Any button here puts it on the bottom screen"}
-          {shown && mode.preset.held && <Badge tone="orange">held</Badge>}
-        </div>
+    <Section title="Milkdrop" note="auto moves on every 32 beats">
+      <Card className="flex items-center gap-2 px-3 py-2.5">
+        <span className={`min-w-0 flex-1 break-words text-sm ${shown ? "font-semibold text-white" : "text-slate-400"}`}>
+          {shown ? (playing ?? "starting...") : "Not on screen: a button here puts it on the bottom screen"}
+        </span>
+        {shown && mode.preset.held && <Badge tone="orange">held</Badge>}
       </Card>
       <div className="grid grid-cols-2 gap-2">
-        <Button className="min-h-16 text-base" disabled={disabled} onClick={() => press([presetActionKey("prev")])}>
-          Previous preset
+        <Button className="min-h-14 text-base" disabled={disabled} onClick={() => press([presetActionKey("prev")])}>
+          Previous
         </Button>
-        <Button variant="primary" className="min-h-16 text-base" disabled={disabled} onClick={() => press([presetActionKey("next")])}>
-          Next preset
+        <Button variant="primary" className="min-h-14 text-base" disabled={disabled} onClick={() => press([presetActionKey("next")])}>
+          Next
         </Button>
       </div>
       <Segmented
@@ -218,10 +224,26 @@ function PresetDeck({
         onChange={(value) => press([presetActionKey(value)])}
         disabled={disabled}
       />
-      <p className="text-xs text-slate-500">
-        Auto moves on every 32 beats; previous / next hold the one they land on. The presets are shuffled, so next is
-        always a surprise.
-      </p>
+    </Section>
+  );
+}
+
+/**
+ * Whether the dancers take turns or the cat stays up. Picking the cat puts the
+ * dancers on the bottom screen if neither screen has them.
+ * @param props.mode - Bpm mode.
+ * @param props.disabled - Grey the buttons out.
+ * @param props.press - Sends keys.
+ */
+function DancersPicker({ mode, disabled, press }: { mode: BpmMode; disabled: boolean; press: Press }) {
+  return (
+    <Section title="Dancers">
+      <Segmented
+        options={DANCER_OPTIONS}
+        value={mode.catHeld ? "cat" : "turns"}
+        onChange={(value) => press([dancersKey(value === "cat")])}
+        disabled={disabled}
+      />
     </Section>
   );
 }
@@ -251,19 +273,18 @@ function BottomScreenPicker({
   const onNow = BPM_VIEW_INFO[bpmViewAt(state, CONTROL_CONFIG, nowMs)]?.label;
   return (
     <Section title="Bottom screen" note="the monitor">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        <RemoteButton
-          label="cycle all"
-          detail={cycling && onNow ? `on ${onNow} now` : "key b"}
+      <div className={CHOICE_GRID_CLASS}>
+        <Choice
+          label="cycle"
+          detail={cycling && onNow ? `on ${onNow}` : undefined}
           active={cycling}
           disabled={disabled}
           onPress={() => press([KEY.bpm])}
         />
         {BPM_VIEW_INFO.map((view, i) => (
-          <RemoteButton
+          <Choice
             key={view.id}
             label={view.label}
-            detail={`key ${i + 1}`}
             active={mode.heldView === i}
             disabled={disabled}
             onPress={() => press([String(i + 1)])}
@@ -284,16 +305,15 @@ function BottomScreenPicker({
 function TopScreenPicker({ mode, disabled, press }: { mode: BpmMode; disabled: boolean; press: Press }) {
   return (
     <Section title="Top screen" note="the laptop">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        <RemoteButton
+      <div className={CHOICE_GRID_CLASS}>
+        <Choice
           label="same as bottom"
-          detail="follows it"
           active={mode.top === "same"}
           disabled={disabled}
           onPress={() => press([topViewKey("same")])}
         />
         {BPM_VIEW_INFO.map((view, i) => (
-          <RemoteButton
+          <Choice
             key={view.id}
             label={view.label}
             active={mode.top === i}
@@ -301,9 +321,8 @@ function TopScreenPicker({ mode, disabled, press }: { mode: BpmMode; disabled: b
             onPress={() => press([topViewKey(i)])}
           />
         ))}
-        <RemoteButton
+        <Choice
           label="tempo"
-          detail="the bpm number"
           active={mode.top === "tempo"}
           disabled={disabled}
           onPress={() => press([topViewKey("tempo")])}
@@ -331,15 +350,15 @@ function BeatSync({ disabled, press }: { disabled: boolean; press: Press }) {
         </Button>
       </div>
       <p className="mt-2 text-xs text-slate-500">
-        Nudges where the beat lands on screen by 10 ms (the kiosk&apos;s - and = keys). Put calibration on a screen and
-        play a click track to line it up.
+        Nudges the on-screen beat by 10 ms. Put calibration on a screen and play a click track to line it up.
       </p>
     </details>
   );
 }
 
 /**
- * The dj remote, shown in bpm mode: presets first, then each screen, then the rarely touched stuff.
+ * The dj remote, shown in bpm mode: presets first, then the dancers and each
+ * screen, then the rarely touched stuff.
  * @param props.state - Control state (in bpm mode).
  * @param props.mode - Its bpm mode.
  * @param props.nowMs - Current time on the backend's clock.
@@ -365,14 +384,15 @@ function DjControls({
   return (
     <>
       <PresetDeck state={state} mode={mode} nowMs={nowMs} playing={playing} disabled={disabled} press={press} />
+      <DancersPicker mode={mode} disabled={disabled} press={press} />
       <BottomScreenPicker state={state} mode={mode} nowMs={nowMs} disabled={disabled} press={press} />
       <TopScreenPicker mode={mode} disabled={disabled} press={press} />
       <Section title="Find a preset">
         <PresetBrowser playing={playing} disabled={disabled} press={press} />
       </Section>
       <BeatSync disabled={disabled} press={press} />
-      <Button variant="danger" className="min-h-14" disabled={disabled} onClick={() => press([KEY.escape])}>
-        Leave BPM (mic off, back to the rotation)
+      <Button variant="danger" className="min-h-12" disabled={disabled} onClick={() => press([KEY.escape])}>
+        Leave BPM
       </Button>
     </>
   );
@@ -400,7 +420,7 @@ function StepControls({
   const target = state ? stepTarget(state, nowMs) : "screen";
   const back = state ? backAction(state) : null;
   return (
-    <Section title="Move">
+    <Section title="Move" note={`steps one ${target} and holds`}>
       <div className="grid grid-cols-2 gap-2">
         <Button className="min-h-14" disabled={disabled} onClick={() => press([KEY.prev])}>
           Previous {target}
@@ -409,17 +429,15 @@ function StepControls({
           Next {target}
         </Button>
       </div>
-      {back && <RemoteButton label={back} detail="key backspace" disabled={disabled} onPress={() => press([KEY.back])} />}
-      <RemoteButton
-        label="standard rotation"
-        detail="key esc"
-        active={state?.mode.kind === "rotation"}
-        disabled={disabled}
-        onPress={() => press([KEY.escape])}
-      />
-      <p className="text-xs text-slate-500">
-        Previous / next move one {target} and hold it there. {back ? `"${back}" undoes the last hold.` : ""}
-      </p>
+      <div className="grid grid-cols-2 gap-2">
+        <Choice
+          label="standard rotation"
+          active={state?.mode.kind === "rotation"}
+          disabled={disabled}
+          onPress={() => press([KEY.escape])}
+        />
+        {back && <Choice label={back} disabled={disabled} onPress={() => press([KEY.back])} />}
+      </div>
     </Section>
   );
 }
@@ -448,22 +466,16 @@ function RotationControls({
   const shortcuts = SHORTCUTS.filter((shortcut) => shortcut.action.kind !== "bpm");
   return (
     <>
-      <div className="flex flex-col gap-2">
-        <Button variant="primary" className="min-h-16 text-base" disabled={disabled} onClick={() => press([KEY.escape, KEY.bpm])}>
-          Start BPM visuals
-        </Button>
-        <p className="text-xs text-slate-500">
-          Turns the kiosk&apos;s mic on and puts music visuals on both screens, with dj controls here.
-        </p>
-      </div>
+      <Button variant="primary" className="min-h-14 text-base" disabled={disabled} onClick={() => press([KEY.escape, KEY.bpm])}>
+        Start BPM visuals
+      </Button>
       <StepControls state={state} nowMs={nowMs} disabled={disabled} press={press} />
       <Section title="Show">
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {shortcuts.map((shortcut) => (
-            <RemoteButton
+            <Choice
               key={shortcut.key}
               label={shortcut.label}
-              detail={`key ${shortcut.key}`}
               active={mode ? isShortcutActive(shortcut, mode) : false}
               disabled={disabled}
               onPress={() => press([KEY.escape, shortcut.key])}
@@ -471,8 +483,7 @@ function RotationControls({
           ))}
         </div>
       </Section>
-      <Section title="Milkdrop presets">
-        <p className="text-xs text-slate-500">Picking a preset starts BPM visuals on it.</p>
+      <Section title="Milkdrop presets" note="picking one starts BPM visuals">
         <PresetBrowser playing={null} disabled={disabled} press={press} />
       </Section>
     </>
@@ -508,18 +519,22 @@ export default function DisplayTab() {
   const disabled = !control.online;
   const bpmMode = state?.mode.kind === "bpm" ? state.mode : null;
   return (
-    <div className="flex flex-col gap-6">
+    <div className="mx-auto flex max-w-xl flex-col gap-6">
       <div>
         <NowShowing control={control} nowMs={nowMs} />
         <FlashMessage flash={flash} />
+        {control.error && (
+          <p role="alert" className="mt-3 rounded-lg bg-red-950 px-3 py-2 text-sm text-red-300">
+            {control.error}
+          </p>
+        )}
+        {!control.online && (
+          <p role="status" className="mt-3 rounded-lg border border-amber-900 bg-amber-950/40 px-3 py-2 text-sm text-amber-200">
+            The kiosk isn&apos;t checking in, so presses would be dropped. Is displaytop on? See
+            pi/docs/services/display-kiosk.md, &quot;Remote control&quot;.
+          </p>
+        )}
       </div>
-      {control.error && <p className="text-sm text-red-300">{control.error}</p>}
-      {!control.online && (
-        <p className="text-sm text-slate-400">
-          The kiosk&apos;s surfcam agent isn&apos;t checking in, so presses would be dropped. Is displaytop on and
-          online? See pi/docs/services/display-kiosk.md, &quot;Remote control&quot;.
-        </p>
-      )}
 
       {state && bpmMode ? (
         <DjControls

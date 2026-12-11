@@ -92,12 +92,15 @@ function turnBars(turn: Turn, video: HTMLVideoElement | undefined, barMs: number
  * disco flier for a bar, and 70s dance clips for as many whole bars as they
  * hold, played from their start (a clip under MIN_LONG_CLIP_BARS gets a bar
  * and carries on from where it left off), and a cat nodding on the beat.
+ * While the remote holds the cat it's all cat, on both screens; the turns keep
+ * counting underneath, so letting go picks up wherever they've got to.
  */
-export default function BpmDancers({ stream, side }: BpmViewProps) {
+export default function BpmDancers({ stream, side, catHeld }: BpmViewProps) {
   const { tempoRef } = stream;
   const [pool] = useState(() => screenPool(Math.floor(Date.now() / SEED_WINDOW_MS), side));
   const [current, setCurrent] = useState(() => randomTurn(pool, null));
   const currentRef = useRef(current);
+  const shown = catHeld ? CAT_TURN : current;
   const videoRefs = useRef(new Map<string, HTMLVideoElement>());
 
   useEffect(() => {
@@ -136,10 +139,10 @@ export default function BpmDancers({ stream, side }: BpmViewProps) {
   useEffect(() => {
     for (const [name, video] of videoRefs.current) {
       // a play cut short by the next turn rejects, which is fine
-      if (name === current.name) video.play().catch(() => {});
+      if (name === shown.name) video.play().catch(() => {});
       else video.pause();
     }
-  }, [current]);
+  }, [shown]);
 
   return (
     <div
@@ -160,13 +163,13 @@ export default function BpmDancers({ stream, side }: BpmViewProps) {
             loop
             playsInline
             preload="auto"
-            className={`absolute inset-0 h-full w-full object-contain ${clip.name === current.name ? "" : "invisible"}`}
+            className={`absolute inset-0 h-full w-full object-contain ${clip.name === shown.name ? "" : "invisible"}`}
           />
         ))}
-      {current.kind === "cat" && <DancingCat tempoRef={tempoRef} />}
-      {current.kind === "peanut" && (
+      {shown.kind === "cat" && <DancingCat tempoRef={tempoRef} />}
+      {shown.kind === "peanut" && (
         // eslint-disable-next-line @next/next/no-img-element -- an animated webp, next/image would freeze it
-        <img key={current.name} src={current.src} alt={current.name} className="h-[85%] w-auto object-contain" />
+        <img key={shown.name} src={shown.src} alt={shown.name} className="h-[85%] w-auto object-contain" />
       )}
     </div>
   );
