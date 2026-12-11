@@ -10,17 +10,18 @@ const BEATS_PER_DANCER = 4;
 const NO_BEAT_DANCER_INTERVAL_MS = 8_000;
 
 const CLIP_DIR = "/video/disco/clips";
-// the attire clips from the flier, the soul train line's wildest dancers, and the kid in sunglasses
+// the attire clips from the flier, the soul train line's wildest dancers, the kid in sunglasses and john
 const CLIP_NAMES = [
   "attire1",
-  "soul-train-yellow-suits",
   "attire2",
-  "soul-train-splits",
   "attire3",
+  "soul-train-yellow-suits",
+  "soul-train-splits",
   "soul-train-green-shirt",
   "soul-train-purple",
-  "kid-dancing",
   "soul-train-floor",
+  "kid-dancing",
+  "john",
 ];
 
 interface Turn {
@@ -32,21 +33,42 @@ interface Turn {
 const PEANUT_TURNS: Turn[] = DANCERS.map((dancer) => ({ kind: "peanut", name: dancer.name, src: dancer.animSrc }));
 const CLIP_TURNS: Turn[] = CLIP_NAMES.map((name) => ({ kind: "clip", name, src: `${CLIP_DIR}/${name}.mp4` }));
 
-// peanuts and clips take turns, so neither bunches up
-const TURNS: Turn[] = Array.from({ length: Math.max(PEANUT_TURNS.length, CLIP_TURNS.length) }).flatMap((_, i) =>
-  [PEANUT_TURNS[i], CLIP_TURNS[i]].filter((t) => t !== undefined)
-);
+const TURNS: Turn[] = [...PEANUT_TURNS, ...CLIP_TURNS];
 
-// the top screen starts half way round, so the two screens never show the same dancer
+// the top screen shows the dancer this far on from the bottom's pick, so the two never match
 const SECONDARY_TURN_OFFSET = Math.floor(TURNS.length / 2);
+// both screens open bpm mode together, so seeding with the minute gives them the same random picks
+const SEED_WINDOW_MS = 60_000;
+const SEED_MIX = 997;
+
+/** a well mixed 32 bit hash of an integer (mulberry32's step) */
+function hashInt(value: number): number {
+  let t = (value + 0x6d2b79f5) | 0;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return (t ^ (t >>> 14)) >>> 0;
+}
+
+interface Pick {
+  count: number;
+  index: number;
+}
+
+/** the next random dancer, never the one just shown */
+function nextPick(seed: number, previous: Pick): Pick {
+  const count = previous.count + 1;
+  const index = hashInt(seed * SEED_MIX + count) % TURNS.length;
+  return { count, index: index === previous.index ? (index + 1) % TURNS.length : index };
+}
 
 /**
- * Dancers taking turns, a new one every BEATS_PER_DANCER beats: the peanuts
- * kids from the disco flier and 70s dance floor clips. Clips stay loaded and
- * pick up where they left off on their next turn.
+ * A random dancer every BEATS_PER_DANCER beats: the peanuts kids from the
+ * disco flier and 70s dance floor clips. Clips stay loaded and pick up where
+ * they left off on their next turn.
  */
 export default function BpmDancers({ stream, side }: BpmViewProps) {
-  const [turn, setTurn] = useState(0);
+  const [seed] = useState(() => Math.floor(Date.now() / SEED_WINDOW_MS));
+  const [pick, setPick] = useState(() => nextPick(seed, { count: 0, index: -1 }));
   const { tempoRef } = stream;
   const videoRefs = useRef(new Map<string, HTMLVideoElement>());
 
@@ -67,14 +89,14 @@ export default function BpmDancers({ stream, side }: BpmViewProps) {
       const isIdleDue = phase === null && frameMs - lastChangeMs >= NO_BEAT_DANCER_INTERVAL_MS;
       if (!isBeatDue && !isIdleDue) return;
       lastChangeMs = frameMs;
-      setTurn((current) => current + 1);
+      setPick((previous) => nextPick(seed, previous));
     };
     animationFrameId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(animationFrameId);
-  }, [tempoRef]);
+  }, [tempoRef, seed]);
 
   const offset = side === "secondary" ? SECONDARY_TURN_OFFSET : 0;
-  const current = TURNS[(turn + offset) % TURNS.length];
+  const current = TURNS[(pick.index + offset) % TURNS.length];
 
   useEffect(() => {
     for (const [name, video] of videoRefs.current) {
