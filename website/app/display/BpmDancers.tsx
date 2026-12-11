@@ -13,7 +13,7 @@ const NO_BEAT_PERIOD_MS = 2_000;
 const MS_PER_S = 1000;
 
 const CLIP_DIR = "/video/disco/clips";
-// the attire clips from the flier, the soul train line's wildest dancers, the kid in sunglasses, john and pulp fiction
+// the attire clips from the flier, the soul train line's wildest dancers, the kid in sunglasses, john, pulp fiction and nathan
 const CLIP_NAMES = [
   "attire1",
   "attire2",
@@ -27,6 +27,7 @@ const CLIP_NAMES = [
   "john",
   "pulp1",
   "pulp2",
+  "nathan",
 ];
 
 interface Turn {

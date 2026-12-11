@@ -358,7 +358,7 @@ To add a view, build it as a component taking `{ stream }` that draws through
 to `BPM_VIEW_COMPONENTS` in `BpmPanel.tsx` (digits 1-9 can pick up to
 nine views). A view that needs the raw audio sets `needsWaveform` (see MilkDrop).
 
-**Dancers** (`BpmDancers`): the clips are in `website/public/video/disco/clips/` (12 files, ~21 MB,
+**Dancers** (`BpmDancers`): the clips are in `website/public/video/disco/clips/` (13 files, ~23 MB,
 720 px tall, 30 fps, h264 crf 26, no audio), all of a screen's half kept loaded with only the current one playing. Cut from gitignored `input/disco/`:
 
 | Clip | Source |
@@ -372,6 +372,7 @@ nine views). A view that needs the raw audio sets `needsWaveform` (see MilkDrop)
 | `kid-dancing.mp4` | `kid_dancing.mp4` whole (one handheld shot of a kid in sunglasses at a club) |
 | `john.mp4` | `john.mp4` whole (9 s) |
 | `pulp1.mp4`, `pulp2.mp4` | `pulp1.mp4` (25 s) and `pulp2.mp4` (34 s) whole |
+| `nathan.mp4` | `nathan.mp4` whole (20 s) |
 
 Each soul train clip is one shot of the line. To add one, cut it the same way and add its name to
 `CLIP_NAMES`.
