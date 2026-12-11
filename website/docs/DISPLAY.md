@@ -44,7 +44,7 @@ so its polling/timers stop automatically — an inactive panel costs nothing.
 | `website/app/display/BpmCalibration.tsx` | View 2, calibration: spectrogram, onset curve with detected beats, level meter, tempo scores, beat flash |
 | `website/app/display/BpmHalo.tsx` | View 3, halo: turning ring of spectrum spokes round a bass-driven core, light trails, sparks on each beat |
 | `website/app/display/BpmDjView.tsx` | View 4, dj meters: low/mid/high meters in dB, beat counter, three-band scrolling waveform with beat grid |
-| `website/app/display/BpmDancers.tsx` | View 6, dancers: the disco flier's peanuts kids taking turns dancing, a new one every 4 beats |
+| `website/app/display/BpmDancers.tsx` | View 6, dancers: the disco flier's peanuts kids and 70s dance clips taking turns, a new one every 4 beats |
 | `website/app/display/BpmMilkdrop.tsx` | View 5, milkdrop: all ~395 MilkDrop presets via butterchurn (WebGL), fed the agent's raw waveform, a new preset every 32 beats or by hand with ] / [ |
 | `website/app/display/milkdropPresets.ts` | Loads and merges the four preset packs (`loadPresetLibrary`) and gives the fixed sorted order (`sortedPresetNames`) that `preset-<n>` keys index; shared with the admin remote's preset browser |
 | `website/app/display/butterchurn.d.ts` | Minimal types for the `butterchurn` and `butterchurn-presets` packages |
@@ -344,7 +344,7 @@ screen is set to (below). The views, in `BPM_VIEWS` order:
 | 3 | halo (`BpmHalo`) | A slowly turning ring of spectrum spokes round a glowing core that swells with the bass, drawn with light trails. Each beat throws a burst of sparks outward, kicks the spin and steps the colours |
 | 4 | dj meters (`BpmDjView`) | The room split like a mixer's three-band EQ (low < 250 Hz, mid to 2.5 kHz, high above): a meter per band in dB with peak hold, the tempo with a four-beat counter and phase bar, and a scrolling three-band waveform (blue lows, orange mids, white highs, like CDJ waveforms) under the detected beat grid |
 | 5 | milkdrop (`BpmMilkdrop`) | MilkDrop presets (below) |
-| 6 | dancers (`BpmDancers`) | One peanuts kid at a time from the disco flier (`DANCERS` in `components/disco/constants.ts`), dancing their looping webp on the flier's night sky. The next kid steps in every 4 beats (every 8 s with no beat). The top screen runs half way round the line-up from the bottom, so the two never show the same kid |
+| 6 | dancers (`BpmDancers`) | One dancer at a time on the flier's night sky, the next stepping in every 4 beats (every 8 s with no beat): the peanuts kids from the disco flier (`DANCERS` in `components/disco/constants.ts`) taking turns with 70s dance floor clips (below). The top screen runs half way round the line-up from the bottom, so the two never show the same dancer (with 14 turns, one shows a kid while the other shows a clip) |
 
 Bpm mode starts cycling through them every `PANEL_ROTATE_INTERVAL_MS`, or holds one (keys
 under "Keyboard Control"). `BpmPanel` is the same component whichever view is up, so
@@ -357,6 +357,22 @@ To add a view, build it as a component taking `{ stream }` that draws through
 `useCanvasLoop`, add its info to `BPM_VIEW_INFO` in `displayConfig.ts` and its component
 to `BPM_VIEW_COMPONENTS` in `BpmPanel.tsx` (digits 1-9 can pick up to
 nine views). A view that needs the raw audio sets `needsWaveform` (see MilkDrop).
+
+**Dancers** (`BpmDancers`): the clips are in `website/public/video/disco/clips/` (8 files, ~9.6 MB,
+720 px tall, 30 fps, h264 crf 26, no audio), all kept loaded with only the current one playing,
+so a clip picks up where it left off on its next turn. Cut from gitignored `input/disco/`:
+
+| Clip | Source |
+|------|--------|
+| `attire1..3.mp4` | `attire1..3.mp4` whole, cropped square clear of the news logo like the flier's attire clip (`crop=ih:ih:120:0`; `crop=1400:1400:150:50` for 2) |
+| `soul-train-purple.mp4` | `soul train.mp4` 1.2-13.0 s |
+| `soul-train-yellow-suits.mp4` | 33.0-39.2 s |
+| `soul-train-splits.mp4` | 64.1-74.2 s |
+| `soul-train-green-shirt.mp4` | 108.5-118.3 s |
+| `soul-train-floor.mp4` | 118.6-125.9 s |
+
+Each soul train clip is one shot of the line. To add one, cut it the same way and add its name to
+`CLIP_NAMES`.
 
 **MilkDrop** (`BpmMilkdrop`): the Winamp visualizer's presets, run in WebGL 2 by
 [butterchurn](https://github.com/jberg/butterchurn) with every preset from all four
