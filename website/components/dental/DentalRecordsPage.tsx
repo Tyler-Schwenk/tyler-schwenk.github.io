@@ -10,10 +10,10 @@ import {
   type DentalAccess,
   type DentalRecords,
 } from "@/app/dental/dentalApi";
-import { formatDentalDate, withoutPrivate } from "@/app/dental/dentalFormat";
+import { formatDentalDate, imagingRecords, withoutPrivate } from "@/app/dental/dentalFormat";
 import { DentalFilesProvider, saveBlobUrl } from "./DentalFiles";
 import DentalFileList from "./DentalFileList";
-import DentalImaging from "./DentalImaging";
+import DentalImaging, { XrayGallery } from "./DentalImaging";
 import DentalProviders from "./DentalProviders";
 import DentalShares from "./DentalShares";
 import DentalSnapshot from "./DentalSnapshot";
@@ -178,7 +178,7 @@ function RecordsView({
 }
 
 /**
- * who the records are for, who's looking, and the download, print and log out buttons.
+ * who the records are for, who's looking, and the x-rays, download, print and log out buttons.
  *
  * @param props.data - the records.
  * @param props.access - how they were loaded.
@@ -187,6 +187,9 @@ function RecordsView({
 function Header({ data, access, onAdminLogout }: { data: DentalRecords; access: DentalAccess; onAdminLogout: () => void }) {
   const [zipping, setZipping] = useState(false);
   const [zipError, setZipError] = useState<string | null>(null);
+  const [showXrays, setShowXrays] = useState(false);
+  const closeXrays = useCallback(() => setShowXrays(false), []);
+  const images = imagingRecords(data.records);
 
   const downloadAll = async () => {
     setZipping(true);
@@ -221,6 +224,11 @@ function Header({ data, access, onAdminLogout }: { data: DentalRecords; access: 
         {data.visits.length} visits, {data.records.length} files - summary updated {formatDentalDate(data.updated)}
       </p>
       <div className="mt-4 flex flex-wrap gap-2 print:hidden">
+        {images.length > 0 && (
+          <button type="button" onClick={() => setShowXrays(true)} className="rounded-lg bg-stone-900 px-4 py-2.5 font-semibold text-white hover:bg-stone-700">
+            View x-rays ({images.length})
+          </button>
+        )}
         <button
           type="button"
           onClick={() => void downloadAll()}
@@ -239,6 +247,7 @@ function Header({ data, access, onAdminLogout }: { data: DentalRecords; access: 
         )}
       </div>
       {zipError && <p className="mt-2 text-sm text-red-700">{zipError}</p>}
+      {showXrays && <XrayGallery records={images} onClose={closeXrays} />}
     </header>
   );
 }

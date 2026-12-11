@@ -5,7 +5,7 @@ import { fetchRecordFile, type DentalAccess, type DentalRecord } from "@/app/den
 import { fileName, formatDentalDate, isImageFile } from "@/app/dental/dentalFormat";
 
 /**
- * opening and saving the record files. they're private, so a plain <a href> or <img src>
+ * opening and downloading the record files. they're private, so a plain <a href> or <img src>
  * can't fetch them (no way to send the login); each one's fetched with the access header
  * instead, kept as a blob url for the rest of the visit, and shown in the viewer.
  */
@@ -15,8 +15,8 @@ interface DentalFilesValue {
   fileUrl: (record: DentalRecord) => Promise<string>;
   /** opens the viewer on a record. */
   open: (record: DentalRecord) => void;
-  /** saves a record's file under its own name. */
-  save: (record: DentalRecord) => Promise<void>;
+  /** downloads a record's file under its own name. */
+  download: (record: DentalRecord) => Promise<void>;
 }
 
 const DentalFilesContext = createContext<DentalFilesValue | null>(null);
@@ -24,7 +24,7 @@ const DentalFilesContext = createContext<DentalFilesValue | null>(null);
 /**
  * the file helpers, for anything under DentalFilesProvider.
  *
- * @returns {DentalFilesValue} fileUrl, open and save.
+ * @returns {DentalFilesValue} fileUrl, open and download.
  * @throws {Error} outside the provider.
  */
 export function useDentalFiles(): DentalFilesValue {
@@ -79,9 +79,9 @@ export function DentalFilesProvider({ access, children }: { access: DentalAccess
     [access]
   );
 
-  const save = useCallback(async (record: DentalRecord) => saveBlobUrl(await fileUrl(record), fileName(record)), [fileUrl]);
+  const download = useCallback(async (record: DentalRecord) => saveBlobUrl(await fileUrl(record), fileName(record)), [fileUrl]);
 
-  const value = useMemo(() => ({ fileUrl, open: setViewing, save }), [fileUrl, save]);
+  const value = useMemo(() => ({ fileUrl, open: setViewing, download }), [fileUrl, download]);
 
   return (
     <DentalFilesContext.Provider value={value}>
@@ -150,7 +150,7 @@ function ThumbImage({ record }: { record: DentalRecord }) {
 }
 
 /**
- * the full-screen viewer: the image, or the pdf in a frame, with save and close.
+ * the full-screen viewer: the image, or the pdf in a frame, with download and close.
  *
  * @param props.record - what to show.
  * @param props.onClose - closes it.
@@ -159,9 +159,14 @@ function RecordViewer({ record, onClose }: { record: DentalRecord; onClose: () =
   const { url, error } = useRecordUrl(record);
 
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => event.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    // capture phase and stop, so esc only closes this and not the x-ray gallery under it
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      onClose();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, [onClose]);
 
   return (
@@ -175,7 +180,7 @@ function RecordViewer({ record, onClose }: { record: DentalRecord; onClose: () =
         </div>
         {url && (
           <button type="button" onClick={() => saveBlobUrl(url, fileName(record))} className="rounded-lg bg-stone-100 px-3 py-2 text-sm font-semibold text-stone-900">
-            Save
+            Download
           </button>
         )}
         <button type="button" onClick={onClose} className="rounded-lg bg-stone-700 px-3 py-2 text-sm font-semibold">

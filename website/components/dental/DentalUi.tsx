@@ -61,13 +61,13 @@ export function Section({ title, children, className = "" }: { title?: string; c
 }
 
 /**
- * one file in a list: its title, date and teeth, with view and save.
+ * one file in a list: its title, date and teeth, with view and download.
  *
  * @param props.record - the record.
  * @param props.showDate - show its date (lists inside a visit leave it out).
  */
 export function RecordRow({ record, showDate = true }: { record: DentalRecord; showDate?: boolean }) {
-  const { open, save } = useDentalFiles();
+  const { open, download } = useDentalFiles();
   return (
     <li className="flex items-center gap-3 border-t border-stone-100 py-2 first:border-t-0">
       <button type="button" onClick={() => open(record)} className="min-w-0 flex-1 text-left">
@@ -80,10 +80,10 @@ export function RecordRow({ record, showDate = true }: { record: DentalRecord; s
       </button>
       <button
         type="button"
-        onClick={() => void save(record)}
+        onClick={() => void download(record)}
         className="shrink-0 rounded-lg border border-stone-300 px-2.5 py-1.5 text-xs font-semibold text-stone-700 hover:border-teal-600 print:hidden"
       >
-        Save
+        Download
       </button>
     </li>
   );

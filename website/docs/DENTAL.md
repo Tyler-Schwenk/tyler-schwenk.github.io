@@ -19,7 +19,9 @@ Where the records come from, the manifest's format and share links:
 
 ## What's on it
 
-- **Header**: name, date of birth, counts, when the summary was updated. Download everything
+- **Header**: name, date of birth, counts, when the summary was updated. View x-rays (shown
+  when there are any) opens `XrayGallery`, a near full-screen popup of every dated x-ray and
+  photo, newest first, each tappable to open in the viewer and with its own Download. Download everything
   (a zip of every file plus a `README.txt` summary with the timeline and clinical notes, newest first), Print
   summary, and Log out for the admin. A share link sees who it's for and when it runs out.
 - **Snapshot** (`DentalSnapshot`), written for a dentist taking Tyler on (or an office
@@ -56,7 +58,7 @@ Where the records come from, the manifest's format and share links:
 The record files are private, so an `<img src>` or `<a href>` can't load them. `DentalFiles`
 fetches each with the access header, keeps it as a blob url for the visit (revoked when the
 access changes), and shows it in a full-screen viewer: images inline, PDFs in a frame, with
-Save and Close (Esc closes too). `RecordThumb` is the tap-to-open preview the timeline and
+Download and Close (Esc closes too, and only the viewer when it's open over the x-ray gallery). `RecordThumb` is the tap-to-open preview the timeline and
 imaging views use.
 
 Printing renders the open view with the filter controls hidden and every visit's notes
@@ -75,7 +77,7 @@ expanded.
 | `components/dental/useDentalAccess.ts` | Share token or admin login |
 | `components/dental/DentalFiles.tsx` | Blob cache, viewer, `RecordThumb`, `saveBlobUrl` |
 | `components/dental/DentalTimeline.tsx` | Timeline and `VisitCard` |
-| `components/dental/DentalImaging.tsx` | Imaging by tooth |
+| `components/dental/DentalImaging.tsx` | Imaging by tooth, and `XrayGallery` (the header's x-ray popup) |
 | `components/dental/DentalProviders.tsx` | By dentist |
 | `components/dental/DentalFileList.tsx` | All files |
 | `components/dental/DentalShares.tsx` | Share link panel |
