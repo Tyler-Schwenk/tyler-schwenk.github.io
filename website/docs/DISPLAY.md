@@ -44,6 +44,7 @@ so its polling/timers stop automatically — an inactive panel costs nothing.
 | `website/app/display/BpmCalibration.tsx` | View 2, calibration: spectrogram, onset curve with detected beats, level meter, tempo scores, beat flash |
 | `website/app/display/BpmHalo.tsx` | View 3, halo: turning ring of spectrum spokes round a bass-driven core, light trails, sparks on each beat |
 | `website/app/display/BpmDjView.tsx` | View 4, dj meters: low/mid/high meters in dB, beat counter, three-band scrolling waveform with beat grid |
+| `website/app/display/DancingCat.tsx` | The dancers view's cat: a sprite sheet of a nodding loop, its frame driven by the beat so each nod lands on one |
 | `website/app/display/BpmDancers.tsx` | View 6, dancers: the disco flier's peanuts kids and 70s dance clips in random order, a bar each, long clips for as many bars as they hold |
 | `website/app/display/BpmMilkdrop.tsx` | View 5, milkdrop: all ~395 MilkDrop presets via butterchurn (WebGL), fed the agent's raw waveform, a new preset every 32 beats or by hand with ] / [ |
 | `website/app/display/milkdropPresets.ts` | Loads and merges the four preset packs (`loadPresetLibrary`) and gives the fixed sorted order (`sortedPresetNames`) that `preset-<n>` keys index; shared with the admin remote's preset browser |
@@ -344,7 +345,7 @@ screen is set to (below). The views, in `BPM_VIEWS` order:
 | 3 | halo (`BpmHalo`) | A slowly turning ring of spectrum spokes round a glowing core that swells with the bass, drawn with light trails. Each beat throws a burst of sparks outward, kicks the spin and steps the colours |
 | 4 | dj meters (`BpmDjView`) | The room split like a mixer's three-band EQ (low < 250 Hz, mid to 2.5 kHz, high above): a meter per band in dB with peak hold, the tempo with a four-beat counter and phase bar, and a scrolling three-band waveform (blue lows, orange mids, white highs, like CDJ waveforms) under the detected beat grid |
 | 5 | milkdrop (`BpmMilkdrop`) | MilkDrop presets (below) |
-| 6 | dancers (`BpmDancers`) | One dancer at a time on the flier's night sky, a new random one on each change (never the same twice in a row): the peanuts kids from the disco flier (`DANCERS` in `components/disco/constants.ts`) and 70s dance floor clips (below). A kid stays up for a bar (4 beats); a clip 2 bars long or more plays from its start for as many whole bars as it holds at the current tempo, so every change still lands on a bar line (a shorter clip gets one bar and carries on where it left off). With no beat, a stand-in beat every 2 s keeps it going (an 8 s bar). Both screens shuffle the dancers with the same seed (the minute the view opened) and split them in half, the bottom screen drawing from one half and the top from the other, so the two never match |
+| 6 | dancers (`BpmDancers`) | One dancer at a time on the flier's night sky, a new random one on each change (never the same twice in a row): the peanuts kids from the disco flier (`DANCERS` in `components/disco/constants.ts`) 70s dance floor clips and a nodding cat (below). A kid stays up for a bar (4 beats), the cat for 4; a clip 2 bars long or more plays from its start for as many whole bars as it holds at the current tempo, so every change still lands on a bar line (a shorter clip gets one bar and carries on where it left off). With no beat, a stand-in beat every 2 s keeps it going (an 8 s bar). Both screens shuffle the dancers with the same seed (the minute the view opened) and split them in half, the bottom screen drawing from one half and the top from the other, so the two never match |
 
 Bpm mode starts cycling through them every `PANEL_ROTATE_INTERVAL_MS`, or holds one (keys
 under "Keyboard Control"). `BpmPanel` is the same component whichever view is up, so
@@ -373,6 +374,9 @@ nine views). A view that needs the raw audio sets `needsWaveform` (see MilkDrop)
 | `john.mp4` | `john.mp4` whole (9 s) |
 | `pulp1.mp4`, `pulp2.mp4` | `pulp1.mp4` (25 s) and `pulp2.mp4` (34 s) whole |
 | `nathan.mp4` | `nathan.mp4` whole (20 s) |
+| `cat-head.webp` | Not a clip: frames 228-281 of `cat head.mp4` (four nods, ending where it started), each 640x464, tiled 9x6 into one webp (~320 KB) |
+
+The cat (`DancingCat.tsx`) is drawn from that sprite sheet on a canvas, its frame picked from the beat clock: `NOD_FRAMES` holds the frame of each nod's lowest point, and between beats it runs from one nod's frame to the next, so every nod bottoms out on a beat whatever the tempo (with no beat, at the video's own pace, a nod every 450 ms).
 
 Each soul train clip is one shot of the line. To add one, cut it the same way and add its name to
 `CLIP_NAMES`.

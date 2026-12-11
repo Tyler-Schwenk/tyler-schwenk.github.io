@@ -4,12 +4,14 @@ import { useEffect, useRef, useState } from "react";
 import { DANCERS, NIGHT_SKY_BOTTOM, NIGHT_SKY_TOP } from "@/components/disco/constants";
 import { beatPhase, countBeat, type BeatCounter } from "./bpmAgent";
 import type { BpmViewProps } from "./BpmPanel";
+import DancingCat from "./DancingCat";
 
 const BEATS_PER_BAR = 4;
 // a clip this many bars long or more plays from its start for as many whole bars as it holds
 const MIN_LONG_CLIP_BARS = 2;
 // with no beat (silence, no lock) turns run on this stand-in beat, so a bar is 8 s
 const NO_BEAT_PERIOD_MS = 2_000;
+const CAT_BARS = 4;
 const MS_PER_S = 1000;
 
 const CLIP_DIR = "/video/disco/clips";
@@ -31,14 +33,16 @@ const CLIP_NAMES = [
 ];
 
 interface Turn {
-  kind: "peanut" | "clip";
+  kind: "peanut" | "clip" | "cat";
   name: string;
-  src: string;
+  /** the webp or clip; the cat draws itself */
+  src?: string;
 }
 
 const PEANUT_TURNS: Turn[] = DANCERS.map((dancer) => ({ kind: "peanut", name: dancer.name, src: dancer.animSrc }));
 const CLIP_TURNS: Turn[] = CLIP_NAMES.map((name) => ({ kind: "clip", name, src: `${CLIP_DIR}/${name}.mp4` }));
-const TURNS: Turn[] = [...PEANUT_TURNS, ...CLIP_TURNS];
+const CAT_TURN: Turn = { kind: "cat", name: "cat" };
+const TURNS: Turn[] = [...PEANUT_TURNS, ...CLIP_TURNS, CAT_TURN];
 
 // both screens open the view together, so seeding with the minute gives them the same split
 const SEED_WINDOW_MS = 60_000;
@@ -73,8 +77,9 @@ function randomTurn(pool: Turn[], previous: Turn | null): Turn {
   return choices[Math.floor(Math.random() * choices.length)];
 }
 
-/** how many bars a dancer stays up: a long clip as many as it holds, anyone else one */
-function turnBars(video: HTMLVideoElement | undefined, barMs: number): number {
+/** how many bars a dancer stays up: a long clip as many as it holds, the cat CAT_BARS, anyone else one */
+function turnBars(turn: Turn, video: HTMLVideoElement | undefined, barMs: number): number {
+  if (turn.kind === "cat") return CAT_BARS;
   if (!video || !Number.isFinite(video.duration)) return 1;
   const bars = Math.floor((video.duration * MS_PER_S) / barMs);
   return bars >= MIN_LONG_CLIP_BARS ? bars : 1;
@@ -84,7 +89,7 @@ function turnBars(video: HTMLVideoElement | undefined, barMs: number): number {
  * A random dancer each turn, changing on a bar line: the peanuts kids from the
  * disco flier for a bar, and 70s dance clips for as many whole bars as they
  * hold, played from their start (a clip under MIN_LONG_CLIP_BARS gets a bar
- * and carries on from where it left off).
+ * and carries on from where it left off), and a cat nodding on the beat.
  */
 export default function BpmDancers({ stream, side }: BpmViewProps) {
   const { tempoRef } = stream;
@@ -116,7 +121,7 @@ export default function BpmDancers({ stream, side }: BpmViewProps) {
       const next = randomTurn(pool, currentRef.current);
       const video = videoRefs.current.get(next.name);
       const beatMs = phase === null ? NO_BEAT_PERIOD_MS : (tempo?.period_ms ?? NO_BEAT_PERIOD_MS);
-      const bars = turnBars(video, beatMs * BEATS_PER_BAR);
+      const bars = turnBars(next, video, beatMs * BEATS_PER_BAR);
       if (video && bars >= MIN_LONG_CLIP_BARS) video.currentTime = 0;
       beatsLeft = bars * BEATS_PER_BAR;
       currentRef.current = next;
@@ -156,6 +161,7 @@ export default function BpmDancers({ stream, side }: BpmViewProps) {
             className={`absolute inset-0 h-full w-full object-contain ${clip.name === current.name ? "" : "invisible"}`}
           />
         ))}
+      {current.kind === "cat" && <DancingCat tempoRef={tempoRef} />}
       {current.kind === "peanut" && (
         // eslint-disable-next-line @next/next/no-img-element -- an animated webp, next/image would freeze it
         <img key={current.name} src={current.src} alt={current.name} className="h-[85%] w-auto object-contain" />
