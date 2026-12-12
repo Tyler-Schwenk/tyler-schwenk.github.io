@@ -362,7 +362,7 @@ To add a view, build it as a component taking `{ stream }` that draws through
 to `BPM_VIEW_COMPONENTS` in `BpmPanel.tsx` (digits 1-9 can pick up to
 nine views). A view that needs the raw audio sets `needsWaveform` (see MilkDrop).
 
-**Dancers** (`BpmDancers`): the clips are in `website/public/video/disco/clips/` (16 clips plus the cat, ~28 MB,
+**Dancers** (`BpmDancers`): the clips are in `website/public/video/disco/clips/` (16 clips plus the cat, ~29 MB,
 720 px tall, 30 fps, h264 crf 26, no audio), all of a screen's half kept loaded with only the current one playing. Cut from gitignored `input/disco/`:
 
 | Clip | Source |
@@ -375,7 +375,7 @@ nine views). A view that needs the raw audio sets `needsWaveform` (see MilkDrop)
 | `soul-train-floor.mp4` | 118.6-125.9 s |
 | `kid-dancing.mp4` | `kid_dancing.mp4` whole (one handheld shot of a kid in sunglasses at a club) |
 | `john.mp4` | `john.mp4` whole (9 s) |
-| `pulp1.mp4`, `pulp2.mp4` | `pulp1.mp4` (25 s) and `pulp2.mp4` (34 s) whole |
+| `pulp3.mp4`, `pulp4.mp4` | `pulp3.mp4` (27 s) and `pulp4.mp4` (37 s) whole |
 | `nathan.mp4` | `nathan.mp4` whole (20 s) |
 | `crip-walk.mp4` | `crip_walk.mp4` whole (24 s) |
 | `dawg.mp4` | `dawg.mp4` whole (12 s) |
@@ -387,7 +387,7 @@ The cat (`DancingCat.tsx`) is drawn from that sprite sheet on a canvas, its fram
 **Beat sync**: every clip's source still has the song the dancers are dancing to, so `website/scripts/analyze_dancer_beats.py` reads the audio of each clip's stretch of its source, finds its tempo and first beat (librosa's beat tracker for a rough grid, then a fine search over tempo and phase onto the onset peaks; every clip holds a steady tempo, so a bpm and a first beat describe it) and writes them to `website/data/dancerBeats.json`. Playback does no audio work:
 
 - A clip's turn starts on its first beat. The next clip is cued there (paused, already seeked) a turn ahead, so it starts without waiting on a seek.
-- At the turn start it picks half, the same or double its beats per live beat, whichever keeps it closest to its own speed (a 79 bpm clip under 128 bpm music steps on every other beat at 0.81x). That's fixed for the turn.
+- At the turn start it picks half, the same or double its beats per live beat, whichever keeps it closest to its own speed (a 79 bpm clip under 128 bpm music dances on every other beat at 0.81x). That's fixed for the turn.
 - Every frame, beats into the turn (the beat count plus the phase) give where the clip should be; the playback rate is the tempo ratio plus a nudge that makes up any error in ~0.5 s, and an error over 0.25 s is fixed by a seek instead (a relock, or the clip going round again).
 - With no beat (and for `attire1`, whose source is silent) a clip plays at its own speed, as before.
 

@@ -35,13 +35,13 @@
     "bpm": 103.47,
     "first_beat_s": 0.151
   },
-  "pulp1": {
-    "bpm": 79.01,
-    "first_beat_s": 0.215
+  "pulp3": {
+    "bpm": 79.0,
+    "first_beat_s": 0.685
   },
-  "pulp2": {
-    "bpm": 156.96,
-    "first_beat_s": 0.238
+  "pulp4": {
+    "bpm": 157.23,
+    "first_beat_s": 0.145
   },
   "nathan": {
     "bpm": 99.98,
