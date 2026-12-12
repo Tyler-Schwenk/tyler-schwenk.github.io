@@ -1,0 +1,62 @@
+{
+  "attire2": {
+    "bpm": 99.87,
+    "first_beat_s": 0.203
+  },
+  "attire3": {
+    "bpm": 103.01,
+    "first_beat_s": 0.052
+  },
+  "soul-train-purple": {
+    "bpm": 104.4,
+    "first_beat_s": 0.488
+  },
+  "soul-train-yellow-suits": {
+    "bpm": 104.99,
+    "first_beat_s": 0.186
+  },
+  "soul-train-splits": {
+    "bpm": 104.91,
+    "first_beat_s": 0.488
+  },
+  "soul-train-green-shirt": {
+    "bpm": 105.32,
+    "first_beat_s": 0.569
+  },
+  "soul-train-floor": {
+    "bpm": 106.07,
+    "first_beat_s": 0.151
+  },
+  "kid-dancing": {
+    "bpm": 135.72,
+    "first_beat_s": 0.116
+  },
+  "john": {
+    "bpm": 103.47,
+    "first_beat_s": 0.151
+  },
+  "pulp1": {
+    "bpm": 79.01,
+    "first_beat_s": 0.215
+  },
+  "pulp2": {
+    "bpm": 156.96,
+    "first_beat_s": 0.238
+  },
+  "nathan": {
+    "bpm": 99.98,
+    "first_beat_s": 0.383
+  },
+  "crip-walk": {
+    "bpm": 97.27,
+    "first_beat_s": 0.296
+  },
+  "dawg": {
+    "bpm": 108.88,
+    "first_beat_s": 0.528
+  },
+  "viking": {
+    "bpm": 136.2,
+    "first_beat_s": 0.116
+  }
+}

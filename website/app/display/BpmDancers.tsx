@@ -2,17 +2,22 @@
 
 import { useEffect, useRef, useState } from "react";
 import { DANCERS, NIGHT_SKY_BOTTOM, NIGHT_SKY_TOP } from "@/components/disco/constants";
-import { beatPhase, countBeat, type BeatCounter } from "./bpmAgent";
+import dancerBeats from "@/data/dancerBeats.json";
+import { beatPhase, countBeat, type BeatCounter, type BpmTempo } from "./bpmAgent";
 import type { BpmViewProps } from "./BpmPanel";
 import DancingCat from "./DancingCat";
+import { baseRate, clipBeatCount, clipBeatsPerLiveBeat, clipTimeAt, syncStep, type ClipBeat } from "./dancerSync";
 
 const BEATS_PER_BAR = 4;
-// a clip this many bars long or more plays from its start for as many whole bars as it holds
-const MIN_LONG_CLIP_BARS = 2;
 // with no beat (silence, no lock) turns run on this stand-in beat, so a bar is 8 s
 const NO_BEAT_PERIOD_MS = 2_000;
 const CAT_BARS = 4;
 const MS_PER_S = 1000;
+const MS_PER_MINUTE = 60_000;
+// smaller rate changes than this aren't worth telling the video about
+const MIN_RATE_CHANGE = 0.01;
+// a clip with no entry (a silent source) plays at its own speed
+const CLIP_BEATS: Record<string, ClipBeat | undefined> = dancerBeats;
 
 const CLIP_DIR = "/video/disco/clips";
 // the attire clips from the flier, the soul train line's wildest dancers, the kid in sunglasses, john, pulp fiction, nathan, the eiffel tower crip walk, the dog and the street viking
@@ -80,19 +85,45 @@ function randomTurn(pool: Turn[], previous: Turn | null): Turn {
   return choices[Math.floor(Math.random() * choices.length)];
 }
 
-/** how many bars a dancer stays up: a long clip as many as it holds, the cat CAT_BARS, anyone else one */
-function turnBars(turn: Turn, video: HTMLVideoElement | undefined, barMs: number): number {
+/** a clip turn held on the live beat */
+interface ClipSync {
+  beat: ClipBeat;
+  /** clip beats played per live beat: 0.5, 1 or 2 */
+  perLiveBeat: number;
+  /** whole beats the clip holds from its first */
+  clipBeats: number;
+}
+
+/** how a clip turn follows the live beat, or null to play at its own speed (no beat heard, or a clip with none) */
+function clipSync(turn: Turn, video: HTMLVideoElement | undefined, periodMs: number | null): ClipSync | null {
+  const beat = CLIP_BEATS[turn.name];
+  if (!beat || !video || periodMs === null || !Number.isFinite(video.duration)) return null;
+  const perLiveBeat = clipBeatsPerLiveBeat(beat, MS_PER_MINUTE / periodMs);
+  return { beat, perLiveBeat, clipBeats: clipBeatCount(beat, video.duration) };
+}
+
+/**
+ * how many bars a dancer stays up: a clip as many whole bars as it holds (at the live
+ * tempo when it's following the beat), the cat CAT_BARS, a kid one
+ */
+function turnBars(turn: Turn, video: HTMLVideoElement | undefined, sync: ClipSync | null, barMs: number): number {
   if (turn.kind === "cat") return CAT_BARS;
+  if (sync) return Math.max(1, Math.floor(sync.clipBeats / sync.perLiveBeat / BEATS_PER_BAR));
   if (!video || !Number.isFinite(video.duration)) return 1;
-  const bars = Math.floor((video.duration * MS_PER_S) / barMs);
-  return bars >= MIN_LONG_CLIP_BARS ? bars : 1;
+  return Math.max(1, Math.floor((video.duration * MS_PER_S) / barMs));
+}
+
+/** where a clip's turn starts: its first beat, or its start with no beat */
+function clipStartS(turn: Turn): number {
+  return CLIP_BEATS[turn.name]?.first_beat_s ?? 0;
 }
 
 /**
  * A random dancer each turn, changing on a bar line: the peanuts kids from the
- * disco flier for a bar, and 70s dance clips for as many whole bars as they
- * hold, played from their start (a clip under MIN_LONG_CLIP_BARS gets a bar
- * and carries on from where it left off), and a cat nodding on the beat.
+ * disco flier for a bar, 70s dance clips for as many whole bars as they hold,
+ * and a cat nodding on the beat. A clip starts on its first beat and its speed
+ * is steered to keep its own beat on the live one (see dancerSync.ts); the
+ * next clip is cued to its first beat a turn ahead, so it starts without a seek.
  * While the remote holds the cat it's all cat, on both screens; the turns keep
  * counting underneath, so letting go picks up wherever they've got to.
  */
@@ -112,26 +143,52 @@ export default function BpmDancers({ stream, side, catHeld }: BpmViewProps) {
   useEffect(() => {
     const beats: BeatCounter = { count: 0, lastPhase: null };
     let beatsLeft = BEATS_PER_BAR;
+    let turnStartCount = 0;
+    let sync: ClipSync | null = null;
     let lastStandInBeatMs = performance.now();
     let animationFrameId = 0;
+
+    const cue = (turn: Turn) => {
+      const video = videoRefs.current.get(turn.name);
+      if (video) video.currentTime = clipStartS(turn);
+      return turn;
+    };
+    let upcoming = cue(randomTurn(pool, currentRef.current));
+
+    const startTurn = (periodMs: number | null) => {
+      const next = upcoming;
+      const video = videoRefs.current.get(next.name);
+      sync = clipSync(next, video, periodMs);
+      if (video) video.playbackRate = sync && periodMs ? baseRate(sync.beat, sync.perLiveBeat, MS_PER_MINUTE / periodMs) : 1;
+      beatsLeft = turnBars(next, video, sync, (periodMs ?? NO_BEAT_PERIOD_MS) * BEATS_PER_BAR) * BEATS_PER_BAR;
+      turnStartCount = beats.count;
+      currentRef.current = next;
+      setCurrent(next);
+      upcoming = cue(randomTurn(pool, next));
+    };
+
+    // steers the playing clip's speed so its beat stays on the live beat
+    const followBeat = (tempo: BpmTempo | null, phase: number | null) => {
+      const video = videoRefs.current.get(currentRef.current.name);
+      if (!sync || !video || phase === null || !tempo?.period_ms || video.paused || video.seeking) return;
+      const liveBeats = beats.count - turnStartCount + phase;
+      const targetS = clipTimeAt(sync.beat, sync.perLiveBeat, liveBeats, sync.clipBeats);
+      const rate = baseRate(sync.beat, sync.perLiveBeat, MS_PER_MINUTE / tempo.period_ms);
+      const step = syncStep(rate, targetS, video.currentTime);
+      if (step.seekS !== null) video.currentTime = step.seekS;
+      else if (Math.abs(step.rate - video.playbackRate) > MIN_RATE_CHANGE) video.playbackRate = step.rate;
+    };
+
     const tick = (frameMs: number) => {
       animationFrameId = requestAnimationFrame(tick);
       const tempo = tempoRef.current;
       const phase = beatPhase(tempo, Date.now());
       const isStandInBeat = phase === null && frameMs - lastStandInBeatMs >= NO_BEAT_PERIOD_MS;
       if (isStandInBeat) lastStandInBeatMs = frameMs;
-      if (!countBeat(beats, phase) && !isStandInBeat) return;
-      beatsLeft--;
-      if (beatsLeft > 0) return;
-
-      const next = randomTurn(pool, currentRef.current);
-      const video = videoRefs.current.get(next.name);
-      const beatMs = phase === null ? NO_BEAT_PERIOD_MS : (tempo?.period_ms ?? NO_BEAT_PERIOD_MS);
-      const bars = turnBars(next, video, beatMs * BEATS_PER_BAR);
-      if (video && bars >= MIN_LONG_CLIP_BARS) video.currentTime = 0;
-      beatsLeft = bars * BEATS_PER_BAR;
-      currentRef.current = next;
-      setCurrent(next);
+      const isNewBeat = countBeat(beats, phase) || isStandInBeat;
+      if (isNewBeat) beatsLeft--;
+      if (isNewBeat && beatsLeft <= 0) startTurn(phase === null ? null : (tempo?.period_ms ?? null));
+      followBeat(tempo, phase);
     };
     animationFrameId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(animationFrameId);
