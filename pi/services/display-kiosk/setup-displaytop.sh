@@ -4,7 +4,7 @@
 #
 # from the repo root on a machine that can ssh in (-t lets sudo ask for the password the
 # first time; after this run sudo is passwordless):
-#   scp -r pi/services/display-kiosk pi/services/surfcam-agent pi/services/bpm-agent pi/services/speaker-agent tyler@<displaytop>:~/setup/
+#   scp -r pi/services/display-kiosk pi/services/surfcam-agent pi/services/bpm-agent pi/services/speaker-agent pi/services/bt-speaker tyler@<displaytop>:~/setup/
 #   ssh -t tyler@<displaytop> "sudo ~/setup/display-kiosk/setup-displaytop.sh"
 #
 # see pi/docs/services/display-kiosk.md for what each piece does.
@@ -162,6 +162,9 @@ done
 
 echo "== speaker agent (plays the house's audio on the big speakers)"
 bash "$SPEAKER_AGENT_SRC_DIR/install.sh"
+
+echo "== bt speaker (phones pair with the big speakers to play music)"
+bash "$SCRIPT_DIR/../bt-speaker/install.sh"
 
 echo "== laptop: never suspend, ignore the lid (it runs open and plugged in; closing it changes nothing)"
 install -d /etc/systemd/logind.conf.d

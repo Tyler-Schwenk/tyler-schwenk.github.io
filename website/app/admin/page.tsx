@@ -39,7 +39,7 @@ interface AdminTab {
 // the first tab is where /admin opens
 const TABS: AdminTab[] = [
   { id: "display", label: "Display", title: "Display remote", Icon: MonitorIcon, Content: DisplayTab },
-  { id: "entrance", label: "Entrance", title: "Entrance", Icon: MusicIcon, Content: EntranceTab },
+  { id: "entrance", label: "Speakers", title: "Speakers", Icon: MusicIcon, Content: EntranceTab },
   { id: "home", label: "Home", title: "Who's home", Icon: HouseIcon, Content: PresenceTab },
   { id: "galleries", label: "Galleries", title: "Galleries", Icon: PhotosIcon, Content: GalleriesTab },
   { id: "upload", label: "Upload", title: "Upload", Icon: UploadIcon, Content: UploadTab },

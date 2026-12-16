@@ -13,6 +13,10 @@ from app.schemas.analytics import (
     AnalyticsSummary,
     PageViewIn,
 )
+from app.schemas.bluetooth import (
+    BluetoothDevice,
+    BluetoothStatus,
+)
 from app.schemas.common import (
     HealthCheck,
     MallardCelebration,
@@ -302,6 +306,8 @@ __all__ = [
     "DjStreamStatus",
     "EMAIL_PATTERN",
     "EntranceStatus",
+    "BluetoothDevice",
+    "BluetoothStatus",
     "FLY_KILLERS",
     "FlyKillTally",
     "FlyKiller",

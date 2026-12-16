@@ -16,7 +16,8 @@ by a dedicated laptop running kiosk browsers pointed at
   monitor underneath it, and the laptop's own keyboard stays reachable
 - **Speakers**: the big powered speakers plug into the laptop's own 3.5mm headphone jack, and
   the speaker agent plays all the house's audio through them
-  (`pi/docs/services/speaker-agent.md`)
+  (`pi/docs/services/speaker-agent.md`). Phones can pair over Bluetooth to play music on them
+  too (`pi/docs/services/bt-speaker.md`)
 - **Mic**: a USB mic (TI PCM2902, "USB PnP Sound Device") plugged into the USB-C
   adapter's hub alongside the HDMI output, for the BPM visualizer
   (`pi/services/bpm-agent/README.md`). The bpm agent finds it by name, so the ALSA card

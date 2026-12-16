@@ -10,6 +10,9 @@ sha256, so playback never depends on the wifi once it's started.
                                    busy. add ?wait=1 to answer when it finishes
     POST /stop/<owner>             stop it, only if that owner's the one playing
 
+bluetooth music from phones shares the jack through the dmix in asound.conf. a clip turns it
+down while it plays.
+
 lan only, no auth, like the trash reminder's api. see pi/docs/services/speaker-agent.md.
 """
 
@@ -38,7 +41,14 @@ UPLOAD_CHUNK_BYTES = 1024 * 1024
 
 # by card name, since the usb mic can shift the card numbers between boots
 ALSA_CARD = "PCH"
-ALSA_DEVICE = f"plughw:CARD={ALSA_CARD},DEV=0"
+# the shared mix from asound.conf, so clips play over any bluetooth music
+ALSA_DEVICE = "house"
+BT_MUSIC_DEVICE = "bt_music"
+# bluetooth music's softvol control. alsa only makes it when bt_music is first opened
+MUSIC_CONTROL = "Bluetooth Music"
+MUSIC_FULL = "0dB"
+MUSIC_DUCKED = "-15dB"
+MUSIC_PRIME_S = 1
 # wide open, so the big speakers' own knob is the only volume. the laptop's speakers stay
 # quiet while a cable's in the jack, because the codec's auto-mute is on
 FULL_VOLUME_CONTROLS = ("Master", "Headphone")
@@ -126,8 +136,17 @@ class Player:
             )
             _raise_if_aplay_failed(proc)
             self._proc, self._owner, self._clip, self._started_at_s = proc, owner, clip, started_at_s
+            set_music_volume(MUSIC_DUCKED)
+        threading.Thread(target=self._restore_music_after, args=(proc,), daemon=True).start()
         log.info("%s: playing %s", owner, clip[:12])
         return proc
+
+    def _restore_music_after(self, proc: subprocess.Popen) -> None:
+        """turns the music back up once this clip ends, unless another clip's started since."""
+        proc.wait()
+        with self._lock:
+            if not self._is_playing():
+                set_music_volume(MUSIC_FULL)
 
     def stop(self, owner: str) -> None:
         """stops the current clip, if it belongs to this owner.
@@ -305,10 +324,33 @@ def set_full_volume() -> None:
             log.error("couldn't set %s to %s (%s): clips may play quietly. check `amixer -c %s`", control, FULL_VOLUME, result.stderr.strip(), ALSA_CARD)
 
 
+def set_music_volume(level: str) -> None:
+    """sets bluetooth music's level, like "-15dB". a failure's only logged, the clip still plays."""
+    result = subprocess.run(["amixer", "-q", "-c", ALSA_CARD, "sset", MUSIC_CONTROL, "--", level], capture_output=True, text=True)
+    if result.returncode != 0:
+        log.error("couldn't set %s to %s (%s): check /etc/asound.conf is installed", MUSIC_CONTROL, level, result.stderr.strip())
+
+
+def prime_music_control() -> None:
+    """plays a second of silence through bt_music so its volume control exists before any clip
+    tries to turn it down, then sets it to full.
+
+    side effects:
+        adds the control to the sound card until the next reboot.
+    """
+    silence = ["aplay", "-q", "-D", BT_MUSIC_DEVICE, "-t", "raw", "-f", "S16_LE", "-c", "2", "-r", "44100", "-d", str(MUSIC_PRIME_S), "/dev/zero"]
+    result = subprocess.run(silence, capture_output=True, text=True)
+    if result.returncode != 0:
+        log.error("couldn't open %s (%s): bluetooth music won't duck under clips. check /etc/asound.conf", BT_MUSIC_DEVICE, result.stderr.strip())
+        return
+    set_music_volume(MUSIC_FULL)
+
+
 def main() -> None:
-    """sets the volume, then serves the api until it's stopped."""
+    """sets the volumes, then serves the api until it's stopped."""
     CLIPS_DIR.mkdir(exist_ok=True)
     set_full_volume()
+    prime_music_control()
     server = ThreadingHTTPServer((LISTEN_HOST, LISTEN_PORT), SpeakerHandler)
     log.info("playing through %s, api on port %d", ALSA_DEVICE, LISTEN_PORT)
     server.serve_forever()

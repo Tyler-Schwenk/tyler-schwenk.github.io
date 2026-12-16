@@ -20,6 +20,7 @@ Documentation for fart-pi Raspberry Pi 5 home server.
 - [**Display Kiosk**](services/display-kiosk.md) - Always-on monitor (displaytop) showing the `/display` rotation
 - [**House Ghost**](services/house-ghost.md) - Scary voice greets roommates through the speakers when their phone joins the Wi-Fi
 - [**Speaker Agent**](services/speaker-agent.md) - Plays all the house's audio on the big speakers plugged into displaytop
+- [**Bluetooth Speaker**](services/bt-speaker.md) - Phones pair with displaytop to play music on the big speakers, started from the admin page
 - [**Entrance Song**](services/entrance-song.md) - Admin page button that plays an intro song through the speakers, with a countdown to the drop
 - [**Mallard Quacks**](services/mallard-quacks.md) - Every new mallard counted quacks on the big speakers and takes over the display
 - [**Presence Agent**](services/presence-agent.md) - Who's home, from whose phone is on the Wi-Fi, for the admin page

@@ -38,6 +38,7 @@ ADMIN_ONLY = [
     ("presence", "get", "/presence"),
     ("display control state", "get", "/display-control/state"),
     ("entrance status", "get", "/entrance/status"),
+    ("bluetooth status", "get", "/bluetooth/status"),
     ("kiln readings", "get", "/kiln/readings"),
     ("dj alert subscribers", "get", "/dj/alerts/subscribers"),
     ("dj alert audience", "get", "/dj/alerts/audience"),

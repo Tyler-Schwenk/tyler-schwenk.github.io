@@ -8,7 +8,7 @@
 | Tab | Hash | What it does |
 |-----|------|--------------|
 | Display remote | `#display` | Remote control for the display kiosk (displaytop): what the screens show now, and buttons for the kiosk's keys |
-| Entrance | `#entrance` | Plays the entrance song on the big speakers, with a countdown to the drop (`pi/docs/services/entrance-song.md`) |
+| Speakers | `#entrance` | Plays the entrance song on the big speakers, with a countdown to the drop (`pi/docs/services/entrance-song.md`), and pairs phones to play music on them (`pi/docs/services/bt-speaker.md`) |
 | Home | `#home` | Who's home, from whose phone is on the Wi-Fi (`pi/docs/services/presence-agent.md`) |
 | Galleries | `#galleries` | Reorder, edit (name/slug/description/public), delete galleries; expand one to delete photos or add more; create a new gallery |
 | Upload | `#upload` | Photos into an existing or new gallery, or a video (with the existing videos list and delete) |
@@ -56,6 +56,7 @@ Dark slate with an orange accent, matching the gallery pages.
 | `website/app/admin/useDisplayControl.ts` | Long-polls the kiosk's state and replays it; `sendKeys`, `playingPreset` |
 | `website/app/admin/PresetBrowser.tsx` | Searchable list of every milkdrop preset, to jump to one |
 | `website/app/admin/EntranceTab.tsx`, `useEntrance.ts` | The entrance song's button and countdown; polls the backend for the song's position and keeps the phone's screen on while it plays |
+| `website/app/admin/BluetoothPanel.tsx`, `useBluetooth.ts` | Under the entrance song: pair a phone (opens a 2 minute window), the paired phones with disconnect and forget. Polls every 3 s |
 | `website/app/admin/PresenceTab.tsx` | Who's home: each person, home or away, when they last returned home ("returned x min ago" for 30 min, then the time, or "no return seen yet") and when their phone was last seen. Reloads every 30 s |
 | `website/app/admin/GalleriesTab.tsx`, `GalleryCard.tsx` | Gallery list, reorder, new-gallery form; one gallery's card (edit form, photos panel) |
 | `website/app/admin/GalleryForms.tsx` | `GalleryFields` (name/slug/description, shared by create, edit and upload) and `UploadOutcome` |

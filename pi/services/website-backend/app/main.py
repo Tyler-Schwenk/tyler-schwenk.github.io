@@ -22,6 +22,7 @@ from app.rate_limit import limiter
 from app.routers import (
     analytics,
     auth,
+    bluetooth,
     dental,
     display_control,
     dj,
@@ -137,6 +138,7 @@ app.include_router(display_control.router)
 app.include_router(kiln.router)
 app.include_router(kiln_journal.router)
 app.include_router(entrance.router)
+app.include_router(bluetooth.router)
 app.include_router(presence.router)
 app.include_router(fly_kills.router)
 app.include_router(dj.router)

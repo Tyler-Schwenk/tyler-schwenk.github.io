@@ -78,6 +78,7 @@ One row per file in `app/routers/`. Every router is included in `app/main.py`.
 | `kiln` | `/kiln` | logger readings, live status, firings and curves | castpi logger, `/kiln` page | token for readings, reads public, raw readings admin |
 | `kiln_journal` | `/kiln` | Jude's firing names, notes and photos, kiln login | `/kiln` page | reads public, writes kiln editor or admin |
 | `entrance` | `/entrance` | plays the entrance song through the speaker agent | admin page | admin |
+| `bluetooth` | `/bluetooth` | pairs phones with the big speakers through the bt speaker service | admin page | admin |
 | `presence` | `/presence` | who's home, pushed by the presence agent | admin page, presence agent | admin, and `X-Presence-Token` |
 | `fly_kills` | `/fly-kills` | the house fly kill counter | `/flies` | none (rate limited) |
 | `dj` | `/dj` | on-air status, live relay, recorded sets, set covers | `/opium-den/live`, admin, DJ booth, site-wide player | reads public, edits admin or DJ |
@@ -336,6 +337,16 @@ All three endpoints (`/entrance/status`, `/start`, `/stop`) are admin only and t
 speaker agent on displaytop (`pi/docs/services/entrance-song.md`). `503` if the agent can't
 be reached or the rendered wav is missing, `409` on start if another service has the speakers.
 Starting while playing, and stopping while stopped, do nothing.
+
+### Bluetooth speaker
+
+All admin only, relayed to the bt speaker service on displaytop
+(`pi/docs/services/bt-speaker.md`), each answering with the status
+`{name, pairing, pairing_left_s, devices: [{address, name, connected}]}`:
+`GET /bluetooth/status`, `POST /bluetooth/pairing` (open the 2 minute pairing window),
+`DELETE /bluetooth/pairing`, `POST /bluetooth/devices/{address}/disconnect`,
+`DELETE /bluetooth/devices/{address}` (forget). `address` is an uppercase MAC, else `422`.
+`503` if the service can't be reached or bluez refused.
 
 ### Presence
 

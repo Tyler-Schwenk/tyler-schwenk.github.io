@@ -1,0 +1,16 @@
+[Unit]
+Description=Bluetooth speaker pairing agent and api
+After=bluetooth.service network-online.target
+Wants=bluetooth.service network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 /home/tyler/bt-speaker/bt_speaker.py
+WorkingDirectory=/home/tyler/bt-speaker
+Restart=always
+RestartSec=5
+User=tyler
+# so logs show up in journalctl right away
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target

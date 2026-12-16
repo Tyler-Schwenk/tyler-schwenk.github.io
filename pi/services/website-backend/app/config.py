@@ -95,6 +95,10 @@ class Settings(BaseSettings):
     # (see pi/docs/services/speaker-agent.md)
     SPEAKER_AGENT_URL: str = "http://192.168.1.192:8771"
 
+    # Bt speaker on displaytop, which pairs phones with the big speakers
+    # (see pi/docs/services/bt-speaker.md)
+    BT_SPEAKER_URL: str = "http://192.168.1.192:8772"
+
     # Live dj stream: icecast's address on the docker network, the mount butt sends to,
     # and where finished sets are recorded (see pi/docs/services/dj-stream.md)
     ICECAST_URL: str = "http://dj-stream-icecast:8000"

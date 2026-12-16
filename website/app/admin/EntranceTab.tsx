@@ -1,14 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import BluetoothPanel from "./BluetoothPanel";
 import { formatDuration } from "./format";
 import { Button, Card, Muted, ProgressBar } from "./ui";
 import { useEntrance } from "./useEntrance";
 
 /**
- * The entrance song: a button that plays it on the big speakers, and a
- * countdown to the drop big enough to read while walking to the door. See
- * pi/docs/services/entrance-song.md.
+ * The big speakers: the entrance song's button, with a countdown to the drop
+ * big enough to read while walking to the door (pi/docs/services/entrance-song.md),
+ * and pairing phones to play music on them.
  */
 
 // fast enough that the tenths look alive
@@ -93,7 +94,7 @@ function Countdown({ positionMs, dropAtMs, durationMs }: { positionMs: number; d
 }
 
 /**
- * The entrance song tab.
+ * The speakers tab.
  */
 export default function EntranceTab() {
   const { status, anchorMs, error, start, stop } = useEntrance();
@@ -101,7 +102,13 @@ export default function EntranceTab() {
   const nowMs = usePerformanceNow(playing);
   useScreenAwake(playing);
 
-  if (!status) return <Muted>{error ?? "Checking on the speakers..."}</Muted>;
+  if (!status)
+    return (
+      <div className="flex flex-col gap-6">
+        <Muted>{error ?? "Checking on the speakers..."}</Muted>
+        <BluetoothPanel />
+      </div>
+    );
 
   const positionMs = status.position_ms + Math.max(0, nowMs - anchorMs);
   return (
@@ -129,6 +136,9 @@ export default function EntranceTab() {
           {error}
         </p>
       )}
+      <div className="mt-4">
+        <BluetoothPanel />
+      </div>
     </div>
   );
 }

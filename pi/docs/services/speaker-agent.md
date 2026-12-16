@@ -12,6 +12,12 @@ their clips over the LAN. Code: `pi/services/speaker-agent/`.
 - **Clips upload themselves.** Services keep their wavs on fart-pi. Playing one the agent doesn't
   have gets a 404, so the service uploads it and tries again. A changed file has a new hash, so
   it's picked up by itself. Old clips stay on disk until someone deletes them, which is safe.
+- **Shared with bluetooth music.** Clips play into the `house` ALSA device from
+  `/etc/asound.conf` (`asound.conf` here, installed by `install.sh`), a dmix the phones' music
+  (`bt_music`) also plays into, so neither one blocks the other. While a clip plays the agent
+  sets the `Bluetooth Music` softvol control to -15 dB, and back to 0 dB when the last clip
+  ends. That control only exists once `bt_music` has been opened, so the agent plays a second
+  of silence through it at startup. See `pi/docs/services/bt-speaker.md`.
 - **One clip at a time.** Anything else is refused with a 409 while one's playing. Each clip has
   an owner (`entrance`, `trash-reminder`, `house-ghost`, `mallard`) and only its owner can stop it.
 - **Volume**: on startup the agent sets the laptop's `Master` and `Headphone` to 100%, so the big
@@ -22,7 +28,8 @@ their clips over the LAN. Code: `pi/services/speaker-agent/`.
 - **If displaytop is off** there's no sound at all. Nothing falls back to the little I2S speakers
   on fart-pi. The services log the failure and carry on.
 
-The ALSA device is `plughw:CARD=PCH,DEV=0`, by name because the USB mic can shift card numbers.
+The mix's hardware device is `hw:CARD=PCH,DEV=0`, by name because the USB mic can shift card
+numbers. It runs at 44.1 kHz, what phones and the clips send, so usually nothing's resampled.
 
 ## HTTP API
 
@@ -43,7 +50,7 @@ httpx in `app/speaker_agent.py`, which the entrance song and the mallard quacks 
 
 ## Install and update
 
-From the repo root. Stored clips are kept:
+From the repo root. It also installs `/etc/asound.conf`. Stored clips are kept:
 
 ```bash
 scp -r pi/services/speaker-agent tyler@192.168.1.192:~/setup/
@@ -64,5 +71,5 @@ ssh tyler@192.168.1.192 "amixer -c PCH cget iface=CARD,name='Headphone Jack' | g
 
 - **Silence, but the status says playing**: check the speakers' power, knob and input, and that the
   jack reads `on`.
-- **Busy, with nothing else playing**: another program on the laptop has the sound card. Check with
-  `fuser -v /dev/snd/*`.
+- **Busy, with nothing else playing**: another program on the laptop opened the card directly
+  instead of through the mix. Check with `fuser -v /dev/snd/*`.

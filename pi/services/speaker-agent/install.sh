@@ -18,6 +18,7 @@ fi
 
 install -d -o "$KIOSK_USER" -g "$KIOSK_USER" "$INSTALL_DIR"
 install -m 755 -o "$KIOSK_USER" -g "$KIOSK_USER" "$SCRIPT_DIR/speaker_agent.py" "$INSTALL_DIR/speaker_agent.py"
+install -m 644 "$SCRIPT_DIR/asound.conf" /etc/asound.conf
 install -m 644 "$SCRIPT_DIR/speaker-agent.service" /etc/systemd/system/speaker-agent.service
 
 systemctl daemon-reload
