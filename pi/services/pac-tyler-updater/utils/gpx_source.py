@@ -35,6 +35,18 @@ def ride_name(local_start: datetime) -> str:
     return "Night Ride"
 
 
+def first_note(gpx: gpxpy.gpx.GPX) -> str | None:
+    """text of the earliest GPSLogger annotation (saved as a named waypoint), if any."""
+    notes = [
+        waypoint for waypoint in gpx.waypoints
+        if waypoint.name and waypoint.name.strip()
+    ]
+    if not notes:
+        return None
+    notes.sort(key=lambda waypoint: waypoint.time or datetime.max.replace(tzinfo=UTC))
+    return notes[0].name.strip()
+
+
 def read_gpx_activity(path: Path) -> dict[str, Any]:
     """Parse one gpx file into an activity dict.
 
@@ -66,7 +78,7 @@ def read_gpx_activity(path: Path) -> dict[str, Any]:
 
     return {
         "id": f"gpx-{start_utc:%Y%m%dT%H%M%SZ}",
-        "name": ride_name(local_start),
+        "name": first_note(gpx) or ride_name(local_start),
         "type": GPX_ACTIVITY_TYPE,
         "date": local_start,
         "distance": round(distance_m, 1),

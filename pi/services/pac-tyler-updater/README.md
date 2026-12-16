@@ -16,8 +16,9 @@ systemd timer runs `main.py`, which merges anything new. rides through
 2. parses each one (`utils/gpx_source.py`) into an activity:
    - `activity_id`: `gpx-<start time UTC>`, e.g. `gpx-20261214T170500Z`, so the
      same file dropped twice dedupes
-   - `name`: strava-style from the local start hour ("Morning Ride", "Lunch
-     Ride", ...), see `RIDE_NAME_PERIODS`
+   - `name`: the first note added on the ride with GPSLogger's annotate button
+     (saved as a named waypoint). without one, strava-style from the local
+     start hour ("Morning Ride", "Lunch Ride", ...), see `RIDE_NAME_PERIODS`
    - `date`: local wall clock (`LOCAL_TIMEZONE`) with no offset, same as the
      strava rides
    - `distance`: summed great-circle distance between points, meters
