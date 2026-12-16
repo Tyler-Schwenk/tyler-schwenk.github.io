@@ -1,25 +1,18 @@
 # tyler-schwenk.github.io
 
-Monorepo for tyler-schwenk.com — personal website frontend and Raspberry Pi home server backend.
-
-## Structure
+Code for [tyler-schwenk.com](https://tyler-schwenk.com) and the home server behind it.
 
 ```
-tyler-schwenk.github.io/
-├── website/   Next.js frontend — deployed to tyler-schwenk.com via GitHub Pages
-└── pi/        Raspberry Pi 5 backend — Docker services + FastAPI, run on fart-pi
+website/   Next.js static site, hosted on GitHub Pages
+pi/        FastAPI backend and Docker Compose services for fart-pi (Pi 5)
+docs/      repo-wide notes: dev workflow, dependency upkeep
+scripts/   one-off tools (garden timelapse)
+input/     gitignored source media, one folder per feature
 ```
 
-## website/
+## website
 
-Static Next.js 16 site deployed to [tyler-schwenk.com](https://tyler-schwenk.com) automatically on every push to `main` via GitHub Actions.
-
-- Framework: Next.js 16 (static export, App Router)
-- Hosting: GitHub Pages
-- API: Fetches dynamic content from `https://api.tyler-schwenk.com` at runtime
-- Docs: `website/docs/`
-
-To run locally:
+Static export of a Next.js 16 app. Dynamic stuff (galleries, forum, admin, etc.) comes from `https://api.tyler-schwenk.com` at runtime. Pushing to `main` builds and deploys it.
 
 ```bash
 cd website
@@ -27,29 +20,19 @@ npm install
 npm run dev
 ```
 
-## pi/
+Checks: `npm run lint`, `npm run type-check`, `npm test`. Feature docs are in `website/docs/`.
 
-Configuration and code for **fart-pi** (Raspberry Pi 5 home server). Contains Docker Compose service definitions and the FastAPI backend that powers the site's photo galleries, video hosting, and Public Square forum.
+## pi
 
-- Public API: `https://api.tyler-schwenk.com` (via Cloudflare Tunnel)
-- Private access: `ssh tyler@192.168.1.116` (home LAN, Ethernet)
-- Docs: `pi/docs/`
+Everything that runs on fart-pi, plus a few agents for the other machines in the house. The API is exposed through a Cloudflare Tunnel; the rest is LAN or Tailscale only.
 
-To deploy or update services, SSH to fart-pi. On first setup, use sparse checkout so only `pi/` is downloaded (not the full frontend):
+To deploy, push to `main`, then:
 
 ```bash
-ssh tyler@192.168.1.116
-# First-time setup (sparse checkout — only clones pi/, skips website/)
-git clone --filter=blob:none --no-checkout https://github.com/Tyler-Schwenk/tyler-schwenk.github.io.git ~/tyler-schwenk.github.io
-cd ~/tyler-schwenk.github.io
-git sparse-checkout init --cone
-git sparse-checkout set pi
-git checkout main
-
-# Ongoing updates
-cd ~/tyler-schwenk.github.io && git pull
-cd pi/services/<service-name>
-docker compose up -d
+pi/scripts/deploy-remote.sh                  # every service that changed
+pi/scripts/deploy-remote.sh website-backend  # one service
 ```
 
-See [pi/docs/internal/deployment.md](pi/docs/internal/deployment.md) for full deployment guide.
+Backend checks, from the repo root: `ruff check pi/`, and `python -m pytest` in `pi/services/website-backend/`.
+
+First-time Pi setup and the rest: [pi/docs/internal/deployment.md](pi/docs/internal/deployment.md). Each service has a page in `pi/docs/services/`.
