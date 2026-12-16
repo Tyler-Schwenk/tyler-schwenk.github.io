@@ -190,11 +190,12 @@ class StravaClient:
         logging.info("Authenticated via saved token.")
         return True
 
-    def iter_detailed_activities(self, start_date: datetime) -> Iterable[dict[str, Any]]:
-        """Yield detailed activity dicts for all activities after start_date.
-
-        Args:
-            start_date (datetime): Only yield activities after this date.
+    def iter_detailed_activities(
+        self,
+        start_date: datetime,
+        end_date: datetime,
+    ) -> Iterable[dict[str, Any]]:
+        """Yield detailed activity dicts for all activities between start_date and end_date.
 
         Yields:
             dict: Activity dict with id, name, type, date, distance, coordinates.
@@ -202,7 +203,7 @@ class StravaClient:
         start_timestamp = start_date.timestamp()
 
         try:
-            summary_activities = self.client.get_activities(after=start_date)
+            summary_activities = self.client.get_activities(after=start_date, before=end_date)
         except RateLimitExceeded as exc:
             logging.warning(
                 "Rate limit hit before fetching. Waiting %s seconds. Details: %s",

@@ -45,10 +45,9 @@ System architecture for fart-pi multi-service home server.
    - Tunnel Name: fart-pi-tunnel
    - Target: website-backend-api:8000
 
-4. **Pac-Tyler Updater** - Daily Strava data sync
-   - Status: Code ready, pending first-time setup on Pi (see pi/services/pac-tyler-updater/README.md)
-   - Service: `pi/services/pac-tyler-updater/`
-   - Auth: Strava refresh token (headless, no browser required after first-time setup)
+4. **Pac-Tyler Updater** - Hourly ingest of GPSLogger rides from `/home/tyler/pac-tyler-data/inbox/`
+   - Service: `pi/services/pac-tyler-updater/` (systemd timer, see its README)
+   - Rides arrive from Tyler's phone over SFTP on the tailnet
    - Output: `/home/tyler/pac-tyler-data/cleaned_output.geojson` and `pac-tyler-activities.json`
    - Data served by website-backend at `/pac-tyler/geojson` and `/pac-tyler/activities`
    - Logs: `journalctl -u pac-tyler-updater.service`

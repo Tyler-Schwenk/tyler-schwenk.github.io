@@ -1,10 +1,9 @@
 """
-Pac-Tyler router for serving Strava activity data.
+Pac-Tyler router for serving ride data.
 
 Serves the GeoJSON track file, derived activity dataset and street coverage
-summary produced by the pac-tyler-updater. The Strava fetch is archived
-(Strava cut off free-tier API access in June 2026), so these files are a
-frozen snapshot rather than a daily feed. Data lives at PAC_TYLER_DATA_DIR on the host, mounted into the
+summary produced by the pac-tyler-updater, which ingests gpx rides hourly.
+Data lives at PAC_TYLER_DATA_DIR on the host, mounted into the
 container as a read-only volume.
 """
 
@@ -48,7 +47,7 @@ def _get_data_file(filename: str) -> Path:
 @router.get("/geojson", summary="GeoJSON activity tracks")
 async def get_geojson() -> FileResponse:
     """
-    Return the GeoJSON FeatureCollection of all Strava activity tracks.
+    Return the GeoJSON FeatureCollection of all ride tracks.
 
     Returns:
         FileResponse: GeoJSON file with all recorded routes.

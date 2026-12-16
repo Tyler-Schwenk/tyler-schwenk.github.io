@@ -12,11 +12,11 @@ const HOW_IT_WORKS = [
   {
     term: "Ride data",
     detail:
-      "A Python script on my home server pulled every activity from Strava and split tracks wherever I paused and picked up somewhere else, so there are no false lines across town.",
+      "My phone records each ride with GPSLogger and sends it to my home server, where a Python script splits tracks wherever I paused and picked up somewhere else, so there are no false lines across town. Rides through June 2026 came from Strava.",
   },
   {
     term: "Updates",
-    detail: "New activities were added on each run without duplicating old ones.",
+    detail: "The server checks for new rides every hour and adds them without duplicating old ones.",
   },
   {
     term: "Street coverage",
@@ -56,7 +56,7 @@ export default function PacTyler() {
             </p>
             <p className="mt-5 flex items-baseline gap-2.5 text-sm text-pac-muted">
               <span aria-hidden className="h-2 w-2 shrink-0 translate-y-px rounded-full border border-pac-faint" />
-              Rides stop at June 30, 2026, when Strava closed its API to free accounts.
+              Rides from July to November 2026 are still being filled in.
             </p>
           </header>
 

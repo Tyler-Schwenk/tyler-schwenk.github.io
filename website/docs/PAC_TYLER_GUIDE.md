@@ -1,10 +1,10 @@
 # Pac-Tyler Implementation Guide
 
 ## Overview
-Pac-Tyler is the page for a gamified biking challenge where the goal is to bike every street in San Diego. The implementation integrates with Strava activity data served by the Pi backend.
+Pac-Tyler is the page for a gamified biking challenge where the goal is to bike every street in San Diego. Ride data is served by the Pi backend.
 
-### Status: Data Updates Paused (June 2026)
-Strava restricted API access to premium members only in June 2026, breaking the free-tier token this project authenticates with. The daily `pac-tyler-updater.timer` on fart-pi has been disabled — data is frozen as of the last successful run (activities through 2026-06-30). The plan is to run `main.py` manually one more time when Tyler moves out of San Diego to capture the tail end of the challenge, then leave the page as a static archive. See `pi/services/pac-tyler-updater/README.md` for details.
+### Data source
+Rides through 2026-06-30 came from the Strava API. Strava paywalled its API in June 2026, so new rides are recorded with GPSLogger on Tyler's phone, sent to an inbox on fart-pi, and ingested hourly by `pac-tyler-updater`. July to November 2026 is a gap until a one-off Strava backfill is run. See `pi/services/pac-tyler-updater/README.md`.
 
 ## Architecture
 
@@ -16,16 +16,16 @@ Strava restricted API access to premium members only in June 2026, breaking the 
 - **Data Fetching**: Client-side fetch from `https://api.tyler-schwenk.com`
 
 ### Backend (Pi)
-- **Service**: `pi/services/pac-tyler-updater/` — archived Python script, run manually
+- **Service**: `pi/services/pac-tyler-updater/` — Python script on an hourly systemd timer
 - **API**: `pi/services/website-backend/` — FastAPI serving the data files
-- **Data Source**: Strava API (via refresh token, no browser needed)
+- **Data Source**: GPSLogger `.gpx` files from Tyler's phone (older rides from the Strava API)
 - **Output**: GeoJSON + activity dataset written to `/home/tyler/pac-tyler-data/` on the Pi
 
 ## Page Layout
 
 Top to bottom, on one centered column (`max-w-6xl`):
 
-1. **Header**: the logo as the `<h1>`, a one-line pitch, and a note that rides stop at June 30, 2026 (the Strava cutoff, see Status above)
+1. **Header**: the logo as the `<h1>`, a one-line pitch, and a note that rides from July to November 2026 are still being filled in (see Data source above)
 2. **Streets eaten**: the three coverage tiers side by side (stacked on phones), each with its percent, ridden/total miles and a pac-man progress bar, plus when coverage was last counted
 3. **Every ride**: the map, with zoom and "show my location" buttons top right and a layer panel bottom left
 4. **Ride log**: range picker, the range's totals, and a bar chart of its miles
@@ -90,7 +90,7 @@ interface ActivityFeature {
     date: string;        // ISO 8601 date
     distance: number;    // Meters
     type: string;        // "Ride", "Run", etc.
-    activity_id?: number; // Strava activity ID when available
+    activity_id?: number | string; // Strava ID (number) or gpx-<start time UTC> (string)
   };
 }
 ```
@@ -179,7 +179,7 @@ CARTO's Dark Matter tiles (`dark_all`), fetched with our free CARTO key (`CARTO_
 - No API key required
 
 ### Why Client-Side Data Fetching?
-- Data is served from the API at runtime, so refreshing it needs no website rebuild or deployment (the dataset is currently frozen — see Status above)
+- Data is served from the API at runtime, so refreshing it needs no website rebuild or deployment
 - Latest activity data loads automatically on each page visit
 - Reduces build time (no static generation of data)
 
@@ -215,10 +215,10 @@ The build process:
 3. Optimizes images
 4. Creates static export for GitHub Pages
 
-### Updating Activity Data (Paused)
-The `pac-tyler-updater` service on fart-pi previously ran every day at 3am via systemd timer. As of June 2026 this is paused (see Status note above) — Strava's API is no longer accessible with the free-tier token, so the timer has been disabled and data will only be updated with a manual run.
+### Updating Activity Data
+The `pac-tyler-updater` timer on fart-pi runs hourly and ingests any new `.gpx` rides from its inbox. Nothing on the website needs to change for new rides.
 
-See `pi/services/pac-tyler-updater/README.md` for setup and first-time auth instructions.
+See `pi/services/pac-tyler-updater/README.md` for setup, the phone side, and the Strava backfill.
 
 ### Error Handling
 Each section loads its own data and fails on its own, so one failed request never blanks the page:
@@ -312,7 +312,6 @@ The API only sends CORS headers for the live site, so on `localhost` every reque
 ## Maintenance
 
 ### Regular Tasks
-- Monitor Strava API for changes
 - Update dependencies monthly: `npm update`
 - Check for Next.js breaking changes
 - Verify GeoJSON structure remains consistent

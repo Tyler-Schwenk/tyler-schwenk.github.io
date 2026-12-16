@@ -15,12 +15,21 @@ DOTENV_FILE = Path(__file__).resolve().parent / ".env"
 OAUTH_PORT = 8080
 REDIRECT_URI = f"http://localhost:{OAUTH_PORT}"
 
-DEFAULT_LOOKBACK_DAYS = 365
-RECENT_ACTIVITY_LOOKBACK_DAYS = 7
 BATCH_SIZE = 5
-ACTIVITY_DATE_INCREMENT_SECONDS = 1
 
-LOOKBACK_DAYS_ENV_VAR = "PAC_TYLER_LOOKBACK_DAYS"
+# the phone drops GPSLogger .gpx files here over sftp
+INBOX_DIR = DATA_DIR / "inbox"
+PROCESSED_DIR = INBOX_DIR / "processed"
+FAILED_DIR = INBOX_DIR / "failed"
+# files modified more recently than this may still be mid-upload, so they wait for the next run
+MIN_INBOX_FILE_AGE_S = 120
+# ride dates are stored as local wall clock with no offset, like strava's start_date_local
+LOCAL_TIMEZONE = "America/Los_Angeles"
+GPX_ACTIVITY_TYPE = "Ride"
+# strava-style names by local start hour: (hour it starts at, word), checked latest first.
+# anything before the last one is a night ride.
+RIDE_NAME_PERIODS = ((21, "Night"), (17, "Evening"), (14, "Afternoon"), (11, "Lunch"), (5, "Morning"))
+
 SILENCE_TOKEN_WARNINGS_ENV_VAR = "SILENCE_TOKEN_WARNINGS"
 
 # refresh the strava token this many seconds before it actually expires

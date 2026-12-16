@@ -109,22 +109,11 @@ Settings to use:
 
 ## Backfilling July to November 2026
 
-Rides recorded on Strava after 2026-06-30 never got pulled. The API can't get
-them, but Strava's free account data export can: strava.com > Settings > My
-Account > Download or Delete Your Account > "Download Request". It emails a
-zip with `activities.csv` and an `activities/` folder of the original files
-(`.gpx`, `.fit`, `.fit.gz`).
-
-- Make the ingest also read `.fit` / `.fit.gz` (`fitdecode` or `fitparse`),
-  since most Strava originals are FIT.
-- For backfill files, use the Strava activity ID from `activities.csv` as
-  `id`, and the name and type from the same row. Then the keys match the
-  features already in the GeoJSON and anything already there dedupes
-  instead of doubling up.
-- One-off script or a `--backfill <export dir>` flag. Run it once.
-
-This also replaces the old "run main.py one last time when moving out of San
-Diego" plan, which can't work without a paid account anyway.
+Done with the Strava API itself: sign up for Strava's free premium trial,
+run `main.py --strava --after 2026-06-30 --before <first GPSLogger ride>`
+once (steps in the updater README), then cancel. Strava IDs match the
+features already in the GeoJSON, so the overlap dedupes. `--before` keeps
+GPSLogger rides that were also uploaded to Strava from coming in twice.
 
 ## Getting rides onto Strava too
 
@@ -178,14 +167,14 @@ Steps if trying it:
 
 ## Order
 
-1. GPSLogger set up on the phone, test ride, look at the GPX.
-2. `gpx_source.py` + `main.py` changes, run locally against a copy of the
-   data dir.
-3. Phone-to-Pi SFTP auto-send over Tailscale.
-4. Deploy to fart-pi, re-enable the timer.
-5. Backfill July to November from the Strava export.
-6. Remove Strava code, update docs and site copy.
-7. Option A from now on. Option B test whenever.
+1. ~~`gpx_source.py` + `main.py` inbox ingest, tested against a copy of the data.~~ Done 2026-12-16.
+2. ~~Deploy to fart-pi, re-enable the timer (hourly).~~ Done 2026-12-16.
+3. GPSLogger on the phone, phone ssh key, SFTP auto-send over Tailscale, test ride.
+4. Strava premium trial, backfill July to the first GPSLogger ride, cancel.
+5. Remove Strava code (`auth_setup.py`, `oauth_server.py`, `strava_client.py`
+   after moving `activities_to_geojson()`, Strava config, `stravalib`) and the
+   `--strava` path. Update the site copy that says July-November is being filled in.
+6. Option A from now on. Option B test whenever.
 
 ## Open questions
 

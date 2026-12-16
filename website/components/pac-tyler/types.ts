@@ -4,14 +4,14 @@ export type LineCoordinates = [number, number][];
 export type MultiLineCoordinates = [number, number][][];
 
 /**
- * GeoJSON Feature properties from Strava activities
+ * GeoJSON Feature properties for one ride (strava ids are numbers, gpx ids are strings)
  */
 export interface ActivityProperties {
   name: string;
   date: string;
   distance: number;
   type: string;
-  activity_id?: number;
+  activity_id?: number | string;
 }
 
 export interface LineStringGeometry {

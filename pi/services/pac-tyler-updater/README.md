@@ -1,115 +1,123 @@
 # pac-tyler-updater
 
-script that fetches new Strava activities and writes updated GeoJSON and
-activity dataset files to disk. the website-backend FastAPI service then
-serves those files to the frontend.
+ingests rides into the two pac-tyler data files on fart-pi. the website-backend
+FastAPI service serves those files to the frontend.
 
-## status: paused (June 2026)
-
-Strava restricted API access to premium members only in June 2026, so this
-script no longer works for the free-tier account it was authenticated with.
-The `pac-tyler-updater.timer` has been disabled on fart-pi — it's not running
-daily anymore. Data on the site is frozen as of the last successful run
-(activities through 2026-06-30).
-
-Plan is to run `main.py` manually one last time when Tyler moves out of San
-Diego, to capture the tail end of the challenge, then leave the project as a
-static archive.
+rides are recorded with GPSLogger on Tyler's android phone, which sends each
+`.gpx` file over SFTP (on the tailnet) into an inbox on fart-pi. an hourly
+systemd timer runs `main.py`, which merges anything new. rides through
+2026-06-30 came from the strava api, which went paid-only in June 2026;
+`main.py --strava` is kept for a one-off backfill of the July-November gap.
 
 ## how it works
 
-1. loads saved Strava token from `TOKEN_FILE` (default: `/home/tyler/pac-tyler-data/strava_token.json`)
-2. refreshes the token if its expired
-3. fetches any activities newer than the most recent one in the existing GeoJSON
-4. applies a lookback window (`RECENT_ACTIVITY_LOOKBACK_DAYS`) to catch late uploads
-5. deduplicates by `activity_id`, splits GPS tracks at large gaps, normalizes coords
-6. writes `cleaned_output.geojson` and `pac-tyler-activities.json` to `DATA_DIR`
+1. lists `.gpx` files in `DATA_DIR/inbox/` that haven't been modified for
+   `MIN_INBOX_FILE_AGE_S` (so a half-uploaded file waits for the next run)
+2. parses each one (`utils/gpx_source.py`) into an activity:
+   - `activity_id`: `gpx-<start time UTC>`, e.g. `gpx-20261214T170500Z`, so the
+     same file dropped twice dedupes
+   - `name`: strava-style from the local start hour ("Morning Ride", "Lunch
+     Ride", ...), see `RIDE_NAME_PERIODS`
+   - `date`: local wall clock (`LOCAL_TIMEZONE`) with no offset, same as the
+     strava rides
+   - `distance`: summed great-circle distance between points, meters
+   - `type`: always `Ride` (GPSLogger doesn't record an activity type, so only
+     log rides)
+3. dedupes by `activity_id`, splits tracks at gaps over
+   `PAUSE_SPLIT_THRESHOLD_KM`, normalizes coords
+4. writes `cleaned_output.geojson` and `pac-tyler-activities.json` to `DATA_DIR`
+5. moves each file to `inbox/processed/`, or to `inbox/failed/` if it couldn't
+   be parsed (the log says why). to retry a failed file, move it back into the
+   inbox
 
-the website-backend API serves those two files at:
+an empty inbox is a no-op, so the hourly run is cheap. street coverage isn't
+recalculated automatically, see below.
+
+the website-backend API serves the files at:
 - `GET /pac-tyler/geojson`
 - `GET /pac-tyler/activities`
 
-## first-time setup
-
-### 1. create the data directory
+## setup on fart-pi
 
 ```bash
-mkdir -p /home/tyler/pac-tyler-data
-```
-
-### 2. seed the geojson (if you have existing data)
-
-copy your existing `cleaned_output.geojson` into the data dir:
-```bash
-cp /path/to/old/cleaned_output.geojson /home/tyler/pac-tyler-data/
-```
-
-### 3. create a virtualenv and install deps
-
-```bash
+mkdir -p /home/tyler/pac-tyler-data/inbox
 cd ~/tyler-schwenk.github.io/pi/services/pac-tyler-updater
-python3 -m venv /home/tyler/pac-tyler-venv
+python3 -m venv /home/tyler/pac-tyler-venv   # if it doesn't exist yet
 /home/tyler/pac-tyler-venv/bin/pip install -r requirements.txt
-```
 
-### 4. create the .env file
-
-```bash
-cp .env.example .env
-# edit .env and fill in CLIENT_ID and CLIENT_SECRET from your Strava app
-```
-
-`.env` contents:
-```
-CLIENT_ID=your_strava_client_id
-CLIENT_SECRET=your_strava_client_secret
-```
-
-### 5. do the one-time browser auth
-
-run this from a machine that has a browser (can be your dev machine or the Pi via X forwarding):
-```bash
-cd ~/tyler-schwenk.github.io/pi/services/pac-tyler-updater
-/home/tyler/pac-tyler-venv/bin/python auth_setup.py
-```
-
-this opens Strava in the browser, captures the callback, and saves a token to
-`/home/tyler/pac-tyler-data/strava_token.json`. after this, the Pi can run
-headlessly forever (tokens auto-refresh).
-
-### 6. test a manual run
-
-```bash
-/home/tyler/pac-tyler-venv/bin/python main.py
-```
-
-### 7. install the systemd timer
-
-```bash
-sudo cp pac-tyler-updater.service /etc/systemd/system/
-sudo cp pac-tyler-updater.timer /etc/systemd/system/
+sudo cp pac-tyler-updater.service pac-tyler-updater.timer /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now pac-tyler-updater.timer
 ```
 
-check status:
+run it by hand and read the log:
 ```bash
-systemctl status pac-tyler-updater.timer
+sudo systemctl start pac-tyler-updater.service
 journalctl -u pac-tyler-updater.service -n 50
 ```
 
+## phone: GPSLogger
+
+GPSLogger (gpslogger.app, F-Droid or Play Store). Settings:
+
+- **Logging details**: log to GPX on, new file creation "every time I start
+  logging", so one file is one ride
+- **Performance**: logging interval 1 s, a small distance filter (a few
+  meters). loosen it if a long ride drains the battery too much
+- **Auto send, email and upload > SFTP**: host `fart-pi.taila4ff35.ts.net`,
+  port 22, user `tyler`, remote directory `/home/tyler/pac-tyler-data/inbox`,
+  private key file from below. accept the host key when it asks
+- **Auto send**: on, "when I stop logging"
+
+the phone needs Tailscale on and logged in to our tailnet.
+
+### the phone's ssh key
+
+the phone gets its own key, limited to sftp. on a laptop:
+
+```bash
+ssh-keygen -t ed25519 -f gpslogger-phone -C gpslogger-phone -N ""
+```
+
+if GPSLogger refuses the key, make an rsa one instead:
+`ssh-keygen -t rsa -b 4096 -m PEM -f gpslogger-phone -C gpslogger-phone -N ""`.
+
+add `gpslogger-phone.pub` to `~/.ssh/authorized_keys` on fart-pi with an sftp-only
+prefix, all on one line:
+
+```
+restrict,command="/usr/lib/openssh/sftp-server -d /home/tyler/pac-tyler-data/inbox" ssh-ed25519 AAAA... gpslogger-phone
+```
+
+copy the private key `gpslogger-phone` to the phone and point GPSLogger at it,
+then delete the laptop copies. to cut the phone off, delete that line.
+
+if auto-send is broken, `scp` the file into the inbox by hand. same result.
+
+## strava backfill (one-off)
+
+rides between 2026-06-30 and the first GPSLogger ride only exist on strava.
+pulling them needs a premium account (the free trial works) and a strava api
+app (strava.com/settings/api):
+
+1. put the app's `CLIENT_ID` and `CLIENT_SECRET` in `.env` next to `main.py`
+2. run `auth_setup.py` on a machine with a browser. it saves a token to
+   `DATA_DIR/strava_token.json`; copy that to fart-pi if it was done elsewhere
+3. on fart-pi:
+   ```bash
+   /home/tyler/pac-tyler-venv/bin/python main.py --strava --after 2026-06-30 --before <first gpslogger ride date>
+   ```
+
+`--before` matters: any GPSLogger ride also uploaded to strava has a different
+id there, so pulling past the first GPSLogger ride would add it twice. rides
+already in the data (the overlap on 2026-06-30) dedupe by strava id.
+
 ## configuration
 
-all paths and tuning values are in `config.py`. override the data dir with
-the `PAC_TYLER_DATA_DIR` environment variable if needed.
-
-key env vars (in `.env`):
-| variable | description |
-|---|---|
-| `CLIENT_ID` | Strava app client ID |
-| `CLIENT_SECRET` | Strava app client secret |
-| `PAC_TYLER_DATA_DIR` | override for data directory (optional) |
-| `PAC_TYLER_LOOKBACK_DAYS` | days to look back from most recent activity (optional) |
+all paths and tuning values are in `config.py`. override the data dir with the
+`PAC_TYLER_DATA_DIR` environment variable (handy for testing against a copy of
+the data). `.env` only needs `CLIENT_ID` / `CLIENT_SECRET` for the strava
+backfill.
 
 ## street coverage
 
@@ -195,15 +203,16 @@ the matching itself takes about 10 seconds once the street cache exists.
 ```
 pac-tyler-updater/
 ├── config.py             centralized constants and path config
-├── main.py               headless daily entry point
+├── main.py               entry point: gpx inbox ingest, or --strava backfill
 ├── update_coverage.py    street coverage % per tier
 ├── coverage-tiers.geojson  hand-drawn coverage tiers
-├── auth_setup.py         one-time browser OAuth to bootstrap token
+├── auth_setup.py         browser OAuth for the strava backfill token
 ├── requirements.txt
 ├── pac-tyler-updater.service
 ├── pac-tyler-updater.timer
 └── utils/
-    ├── strava_client.py  strava API wrapper with refresh token support
+    ├── gpx_source.py     read GPSLogger .gpx files from the inbox
+    ├── strava_client.py  strava API wrapper, only for the backfill
     ├── file_utils.py     read/write GeoJSON and JSON
     ├── activity_dataset.py  build flat activity list for frontend charts
     ├── geojson_cleaner.py   normalize coords, types, dates
