@@ -41,6 +41,6 @@ When a change is finished and its checks pass, commit it, push to main and deplo
 
 - Private ports (8000 API, 8090 Beszel, 2283 Immich, 8010 icecast) are LAN or tailnet only.
 - Tailscale: our own tailnet, machines shared both ways with friends, ACLs decide what they reach: `pi/docs/services/tailscale.md`.
-- fart-pi and displaytop watch and fix each other, and displaytop backs fart-pi up nightly: `pi/docs/services/peer-watch.md`.
+- fart-pi and displaytop watch and fix each other, and displaytop backs fart-pi up nightly: `pi/docs/services/peer-watch.md`. fart-pi also sends an encrypted nightly backup to Kyle's mattbot: `pi/docs/services/offsite-backup.md`.
 - Each host runs `monitor-agent.service`, reporting to `/monitor` every 30 s: `pi/docs/services/monitor-agent.md`.
 - DJ stream: butt on Tyler's laptop to icecast on fart-pi, relayed at `/dj/live`: `pi/docs/services/dj-stream.md`.

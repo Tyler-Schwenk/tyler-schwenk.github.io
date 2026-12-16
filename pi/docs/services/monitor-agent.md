@@ -27,8 +27,8 @@ in `pi/docs/api.md` ("Monitor").
   bit under the partition's size, since ext4 keeps ~5% back for root). Space nothing uses is
   reported too:
   - `unmounted`: a partition with nothing mounted (fart-pi's SSD has a 207 GB NTFS one)
-  - `unallocated`: space in an LVM volume group with no logical volume (displaytop's root
-    volume only takes about half its NVMe; Ubuntu's installer leaves the rest)
+  - `unallocated`: space in an LVM volume group with no logical volume (Ubuntu's
+    installer gives the root volume only about half the disk and leaves the rest here)
   - `unpartitioned`: the end of a disk no partition covers
   - Gaps under 1 GB (`MIN_GAP_BYTES`) are partition alignment and get left out
   - RAM disks, loop mounts (snaps) and zram swap aren't disks and get skipped. Swap partitions

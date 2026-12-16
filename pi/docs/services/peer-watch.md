@@ -69,7 +69,8 @@ catches up after a missed night) and copies into `~/fart-pi-backup/`:
 | `last-backup` | when it last finished |
 
 It never deletes anything from the backup, and refuses to run if `/mnt/ssd` isn't mounted on
-the Pi, so a failed SSD can't empty it. `dental/` stays out on purpose: its source is on Tyler's
+the Pi, so a failed SSD can't empty it. displaytop also holds the password for the encrypted offsite backup on mattbot
+(`~/.config/restic/mattbot-password`, `offsite-backup.md`). `dental/` stays out on purpose: its source is on Tyler's
 laptop (`dental-records.md`).
 
 To restore: copy `db/website_backend.db` to `/mnt/ssd/db/` with the backend stopped, the
