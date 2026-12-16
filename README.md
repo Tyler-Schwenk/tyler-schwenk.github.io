@@ -7,7 +7,6 @@ website/   Next.js static site, hosted on GitHub Pages
 pi/        FastAPI backend and Docker Compose services for fart-pi (Pi 5)
 docs/      repo-wide notes: dev workflow, dependency upkeep
 scripts/   one-off tools (garden timelapse)
-input/     gitignored source media, one folder per feature
 ```
 
 ## website
