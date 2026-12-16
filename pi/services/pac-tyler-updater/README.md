@@ -69,7 +69,9 @@ GPSLogger (gpslogger.app, F-Droid or Play Store). Settings:
   private key file from below. accept the host key when it asks
 - **Auto send**: on, "when I stop logging"
 
-the phone needs Tailscale on and logged in to our tailnet.
+the phone (`the-fairphone-gen` on the tailnet) needs Tailscale on, with always-on VPN
+set in android so rides that end while it's off still upload. turn off battery
+optimization for GPSLogger so long rides don't get killed.
 
 ### the phone's ssh key
 
