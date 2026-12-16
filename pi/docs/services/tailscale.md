@@ -10,8 +10,11 @@ Tailscale runs natively on fart-pi as a systemd service (`tailscaled`), not in D
 |---------|-----------|---------------|
 | fart-pi | `100.91.171.58` | `fart-pi.taila4ff35.ts.net` |
 | Windows laptop | `100.111.20.33` | `tylerschwelapto.taila4ff35.ts.net` |
+| displaytop | see `tailscale status` | `displaytop.taila4ff35.ts.net` |
 
-Since the laptop's on the tailnet, `ssh tyler@fart-pi.taila4ff35.ts.net` works from anywhere, not just the home LAN.
+Since the laptop's on the tailnet, `ssh tyler@fart-pi.taila4ff35.ts.net` and `ssh tyler@displaytop.taila4ff35.ts.net` work from anywhere, not just the home LAN. Each of those two can also reach the other over the LAN, so if Tailscale breaks on one, go in through the other (`ssh tyler@192.168.1.116` from displaytop, `ssh tyler@192.168.1.192` from fart-pi). Peer watch restarts a broken tailscaled on either one by itself (`peer-watch.md`).
+
+displaytop was set up the same way as fart-pi: the official install script, then `sudo tailscale up --hostname=displaytop`, with key expiry turned off in the Machines page.
 
 ## Machines shared with us
 

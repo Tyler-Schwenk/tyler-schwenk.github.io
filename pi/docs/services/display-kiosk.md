@@ -26,7 +26,9 @@ by a dedicated laptop running kiosk browsers pointed at
 - **OS**: Ubuntu Server 26.04 LTS (no desktop environment)
 - **Access**: user `tyler`, SSH key auth (same key as fart-pi) — `ssh tyler@192.168.1.192`.
   Passwordless sudo (`/etc/sudoers.d/tyler-nopasswd`) so the kiosk can be maintained
-  remotely without a keyboard. Home LAN only, same subnet as fart-pi
+  remotely without a keyboard. Same subnet as fart-pi; off the LAN, over Tailscale:
+  `ssh tyler@displaytop.taila4ff35.ts.net` (`tailscale.md`). fart-pi watches the kiosk and
+  reboots it if it dies, and displaytop backs fart-pi up nightly (`peer-watch.md`)
 
 ## Kiosk Software Stack
 

@@ -27,6 +27,7 @@ Documentation for fart-pi Raspberry Pi 5 home server.
 - [**Kiln Logger**](services/kiln-logger.md) - Kiln temperature logging from castpi (Pi 3B+) to fart-pi, and how that Pi is set up
 - [**DJ Stream**](services/dj-stream.md) - Live stream from rekordbox on the DJ laptop to the Opium Den's live section, with every session recorded
 - [**Analytics**](services/analytics.md) - The website's own page view counts, with known people (logins, den chat names) split out
+- [**Peer Watch**](services/peer-watch.md) - fart-pi and displaytop watch and fix each other, and displaytop backs up fart-pi nightly
 - [**Trash Reminder**](services/trash-reminder.md) - Thursday trash reminders in Matt's voice, and the display kiosk takeover
 
 ### For Tyler

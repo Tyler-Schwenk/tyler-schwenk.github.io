@@ -36,10 +36,11 @@ When a change is finished and its checks pass, commit it, push to main and deplo
 | Host | Role | SSH | Runbook |
 |---|---|---|---|
 | fart-pi | Pi 5, the backend. `api.tyler-schwenk.com` is a Cloudflare Tunnel to its port 8000 | `tyler@192.168.1.116` (LAN), `tyler@fart-pi.taila4ff35.ts.net` (Tailscale) | `pi/docs/internal/deployment.md` |
-| displaytop | Surface Laptop 3 kiosk showing `/display`; the big speakers on its headphone jack play all the house audio | `tyler@192.168.1.192` | `pi/docs/services/display-kiosk.md`, `speaker-agent.md` |
+| displaytop | Surface Laptop 3 kiosk showing `/display`; the big speakers on its headphone jack play all the house audio | `tyler@192.168.1.192` (LAN), `tyler@displaytop.taila4ff35.ts.net` (Tailscale) | `pi/docs/services/display-kiosk.md`, `speaker-agent.md` |
 | castpi | Pi 3B+ kiln logger, usually only on during a firing. Read-only SD (RAM overlay): turn the overlay off before changing anything | `tyler@192.168.1.114` | `pi/docs/services/kiln-logger.md` |
 
 - Private ports (8000 API, 8090 Beszel, 2283 Immich, 8010 icecast) are LAN or tailnet only.
 - Tailscale: our own tailnet, machines shared both ways with friends, ACLs decide what they reach: `pi/docs/services/tailscale.md`.
+- fart-pi and displaytop watch and fix each other, and displaytop backs fart-pi up nightly: `pi/docs/services/peer-watch.md`.
 - Each host runs `monitor-agent.service`, reporting to `/monitor` every 30 s: `pi/docs/services/monitor-agent.md`.
 - DJ stream: butt on Tyler's laptop to icecast on fart-pi, relayed at `/dj/live`: `pi/docs/services/dj-stream.md`.
