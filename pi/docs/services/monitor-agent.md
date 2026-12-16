@@ -26,7 +26,7 @@ in `pi/docs/api.md` ("Monitor").
   gets its used and available space from `statvfs`, counted like `df` (used + available is a
   bit under the partition's size, since ext4 keeps ~5% back for root). Space nothing uses is
   reported too:
-  - `unmounted`: a partition with nothing mounted (fart-pi's SSD has a 207 GB NTFS one)
+  - `unmounted`: a partition with nothing mounted
   - `unallocated`: space in an LVM volume group with no logical volume (Ubuntu's
     installer gives the root volume only about half the disk and leaves the rest here)
   - `unpartitioned`: the end of a disk no partition covers

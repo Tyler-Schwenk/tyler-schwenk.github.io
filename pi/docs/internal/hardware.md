@@ -115,9 +115,9 @@ All media (photos, videos, recipe photos) and the website-backend SQLite databas
 | Partition | Filesystem | Use |
 |---|---|---|
 | `/dev/sda2` | ext4, label `fartdata`, ~268 GB usable | mounted at `/mnt/ssd` |
-| `/dev/sda1` | NTFS, 193 GB, corrupt MFT | unused, never mounted |
+| `/dev/sda1` | ext4, label `fartbulk`, ~189 GB usable | mounted at `/mnt/bulk` |
 
-`sda1` is left untouched on purpose: Linux can't read it (`$MFTMirr does not match $MFT`). If you ever want to check it for data, plug the SSD into Windows and run `chkdsk /f`.
+`/mnt/bulk` is spare room for big files, owned by `tyler`. Nothing uses it yet, and neither backup (`peer-watch.md`, `offsite-backup.md`) includes it, so add it there before keeping anything irreplaceable on it.
 
 ### Layout
 
@@ -137,11 +137,12 @@ Compose files read these locations from variables, so each path is defined in on
 `/etc/fstab`:
 ```
 UUID=4a936e8f-d789-4a00-80b9-93e5a82a8302 /mnt/ssd ext4 defaults,noatime,nofail 0 2
+UUID=fbda44cc-ed64-4da2-9dca-e248826366e3 /mnt/bulk ext4 defaults,noatime,nofail 0 2
 ```
 
 - Mounted by UUID, not `/dev/sdX`, so it survives device renaming.
 - `nofail` so a missing or dead drive doesn't hang boot.
-- The empty `/mnt/ssd` directory on the SD card is marked immutable (`chattr +i`). If the SSD isn't mounted, nothing can create files under that path, so a container fails to start ("bind source path does not exist") instead of silently filling the SD card.
+- The empty `/mnt/ssd` and `/mnt/bulk` directories on the SD card are marked immutable (`chattr +i`). If the SSD isn't mounted, nothing can create files under that path, so a container fails to start ("bind source path does not exist") instead of silently filling the SD card.
 - `/etc/systemd/system/docker.service.d/wait-for-ssd.conf` orders Docker after `mnt-ssd.mount` (`After=` + `Wants=`, not `Requires=`, so a dead SSD only takes down the containers that need it).
 
 ### Health checks

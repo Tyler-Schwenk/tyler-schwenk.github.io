@@ -35,8 +35,9 @@ the first run only changed data is sent. About 10 GB to start.
 ## The password
 
 The repo's password is in `~/.config/restic/mattbot-password` on fart-pi and on displaytop.
-**Without it the backup can't be read by anyone, us included.** Keep a copy in a password
-manager too. To see it: `ssh tyler@displaytop.taila4ff35.ts.net cat .config/restic/mattbot-password`.
+**Without it the backup can't be read by anyone, us included.** Those two copies are the only
+ones, so if fart-pi's SD card dies, restore it from displaytop before setting anything up again.
+To see it: `ssh tyler@displaytop.taila4ff35.ts.net cat .config/restic/mattbot-password`.
 
 ## Using it
 
