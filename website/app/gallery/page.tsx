@@ -1,6 +1,5 @@
-import GalleryModal from "@/components/GalleryModal";
+import GalleryWall, { type Album } from "@/components/gallery/GalleryWall";
 import PageWrapper from "@/components/PageWrapper";
-import { photoUrl, videoStreamUrl, videoThumbnailUrl } from "@/lib/api";
 import { fetchGalleries, fetchGalleryBySlug, fetchVideos, type ApiGallery, type ApiGalleryDetail, type ApiVideo } from "./galleryApi";
 import { ogCard, pageMetadata } from "@/lib/siteMetadata";
 
@@ -20,39 +19,13 @@ const EXCLUDED_VIDEO_SLUGS = new Set(["garden-timelapse"]);
 // photo galleries with their own dedicated page — excluded here for the same reason
 const EXCLUDED_GALLERY_SLUGS = new Set(["garden-photos"]);
 
-// external-link-only entries — not stored on the Pi so they live in code
-interface ExternalEntry {
-  slug: string;
-  title: string;
-  description: string;
-  externalUrl: string;
-  externalLinkText?: string;
-}
-
-// external-link-only trips with no photos on the Pi
-const EXTERNAL_TRIPS: ExternalEntry[] = [];
-
-const EXTERNAL_PEOPLE: ExternalEntry[] = [];
-
 // Pi-hosted galleries that also have an external link for more photos.
-// these show photos normally in the modal, plus a "see more" button.
-const GALLERY_EXTRA_LINKS: Record<string, { externalUrl: string; externalLinkText?: string }> = {
-  "elcap": { externalUrl: "https://vish.ventures/triple-direct", externalLinkText: "See Vishal's El Cap photos" },
-  "halfdome": { externalUrl: "https://vish.ventures/yosemite-05-24/rnwf", externalLinkText: "See Vishal's Half Dome photos" },
-  "bikenite": { externalUrl: "https://www.instagram.com/bikenitesd/", externalLinkText: "Bike Nite SD on Instagram" },
+// the link shows under the album's description.
+const GALLERY_EXTRA_LINKS: Record<string, Album["externalLink"]> = {
+  "elcap": { url: "https://vish.ventures/triple-direct", text: "See Vishal's El Cap photos" },
+  "halfdome": { url: "https://vish.ventures/yosemite-05-24/rnwf", text: "See Vishal's Half Dome photos" },
+  "bikenite": { url: "https://www.instagram.com/bikenitesd/", text: "Bike Nite SD on Instagram" },
 };
-
-type GalleryEntry = {
-  title: string;
-  description: string;
-  coverImage: string;
-  media: Array<{ src: string; thumbSrc?: string; alt: string; type: "image" | "video"; fullForLogins?: boolean }>;
-  externalUrl?: string;
-  externalLinkText?: string;
-};
-
-const FALLBACK_TRIP_COVER = "/images/bikes/black-bike.jpg";
-const FALLBACK_PEOPLE_COVER = "/images/pic00.jpeg";
 
 // --- API helpers ---
 
@@ -96,166 +69,60 @@ async function fetchAllVideos(): Promise<ApiVideo[]> {
   }
 }
 
-/**
- * Builds a GalleryEntry for a Pi-hosted gallery by fetching its photos.
- * Name and description come from the API — no hardcoding needed.
- */
-async function buildApiGalleryEntry(
-  gallery: ApiGallery,
-  fallbackCover: string
-): Promise<GalleryEntry> {
-  const detail = await loadGalleryBySlug(gallery.slug);
-  const photos = detail?.photos ?? [];
-  const media = photos.map((photo) => ({
-    src: photoUrl(photo.id),
-    thumbSrc: photoUrl(photo.id, true),
-    alt: gallery.name,
-    type: "image" as const,
-  }));
-  return {
-    title: gallery.name,
-    description: gallery.description ?? "",
-    coverImage: photos.length > 0 ? photoUrl(photos[0].id, true) : fallbackCover,
-    media,
-  };
+/** loads each gallery's photos, dropping galleries that have none to show. */
+async function loadAlbums(galleries: ApiGallery[]): Promise<Album[]> {
+  const albums = await Promise.all(
+    galleries.map(async (gallery) => ({
+      slug: gallery.slug,
+      title: gallery.name,
+      description: gallery.description ?? "",
+      photos: (await loadGalleryBySlug(gallery.slug))?.photos ?? [],
+      externalLink: GALLERY_EXTRA_LINKS[gallery.slug],
+    }))
+  );
+  return albums.filter((album) => album.photos.length > 0);
 }
 
-/**
- * Builds a GalleryEntry for an external-link-only gallery (no photos on the Pi).
- */
-function buildExternalEntry(entry: ExternalEntry, fallbackCover: string): GalleryEntry {
-  return {
-    title: entry.title,
-    description: entry.description,
-    coverImage: fallbackCover,
-    media: [],
-    externalUrl: entry.externalUrl,
-    externalLinkText: entry.externalLinkText,
-  };
-}
+const FRIENDS = [
+  { name: "Franky", url: "https://frankyhanen.com/" },
+  { name: "Tava", url: "https://tavakessler.com/" },
+  { name: "Vishal", url: "https://vish.ventures/" },
+  { name: "Sam", url: "https://www.samuelsfilm.com/" },
+];
 
 export default async function GalleryPage() {
-  const [fetchedGalleries, videos] = await Promise.all([fetchAllGalleries(), fetchAllVideos()]);
-  const allGalleries = fetchedGalleries.filter((g) => !EXCLUDED_GALLERY_SLUGS.has(g.slug));
+  const [fetchedGalleries, fetchedVideos] = await Promise.all([fetchAllGalleries(), fetchAllVideos()]);
+  const galleries = fetchedGalleries.filter((g) => !EXCLUDED_GALLERY_SLUGS.has(g.slug));
+  const videos = fetchedVideos.filter((v) => !EXCLUDED_VIDEO_SLUGS.has(v.slug));
 
-  const tripApiGalleries = allGalleries.filter((g) => !PEOPLE_SLUGS.has(g.slug));
-  const peopleApiGalleries = allGalleries.filter((g) => PEOPLE_SLUGS.has(g.slug));
-
-  const [tripApiEntries, peopleApiEntries] = await Promise.all([
-    Promise.all(tripApiGalleries.map((g) => buildApiGalleryEntry(g, FALLBACK_TRIP_COVER))),
-    Promise.all(peopleApiGalleries.map((g) => buildApiGalleryEntry(g, FALLBACK_PEOPLE_COVER))),
+  const [trips, people] = await Promise.all([
+    loadAlbums(galleries.filter((g) => !PEOPLE_SLUGS.has(g.slug))),
+    loadAlbums(galleries.filter((g) => PEOPLE_SLUGS.has(g.slug))),
   ]);
-
-  // Pi galleries come first (API order), external-link entries appended at the end.
-  // GALLERY_EXTRA_LINKS entries get merged in so Pi photos AND an external link both show.
-  const tripGalleries: Record<string, GalleryEntry> = Object.fromEntries([
-    ...tripApiGalleries.map((g, i) => [g.slug, { ...tripApiEntries[i], ...GALLERY_EXTRA_LINKS[g.slug] }]),
-    ...EXTERNAL_TRIPS.map((e) => [e.slug, buildExternalEntry(e, FALLBACK_TRIP_COVER)]),
-  ]);
-
-  const peopleGalleries: Record<string, GalleryEntry> = Object.fromEntries([
-    ...peopleApiGalleries.map((g, i) => [g.slug, { ...peopleApiEntries[i], ...GALLERY_EXTRA_LINKS[g.slug] }]),
-    ...EXTERNAL_PEOPLE.map((e) => [e.slug, buildExternalEntry(e, FALLBACK_PEOPLE_COVER)]),
-  ]);
-
-  // each video on the Pi becomes its own gallery card, except ones with a dedicated page
-  const videoGalleries: Record<string, GalleryEntry> = Object.fromEntries(
-    videos
-      .filter((video) => !EXCLUDED_VIDEO_SLUGS.has(video.slug))
-      .map((video) => [
-        video.slug,
-        {
-          title: video.title,
-          description: video.description ?? "",
-          coverImage: videoThumbnailUrl(video.id),
-          media: [
-            {
-              src: videoStreamUrl(video.id),
-              alt: video.title,
-              type: "video" as const,
-              fullForLogins: video.has_public_cut,
-            },
-          ],
-        },
-      ])
-  );
 
   return (
     <PageWrapper>
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900">
-      <div className="container mx-auto px-6 py-20">
-        {/* Friends' Websites */}
-        <section className="mb-16 text-center">
-          <p className="text-xl text-gray-300 mb-6">
-            Lots of these photos were taken by my more talented friends:
-          </p>
-          <div className="flex flex-wrap justify-center gap-6">
-            <a 
-              href="https://frankyhanen.com/" 
-              target="_blank" 
-              rel="noopener noreferrer"
-              className="px-6 py-3 bg-orange-500/20 hover:bg-orange-500/30 border border-orange-500/50 rounded-lg text-orange-400 font-mono transition-all hover:scale-105"
-            >
-              Franky
-            </a>
-            <a 
-              href="https://tavakessler.com/" 
-              target="_blank" 
-              rel="noopener noreferrer"
-              className="px-6 py-3 bg-orange-500/20 hover:bg-orange-500/30 border border-orange-500/50 rounded-lg text-orange-400 font-mono transition-all hover:scale-105"
-            >
-              Tava
-            </a>
-            <a 
-              href="https://vish.ventures/" 
-              target="_blank" 
-              rel="noopener noreferrer"
-              className="px-6 py-3 bg-orange-500/20 hover:bg-orange-500/30 border border-orange-500/50 rounded-lg text-orange-400 font-mono transition-all hover:scale-105"
-            >
-              Vishal
-            </a>
-            <a 
-              href="https://www.samuelsfilm.com/" 
-              target="_blank" 
-              rel="noopener noreferrer"
-              className="px-6 py-3 bg-orange-500/20 hover:bg-orange-500/30 border border-orange-500/50 rounded-lg text-orange-400 font-mono transition-all hover:scale-105"
-            >
-              Sam
-            </a>
+      <div className="min-h-screen bg-slate-900 pb-20 sm:px-4">
+        <GalleryWall trips={trips} people={people} videos={videos}>
+          <div className="px-3 pt-24 sm:px-0">
+            <h1 className="text-4xl font-bold text-white sm:text-5xl">Gallery</h1>
+            <p className="mt-3 text-slate-300">Lots of these photos were taken by my more talented friends:</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {FRIENDS.map((friend) => (
+                <a
+                  key={friend.name}
+                  href={friend.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-lg border border-orange-500/50 bg-orange-500/20 px-4 py-2 font-mono text-orange-400 transition-colors hover:bg-orange-500/30"
+                >
+                  {friend.name}
+                </a>
+              ))}
+            </div>
           </div>
-        </section>
-
-        {/* Videos Section — only shown if videos exist on the Pi */}
-        {Object.keys(videoGalleries).length > 0 && (
-          <section className="mb-20 space-y-12">
-            <h2 className="text-4xl font-bold text-white mb-12 flex items-center">
-              <span className="text-orange-500 mr-3"></span>
-              Videos
-            </h2>
-            <GalleryModal galleries={videoGalleries} />
-          </section>
-        )}
-
-        {/* Trips Section */}
-        <section className="mb-20">
-          <h2 className="text-4xl font-bold text-white mb-12 flex items-center">
-            <span className="text-orange-500 mr-3"></span>
-            Trips
-          </h2>
-          <GalleryModal galleries={tripGalleries} />
-        </section>
-
-        {/* People Section */}
-        <section className="mb-20 space-y-12">
-          <h2 className="text-4xl font-bold text-white mb-12 flex items-center">
-            <span className="text-orange-500 mr-3"></span>
-            People
-          </h2>
-          
-          <GalleryModal galleries={peopleGalleries} />
-        </section>
+        </GalleryWall>
       </div>
-    </div>
     </PageWrapper>
   );
 }

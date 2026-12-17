@@ -39,6 +39,10 @@ export interface ApiVideo {
   slug: string;
   /** logged-out viewers get an edited cut; logins get the full video by sending their token */
   has_public_cut: boolean;
+  width: number | null;
+  height: number | null;
+  /** seconds */
+  duration: number | null;
   created_at: string;
 }
 
