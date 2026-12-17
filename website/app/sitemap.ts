@@ -31,6 +31,7 @@ const STATIC_ROUTES = [
   "/projects/trade-routes",
   "/projects/others",
   "/sd-workspaces",
+  "/everything",
 ];
 
 const TRIP_GALLERY_SLUGS = [
