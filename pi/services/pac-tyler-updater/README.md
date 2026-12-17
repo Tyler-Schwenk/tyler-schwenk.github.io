@@ -5,9 +5,9 @@ FastAPI service serves those files to the frontend.
 
 rides are recorded with GPSLogger on Tyler's android phone, which sends each
 `.gpx` file over SFTP (on the tailnet) into an inbox on fart-pi. an hourly
-systemd timer runs `main.py`, which merges anything new. rides through
-2026-06-30 came from the strava api, which went paid-only in June 2026;
-`main.py --strava` is kept for a one-off backfill of the July-November gap.
+systemd timer runs `main.py`, which merges anything new. rides before
+2026-12-16 came from the strava api, which went paid-only in June 2026; they
+are already in the data files and keep their numeric strava ids.
 
 ## how it works
 
@@ -99,30 +99,20 @@ then delete the laptop copies. to cut the phone off, delete that line.
 
 if auto-send is broken, `scp` the file into the inbox by hand. same result.
 
-## strava backfill (one-off)
+## getting rides onto strava too
 
-rides between 2026-06-30 and the first GPSLogger ride only exist on strava.
-pulling them needs a premium account (the free trial works) and a strava api
-app (strava.com/settings/api):
-
-1. put the app's `CLIENT_ID` and `CLIENT_SECRET` in `.env` next to `main.py`
-2. run `auth_setup.py` on a machine with a browser. it saves a token to
-   `DATA_DIR/strava_token.json`; copy that to fart-pi if it was done elsewhere
-3. on fart-pi:
-   ```bash
-   /home/tyler/pac-tyler-venv/bin/python main.py --strava --after 2026-06-30 --before <first gpslogger ride date>
-   ```
-
-`--before` matters: any GPSLogger ride also uploaded to strava has a different
-id there, so pulling past the first GPSLogger ride would add it twice. rides
-already in the data (the overlap on 2026-06-30) dedupe by strava id.
+the updater doesn't touch strava (its api is paid-only). to post a ride there,
+upload the GPSLogger `.gpx` on strava.com: "+" > upload activity > file, set the
+type to ride. on a phone, use the browser's desktop-site mode. an untested idea
+for automating it: import the file into a free garmin connect account and let
+garmin's own strava link forward it. garmin has no free upload api, so that would
+mean an unofficial login library that breaks now and then.
 
 ## configuration
 
 all paths and tuning values are in `config.py`. override the data dir with the
 `PAC_TYLER_DATA_DIR` environment variable (handy for testing against a copy of
-the data). `.env` only needs `CLIENT_ID` / `CLIENT_SECRET` for the strava
-backfill.
+the data).
 
 ## street coverage
 
@@ -209,21 +199,18 @@ the matching itself takes about 10 seconds once the street cache exists.
 ```
 pac-tyler-updater/
 ├── config.py             centralized constants and path config
-├── main.py               entry point: gpx inbox ingest, or --strava backfill
+├── main.py               entry point: hourly gpx inbox ingest
 ├── update_coverage.py    street coverage % per tier
 ├── coverage-tiers.geojson  hand-drawn coverage tiers
-├── auth_setup.py         browser OAuth for the strava backfill token
 ├── requirements.txt
 ├── pac-tyler-updater.service
 ├── pac-tyler-updater.timer
 └── utils/
     ├── gpx_source.py     read GPSLogger .gpx files from the inbox
-    ├── strava_client.py  strava API wrapper, only for the backfill
     ├── file_utils.py     read/write GeoJSON and JSON
     ├── activity_dataset.py  build flat activity list for frontend charts
     ├── geojson_cleaner.py   normalize coords, types, dates
     ├── separate_pauses.py   split tracks at GPS pauses
     ├── street_network.py    load tiers/no-go areas, fetch + cache streets from OSM
-    ├── street_coverage.py   match rides to street pieces
-    └── oauth_server.py   one-shot HTTP server for OAuth callback
+    └── street_coverage.py   match rides to street pieces
 ```

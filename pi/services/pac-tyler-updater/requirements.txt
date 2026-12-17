@@ -1,6 +1,5 @@
-stravalib==2.4
 requests==2.33.1
 geopy==2.4.1
 gpxpy==1.6.2
-python-dotenv==1.2.2
+numpy==2.5.5
 shapely==2.2.0

@@ -4,7 +4,7 @@
 Pac-Tyler is the page for a gamified biking challenge where the goal is to bike every street in San Diego. Ride data is served by the Pi backend.
 
 ### Data source
-Rides through 2026-06-30 came from the Strava API. Strava paywalled its API in June 2026, so new rides are recorded with GPSLogger on Tyler's phone, sent to an inbox on fart-pi, and ingested hourly by `pac-tyler-updater`. July to November 2026 is a gap until a one-off Strava backfill is run. See `pi/services/pac-tyler-updater/README.md`.
+Rides are recorded with GPSLogger on Tyler's phone, sent to an inbox on fart-pi, and ingested hourly by `pac-tyler-updater`. Rides before 2026-12-16 came from the Strava API, which went paid-only in June 2026. See `pi/services/pac-tyler-updater/README.md`.
 
 ## Architecture
 
@@ -25,7 +25,7 @@ Rides through 2026-06-30 came from the Strava API. Strava paywalled its API in J
 
 Top to bottom, on one centered column (`max-w-6xl`):
 
-1. **Header**: the logo as the `<h1>`, a one-line pitch, and a note that rides from July to November 2026 are still being filled in (see Data source above)
+1. **Header**: the logo as the `<h1>` and a one-line pitch
 2. **Streets eaten**: the three coverage tiers side by side (stacked on phones), each with its percent, ridden/total miles and a pac-man progress bar, plus when coverage was last counted
 3. **Every ride**: the map, with zoom and "show my location" buttons top right and a layer panel bottom left
 4. **Ride log**: range picker, the range's totals, and a bar chart of its miles
@@ -218,7 +218,7 @@ The build process:
 ### Updating Activity Data
 The `pac-tyler-updater` timer on fart-pi runs hourly and ingests any new `.gpx` rides from its inbox. Nothing on the website needs to change for new rides.
 
-See `pi/services/pac-tyler-updater/README.md` for setup, the phone side, and the Strava backfill.
+See `pi/services/pac-tyler-updater/README.md` for setup and the phone side.
 
 ### Error Handling
 Each section loads its own data and fails on its own, so one failed request never blanks the page:

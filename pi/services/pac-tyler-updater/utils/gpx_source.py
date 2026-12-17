@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 
 import gpxpy
 from config import (
+    DATE_TIME_OUTPUT_TIMESPEC,
     GPX_ACTIVITY_TYPE,
     INBOX_DIR,
     LOCAL_TIMEZONE,
@@ -47,8 +48,8 @@ def first_note(gpx: gpxpy.gpx.GPX) -> str | None:
     return notes[0].name.strip()
 
 
-def read_gpx_activity(path: Path) -> dict[str, Any]:
-    """Parse one gpx file into an activity dict.
+def read_gpx_feature(path: Path) -> dict[str, Any]:
+    """Parse one gpx file into a GeoJSON LineString feature for the ride.
 
     raises ValueError (or a gpxpy error) when the file has no usable points.
     """
@@ -70,17 +71,23 @@ def read_gpx_activity(path: Path) -> dict[str, Any]:
     start_utc = start.replace(tzinfo=UTC) if start.tzinfo is None else start.astimezone(UTC)
     local_start = start_utc.astimezone(ZoneInfo(LOCAL_TIMEZONE)).replace(tzinfo=None)
 
-    coordinates = [[point.latitude, point.longitude] for point in points]
+    lat_lons = [(point.latitude, point.longitude) for point in points]
     distance_m = sum(
         great_circle(previous, current).meters
-        for previous, current in zip(coordinates, coordinates[1:], strict=False)
+        for previous, current in zip(lat_lons, lat_lons[1:], strict=False)
     )
 
     return {
-        "id": f"gpx-{start_utc:%Y%m%dT%H%M%SZ}",
-        "name": first_note(gpx) or ride_name(local_start),
-        "type": GPX_ACTIVITY_TYPE,
-        "date": local_start,
-        "distance": round(distance_m, 1),
-        "coordinates": coordinates,
+        "type": "Feature",
+        "geometry": {
+            "type": "LineString",
+            "coordinates": [[lon, lat] for lat, lon in lat_lons],
+        },
+        "properties": {
+            "name": first_note(gpx) or ride_name(local_start),
+            "date": local_start.isoformat(timespec=DATE_TIME_OUTPUT_TIMESPEC),
+            "distance": round(distance_m, 1),
+            "type": GPX_ACTIVITY_TYPE,
+            "activity_id": f"gpx-{start_utc:%Y%m%dT%H%M%SZ}",
+        },
     }

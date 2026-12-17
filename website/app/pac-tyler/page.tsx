@@ -12,7 +12,7 @@ const HOW_IT_WORKS = [
   {
     term: "Ride data",
     detail:
-      "My phone records each ride with GPSLogger and sends it to my home server, where a Python script splits tracks wherever I paused and picked up somewhere else, so there are no false lines across town. Rides through June 2026 came from Strava.",
+      "My phone records each ride with GPSLogger and sends it to my home server, where a Python script splits tracks wherever I paused and picked up somewhere else, so there are no false lines across town. Rides before December 2026 came from Strava.",
   },
   {
     term: "Updates",
@@ -53,10 +53,6 @@ export default function PacTyler() {
             <p className="mt-8 text-balance text-2xl leading-snug tracking-tight text-pac-ink sm:text-[28px]">
               I&apos;m trying to ride every street in San Diego. It&apos;s like Pac-Man, but
               instead of ghosts trying to kill you, it&apos;s cars.
-            </p>
-            <p className="mt-5 flex items-baseline gap-2.5 text-sm text-pac-muted">
-              <span aria-hidden className="h-2 w-2 shrink-0 translate-y-px rounded-full border border-pac-faint" />
-              Rides from July to November 2026 are still being filled in.
             </p>
           </header>
 
