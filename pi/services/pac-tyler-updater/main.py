@@ -28,6 +28,7 @@ from config import (
     TOKEN_FILE,
 )
 from dotenv import load_dotenv
+from update_coverage import update_coverage
 from utils.activity_dataset import save_activity_dataset
 from utils.file_utils import load_existing_geojson, save_geojson
 from utils.geojson_cleaner import clean_geojson
@@ -171,9 +172,11 @@ def ingest_inbox() -> None:
             len(activity["coordinates"]),
         )
 
-    update_geojson(activities, load_existing_geojson())
+    added_count = update_geojson(activities, load_existing_geojson())
     for path in parsed_paths:
         move_into(path, PROCESSED_DIR)
+    if added_count:
+        update_coverage()
 
 
 def to_local_midnight(value: date) -> datetime:
@@ -209,7 +212,8 @@ def strava_backfill(after: date, before: date) -> None:
 
     logging.info("Fetching strava activities from %s to %s.", after, before)
     activities = strava.iter_detailed_activities(to_local_midnight(after), to_local_midnight(before))
-    update_geojson(activities, load_existing_geojson())
+    if update_geojson(activities, load_existing_geojson()):
+        update_coverage()
 
 
 def main() -> None:

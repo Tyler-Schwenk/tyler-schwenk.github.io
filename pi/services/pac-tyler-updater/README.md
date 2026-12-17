@@ -31,8 +31,10 @@ systemd timer runs `main.py`, which merges anything new. rides through
    be parsed (the log says why). to retry a failed file, move it back into the
    inbox
 
-an empty inbox is a no-op, so the hourly run is cheap. street coverage isn't
-recalculated automatically, see below.
+6. if anything new was added, recalculates street coverage
+   (`update_coverage.py`, about 10 seconds with the street cache)
+
+an empty inbox is a no-op, so the hourly run is cheap.
 
 the website-backend API serves the files at:
 - `GET /pac-tyler/geojson`
@@ -125,7 +127,8 @@ backfill.
 ## street coverage
 
 `update_coverage.py` works out what percent of the streets in each coverage
-tier have been ridden. it's run by hand for now -- it isn't on the timer.
+tier have been ridden. `main.py` runs it after every run that adds rides; run it by
+hand after editing tiers or no-go areas.
 
 ```bash
 /home/tyler/pac-tyler-venv/bin/python update_coverage.py                    # cached streets

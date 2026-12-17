@@ -168,18 +168,13 @@ def build_street_status(features: list[dict[str, Any]], street_lengths_m: np.nda
     return {"type": "FeatureCollection", "features": out}
 
 
-def main() -> None:
+def update_coverage(refresh_streets: bool = False) -> None:
     """Compute per-tier street coverage and write the summary and street status files.
 
     Side Effects:
         May fetch from Overpass and write STREET_NETWORK_FILE. Writes
         COVERAGE_SUMMARY_FILE and STREET_STATUS_FILE.
     """
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--refresh-streets", action="store_true", help="refetch the street network from OSM")
-    args = parser.parse_args()
-    logging.basicConfig(level=logging.INFO, format=LOGGING_FORMAT)
-
     tiers = load_tiers()
     exclusions, excluded_names = load_exclusions()
     if excluded_names:
@@ -188,7 +183,7 @@ def main() -> None:
     playable = tiers[-1].area if exclusions is None else tiers[-1].area.difference(exclusions)
     tiers = [t if exclusions is None else Tier(t.number, t.name, t.area.difference(exclusions)) for t in tiers]
 
-    network = load_street_network(tiers[-1].area, refresh=args.refresh_streets)
+    network = load_street_network(tiers[-1].area, refresh=refresh_streets)
     features = clip_streets(network["features"], playable)
     projection = LocalProjection.around(playable)
     streets = [projection.project(shape(f["geometry"])) for f in features]
@@ -230,6 +225,14 @@ def main() -> None:
             "Tier %s (%s): %.1f of %.1f miles ridden (%.2f%%).",
             tier["tier"], tier["name"], tier["ridden_miles"], tier["total_miles"], tier["percent_ridden"],
         )
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--refresh-streets", action="store_true", help="refetch the street network from OSM")
+    args = parser.parse_args()
+    logging.basicConfig(level=logging.INFO, format=LOGGING_FORMAT)
+    update_coverage(refresh_streets=args.refresh_streets)
 
 
 if __name__ == "__main__":
