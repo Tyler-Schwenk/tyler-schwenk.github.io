@@ -101,9 +101,8 @@ export const EVERYTHING_CATEGORIES: EverythingCategory[] = [
       { title: "Mallard counter display", description: "a little oled screen on a pi that shows the current mallard count." },
       { title: "Garden timelapse", description: "a camera watching the garden all season. a script pulls the footage off its memory card and stitches it into one video.", href: "/garden" },
       { title: "DJ setup", description: "a ddj-400 and rekordbox, streaming straight to the pi whenever there's sound.", href: "/opium-den/live" },
-      { title: "Keg bike", description: "a bike that carries a keg, built with julian, joel and dax. it got lighter as we rode it around fiesta island.", href: "/biking" },
+      { title: "Keg bike", description: "a bike that carries a keg in the middle, built by julian, joel and dax. it got lighter as we rode it around fiesta island.", href: "/biking" },
       { title: "The Milk Man", description: "milk crate cargo commuter turned bullhorn aero machine, with my first custom frame bag.", href: "/biking" },
-      { title: "Waxed canvas frame bag", description: "custom frame bag for the fart bike. stolen along with the bike shortly after.", href: "/biking" },
     ],
   },
   {
