@@ -49,17 +49,17 @@ function Tile({ src, alt, onClick, children }: TileProps) {
 
 function TileLabel({ title, detail }: { title: string; detail?: string }) {
   return (
-    <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent px-2 pb-2 pt-8 sm:px-3">
-      <span className="block text-sm font-bold text-white sm:text-base">{title}</span>
-      {detail && <span className="block text-xs text-slate-300">{detail}</span>}
+    <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 to-transparent px-1.5 pb-1 pt-4 sm:from-black/80 sm:px-3 sm:pb-2 sm:pt-8">
+      <span className="block text-[11px] font-medium leading-tight text-white/90 sm:text-base sm:font-bold sm:text-white">{title}</span>
+      {detail && <span className="hidden text-xs text-slate-300 sm:block">{detail}</span>}
     </span>
   );
 }
 
 function PlayIcon() {
   return (
-    <span className="absolute left-1/2 top-1/2 flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/60">
-      <svg viewBox="0 0 24 24" className="h-5 w-5 fill-white" aria-hidden="true">
+    <span className="absolute left-1/2 top-1/2 flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 sm:h-10 sm:w-10">
+      <svg viewBox="0 0 24 24" className="h-4 w-4 fill-white sm:h-5 sm:w-5" aria-hidden="true">
         <path d="M8 5v14l11-7z" />
       </svg>
     </span>
