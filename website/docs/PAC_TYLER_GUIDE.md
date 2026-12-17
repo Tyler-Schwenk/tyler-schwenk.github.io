@@ -29,7 +29,7 @@ Top to bottom, on one centered column (`max-w-6xl`):
 2. **Streets eaten**: the three coverage tiers side by side (stacked on phones), each with its percent, ridden/total miles and a pac-man progress bar, plus when coverage was last counted
 3. **Every ride**: the map, with zoom and "show my location" buttons top right and a layer panel bottom left
 4. **Ride log**: range picker, the range's totals, and a bar chart of its miles
-5. **Why** and **How it works**: the Jeff and Pac-Tom story, and a short description of the pipeline with a link to the code
+5. **Why**, then **How it works** under it: the Jeff and Pac-Tom story, then a short description of the pipeline with a link to the code
 
 ## Files
 

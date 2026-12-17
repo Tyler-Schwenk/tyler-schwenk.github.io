@@ -12,7 +12,7 @@ const HOW_IT_WORKS = [
   {
     term: "Recording",
     detail:
-      "I record each ride on my phone with GPSLogger, an open source GPS app. When I stop, it sends the track to my home server over my own private network. A note I add during the ride becomes its title.",
+      "I record each ride on my phone with GPSLogger, an open source GPS app. When I stop, it sends the track to my home server over SFTP via tailscale. A note I add during the ride becomes its title.",
   },
   {
     term: "Adding rides",
@@ -83,7 +83,7 @@ export default function PacTyler() {
             <ActivityStatsPanel />
           </div>
 
-          <div className="mt-20 grid gap-14 border-t border-pac-line pt-10 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-20">
+          <div className="mt-20 space-y-14 border-t border-pac-line pt-10">
             <section aria-labelledby="pac-why-heading">
               <h2 id="pac-why-heading" className="text-sm font-medium">
                 Why
@@ -115,7 +115,7 @@ export default function PacTyler() {
               <h2 id="pac-how-heading" className="text-sm font-medium">
                 How it works
               </h2>
-              <dl className="mt-5 divide-y divide-pac-line border-y border-pac-line">
+              <dl className="mt-5 max-w-[62ch] divide-y divide-pac-line border-y border-pac-line">
                 {HOW_IT_WORKS.map((item) => (
                   <div key={item.term} className="py-4">
                     <dt className="text-sm text-pac-ink">{item.term}</dt>
