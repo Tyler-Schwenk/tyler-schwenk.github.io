@@ -64,10 +64,11 @@ uses the counter's numbers. Right of the kitchen, the picture frame (gallery) ha
 back wall (`HouseSpec.art`) over the console, and the hanging light (inspiration) dangles
 from under the roof over the table (`HouseSpec.light_x`).
 
-The generator draws four sprites into `public/images/8bit/`, so rerunning it refreshes
+The generator draws five sprites into `public/images/8bit/`, so rerunning it refreshes
 them: `stove.png` (the kitchen), `frame.png` (the gallery), `light.png` (inspiration:
-`lightbulb.png` flipped on a cord, so edit that to change the bulb) and `solar-roof.png`
-(the house roof).
+`lightbulb.png` flipped on a cord, so edit that to change the bulb), `solar-roof.png`
+(the house roof) and `bagel.png` (the everything page's everything bagel, on the table
+between the dice and the coffee).
 
 Sprites fixed to the house -- roof, stove, frame, light -- are placed by the generator,
 which writes each one's `{x, y, widthPx}` into the json per layout (`roof`, `stove`, `art`,

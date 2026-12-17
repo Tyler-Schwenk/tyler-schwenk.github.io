@@ -54,6 +54,7 @@
     }
   },
   "footPads": {
+    "/images/8bit/bagel.png": 0.0,
     "/images/8bit/bike.png": 23.2,
     "/images/8bit/camera.png": 24.1,
     "/images/8bit/chef.png": 6.9,

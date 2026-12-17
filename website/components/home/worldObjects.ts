@@ -101,7 +101,7 @@ export const pickLuckyRoute = (): string =>
 export const WORLD_OBJECTS: WorldObject[] = [
   {
     id: "lucky", label: "I'M FEELING LUCKY", lucky: true, iconSrc: "/images/8bit/dice.png", size: 0.25,
-    desktop: { x: 503, y: 311 }, mobile: { x: 158, y: 883, size: 0.3 },
+    desktop: { x: 496, y: 311 }, mobile: { x: 152, y: 883, size: 0.3 },
   },
   {
     id: "events", label: "UPCOMING EVENTS", href: "/events", iconSrc: "/images/8bit/events.png", size: 0.75,
@@ -132,7 +132,12 @@ export const WORLD_OBJECTS: WorldObject[] = [
   },
   {
     id: "sd-workspaces", label: "SD WORKSPACES", href: "/sd-workspaces", iconSrc: "/images/8bit/coffee.png", size: 0.4,
-    desktop: { x: 527, y: 311 }, mobile: { x: 200, y: 883, size: 0.5 },
+    desktop: { x: 531, y: 311 }, mobile: { x: 203, y: 883, size: 0.5 },
+  },
+  {
+    // on the table between the dice and the coffee, a hair in front of them
+    id: "everything", label: "EVERYTHING", href: "/everything", iconSrc: "/images/8bit/bagel.png", size: 0.3,
+    desktop: { x: 513, y: 313 }, mobile: { x: 176, y: 886 },
   },
   {
     id: "frog", label: "FROG WORK", href: "/projects/ribbit-radar", iconSrc: "/images/8bit/crlf_8bit.png", size: 0.7,
@@ -215,9 +220,7 @@ export const WORLD_OBJECTS: WorldObject[] = [
  * pages that are only in the list view, not the pixel world. a page sits here
  * while it's waiting on its sprite, then moves into WORLD_OBJECTS.
  */
-export const LIST_ONLY_ENTRIES: MenuEntry[] = [
-  { id: "everything", label: "EVERYTHING", href: "/everything" },
-];
+export const LIST_ONLY_ENTRIES: MenuEntry[] = [];
 
 /** every list-view row, in order: the world objects, then the list-only pages. */
 export const MENU_ENTRIES: MenuEntry[] = [...WORLD_OBJECTS, ...LIST_ONLY_ENTRIES];

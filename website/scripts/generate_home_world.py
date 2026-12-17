@@ -19,10 +19,10 @@ it also writes components/home/world.generated.json with:
   - each 8-bit sprite's footPad -- the percent of its height that's empty
     below the art -- so sprites can stand on the ground instead of hovering
 
-it also draws four sprites into public/images/8bit/ in the icons' style (dark
+it also draws five sprites into public/images/8bit/ in the icons' style (dark
 outline, pixels half a backdrop pixel) so they read as clickable: the solar roof
-(solar-roof.png), the stove (stove.png), the picture frame (frame.png) and the
-hanging light (light.png, made from lightbulb.png).
+(solar-roof.png), the stove (stove.png), the picture frame (frame.png), the
+hanging light (light.png, made from lightbulb.png) and the everything bagel (bagel.png).
 
 the clickable sprites aren't painted in -- components/home/worldObjects.ts
 places them in backdrop pixel coords, so if you move a landmark here (pond,
@@ -42,7 +42,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 WEBSITE_DIR = Path(__file__).resolve().parent.parent
 OUT_DIR = WEBSITE_DIR / "public" / "images" / "home"
@@ -871,6 +871,23 @@ LIGHTBULB_PATH = SPRITE_DIR / "lightbulb.png"
 LIGHT_CORD_PX = 90
 # its width as a fraction of the house's front opening
 LIGHT_WIDTH_FRACTION = 0.1
+# the bagel's half-size grid
+BAGEL_W_PX, BAGEL_H_PX = 44, 26
+BAGEL_TOP_CY, BAGEL_TOP_RY = 11, 9
+BAGEL_SIDE_PX = 5
+BAGEL_HOLE_RX, BAGEL_HOLE_RY = 6, 3
+BAGEL_TOPPING_COUNT = 260
+BAGEL_CRUST = "#b86a2c"
+BAGEL_CRUST_HI = "#d48a44"
+BAGEL_SIDE = "#8a4a1c"
+BAGEL_SIDE_DARK = "#5e3010"
+SESAME = "#f4e2b0"
+POPPY = "#1c1418"
+GARLIC = "#fff8e8"
+ONION = "#a0702c"
+SALT = "#ffffff"
+BAGEL_TOPPINGS = [SESAME, SESAME, POPPY, POPPY, POPPY, GARLIC, ONION, SALT]
+BAGEL_WIDE_TOPPINGS = {SESAME, GARLIC}
 
 
 def outlined(img: Image.Image) -> Image.Image:
@@ -1007,6 +1024,45 @@ def render_light() -> Image.Image:
     return img.crop(img.getchannel("A").getbbox())
 
 
+def render_bagel() -> Image.Image:
+    """
+    the everything page's sprite: an everything bagel seen from a little above.
+    drawn on a half-size grid and doubled, so its pixels match the 112px icons'.
+    """
+    img = Image.new("RGBA", (BAGEL_W_PX, BAGEL_H_PX), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+    cx, cy = BAGEL_W_PX / 2 - 0.5, BAGEL_TOP_CY
+    rx, ry = BAGEL_W_PX / 2 - 2, BAGEL_TOP_RY
+    # the side band, then the crust on top of it, lit from the upper left
+    for i, color in enumerate([BAGEL_SIDE_DARK, BAGEL_SIDE]):
+        ellipse(draw, cx, cy + BAGEL_SIDE_PX - i * 2, rx, ry, color)
+    ellipse(draw, cx, cy, rx, ry, BAGEL_CRUST)
+    ellipse(draw, cx - 2, cy - 1, rx - 4, ry - 3, BAGEL_CRUST_HI)
+    ellipse(draw, cx - 1, cy, rx - 5, ry - 3, BAGEL_CRUST)
+
+    rng = random.Random(RANDOM_SEED)
+    hole_rx, hole_ry = BAGEL_HOLE_RX, BAGEL_HOLE_RY
+    for _ in range(BAGEL_TOPPING_COUNT):
+        x = rng.randint(int(cx - rx + 2), int(cx + rx - 2))
+        y = rng.randint(int(cy - ry + 2), int(cy + ry - 1))
+        on_top = ((x - cx) / (rx - 2)) ** 2 + ((y - cy) / (ry - 1)) ** 2 <= 1
+        off_hole = ((x - cx) / (hole_rx + 2)) ** 2 + ((y - cy) / (hole_ry + 2)) ** 2 > 1
+        if not (on_top and off_hole):
+            continue
+        color = rng.choice(BAGEL_TOPPINGS)
+        # sesame and garlic flakes are two pixels wide, poppy seeds and salt one
+        draw.rectangle((x, y, x + (color in BAGEL_WIDE_TOPPINGS), y), fill=color)
+
+    # the hole: the far inner wall shows lit crumb, the near side drops into shadow
+    ellipse(draw, cx, cy, hole_rx + 1, hole_ry + 1, BAGEL_SIDE)
+    hole = Image.new("L", img.size, 0)
+    ImageDraw.Draw(hole).ellipse((cx - hole_rx, cy - hole_ry + 1, cx + hole_rx, cy + hole_ry + 1), fill=255)
+    img.putalpha(ImageChops.subtract(img.getchannel("A"), hole))
+
+    img = outlined(img)
+    return img.resize((img.width * 2, img.height * 2), Image.Resampling.NEAREST)
+
+
 def render_solar_roof(width: int) -> Image.Image:
     """
     a low shingled roof with a row of solar panels, seen from the front and a
@@ -1121,6 +1177,7 @@ def main() -> int:
         render_stove().save(SPRITE_DIR / "stove.png", "PNG", optimize=True)
         render_frame().save(SPRITE_DIR / "frame.png", "PNG", optimize=True)
         render_light().save(SPRITE_DIR / "light.png", "PNG", optimize=True)
+        render_bagel().save(SPRITE_DIR / "bagel.png", "PNG", optimize=True)
         render_solar_roof(DESKTOP_HOUSE.roof_footprint()["widthPx"] * 2).save(SPRITE_DIR / "solar-roof.png", "PNG", optimize=True)
         for name, render in [("desktop", render_desktop), ("mobile", render_mobile)]:
             out = OUT_DIR / f"world-{name}.png"

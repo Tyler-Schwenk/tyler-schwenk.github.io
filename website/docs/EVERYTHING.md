@@ -21,8 +21,8 @@ public to point at, a link.
 - Site routes use `Link`. Plain files in `public/` (`/airbnb-report.html`) and external
   urls use `<a>`; external ones open in a new tab.
 
-It's in the home page's list view as a list-only entry (no sprite in the world yet) and in
-the sitemap.
+On the home page it's the everything bagel on the table between the dice and the coffee
+(`bagel.png`, drawn by `scripts/generate_home_world.py`). It's also in the sitemap.
 
 ## Adding something
 
