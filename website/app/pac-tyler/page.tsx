@@ -87,8 +87,7 @@ export default function PacTyler() {
             <h2 id="pac-why-heading" className="border-b border-pac-line pb-3 text-sm font-medium">
               Why
             </h2>
-            {/* two columns on wide screens: uses the width while keeping lines a readable length */}
-            <div className="mt-6 gap-12 text-[17px] leading-relaxed text-pac-muted lg:columns-2 [&>p+p]:mt-4">
+            <div className="mt-6 grid gap-x-12 gap-y-4 text-[17px] leading-relaxed text-pac-muted lg:grid-cols-2">
               <p>
                 Inspired by{" "}
                 <a href="https://myhalfbakedideas.com/" target="_blank" rel="noopener noreferrer" className={LINK_CLASS}>
