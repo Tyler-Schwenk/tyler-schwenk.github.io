@@ -117,6 +117,11 @@ export const WORLD_OBJECTS: WorldObject[] = [
     desktop: { x: 300, y: 322 }, mobile: { x: 186, y: 520 },
   },
   {
+    // out on the dirt path, eating his way along it
+    id: "pac-tyler", label: "PAC-TYLER", href: "/pac-tyler", iconSrc: "/images/8bit/pacman.png", size: 0.55,
+    desktop: { x: 350, y: 214 }, mobile: { x: 176, y: 640 },
+  },
+  {
     // the stove at the left end of the house's painted counter (HouseSpec.kitchen)
     id: "kitchen", label: "THE KITCHEN", href: "/kitchen", iconSrc: "/images/8bit/stove.png", size: 1,
     desktop: worldMeta.layouts.desktop.stove, mobile: worldMeta.layouts.mobile.stove,
