@@ -1,8 +1,8 @@
 # Everything
 
 `/everything` is a plain list of everything I've built: the website's sections, the
-services on fart-pi, displaytop and castpi, the house automations, the frog work and
-other projects. Each entry is a title, a one-line description and, if there's something
+services on fart-pi and displaytop, the house automations, hardware and physical builds
+(solar, the console, the kiln logger, bikes), the frog work and other projects. Each entry is a title, a one-line description and, if there's something
 public to point at, a link.
 
 ## Files
