@@ -119,7 +119,7 @@ export const WORLD_OBJECTS: WorldObject[] = [
   {
     // out on the dirt path, eating his way along it
     id: "pac-tyler", label: "PAC-TYLER", href: "/pac-tyler", iconSrc: "/images/8bit/pacman.png", size: 0.55,
-    desktop: { x: 350, y: 214 }, mobile: { x: 176, y: 640 },
+    desktop: { x: 350, y: 214 }, mobile: { x: 201, y: 390 },
   },
   {
     // the stove at the left end of the house's painted counter (HouseSpec.kitchen)
