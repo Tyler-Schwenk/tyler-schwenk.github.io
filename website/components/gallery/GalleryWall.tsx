@@ -1,11 +1,13 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ApiPhoto, ApiVideo } from "@/app/gallery/galleryApi";
 import { photoUrl, videoThumbnailUrl } from "@/lib/api";
 import { PhotoViewer, VideoViewer } from "./GalleryViewer";
 import JustifiedGrid from "./JustifiedGrid";
+import { useViewerState } from "./useViewerState";
+import type { Album, WallItem } from "./wallItems";
 
 const COVER_ROW_HEIGHT_PX = 300;
 const MOBILE_COVER_ROW_HEIGHT_PX = 170;
@@ -14,19 +16,9 @@ const MOBILE_PHOTO_ROW_HEIGHT_PX = 130;
 // for older uploads with no size stored
 const FALLBACK_ASPECT = 4 / 3;
 
-export interface Album {
-  slug: string;
-  title: string;
-  description: string;
-  /** never empty */
-  photos: ApiPhoto[];
-  externalLink?: { url: string; text: string };
-}
-
 interface GalleryWallProps {
-  trips: Album[];
-  people: Album[];
-  videos: ApiVideo[];
+  trips: WallItem[];
+  people: WallItem[];
   children: React.ReactNode;
 }
 
@@ -64,79 +56,82 @@ function TileLabel({ title, detail }: { title: string; detail?: string }) {
   );
 }
 
-function SectionHeading({ children }: { children: string }) {
-  return <h2 className="mb-3 mt-10 px-3 text-2xl font-bold text-white sm:px-0">{children}</h2>;
-}
-
-interface AlbumSectionProps {
-  heading: string;
-  albums: Album[];
-  onOpen: (slug: string) => void;
-}
-
-function AlbumSection({ heading, albums, onOpen }: AlbumSectionProps) {
-  const [covers, setCovers] = useState<ApiPhoto[] | null>(null);
-
-  useEffect(() => {
-    // picked after mount, since a random pick during render wouldn't match the static html
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setCovers(albums.map(({ photos }) => photos[Math.floor(Math.random() * photos.length)]));
-  }, [albums]);
-
-  if (albums.length === 0) return null;
-
+function PlayIcon() {
   return (
-    <section>
-      <SectionHeading>{heading}</SectionHeading>
-      <JustifiedGrid
-        aspects={(covers ?? albums.map((album) => album.photos[0])).map(aspectOf)}
-        rowHeightPx={COVER_ROW_HEIGHT_PX}
-        mobileRowHeightPx={MOBILE_COVER_ROW_HEIGHT_PX}
-        renderTile={(i) => (
-          <Tile src={covers ? photoUrl(covers[i].id, true) : undefined} alt="" onClick={() => onOpen(albums[i].slug)}>
-            <TileLabel
-              title={albums[i].title}
-              detail={`${albums[i].photos.length} ${albums[i].photos.length === 1 ? "photo" : "photos"}`}
-            />
-          </Tile>
-        )}
-      />
-    </section>
+    <span className="absolute left-1/2 top-1/2 flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/60">
+      <svg viewBox="0 0 24 24" className="h-5 w-5 fill-white" aria-hidden="true">
+        <path d="M8 5v14l11-7z" />
+      </svg>
+    </span>
   );
 }
 
-function VideoSection({ videos }: { videos: ApiVideo[] }) {
-  const [openVideo, setOpenVideo] = useState<ApiVideo | null>(null);
-  const close = useCallback(() => setOpenVideo(null), []);
+interface WallTileProps {
+  item: WallItem;
+  /** an album's picked photo, null until it's picked */
+  cover: ApiPhoto | null;
+  onOpenAlbum: (slug: string) => void;
+  onOpenVideo: (video: ApiVideo) => void;
+}
 
-  if (videos.length === 0) return null;
+function WallTile({ item, cover, onOpenAlbum, onOpenVideo }: WallTileProps) {
+  if (item.kind === "video") {
+    const { video } = item;
+    return (
+      <Tile src={videoThumbnailUrl(video.id)} alt="Video:" onClick={() => onOpenVideo(video)}>
+        <PlayIcon />
+        <TileLabel title={video.title} detail={video.duration ? formatDuration(video.duration) : undefined} />
+      </Tile>
+    );
+  }
+  const { album } = item;
+  return (
+    <Tile src={cover ? photoUrl(cover.id, true) : undefined} alt="" onClick={() => onOpenAlbum(album.slug)}>
+      <TileLabel title={album.title} detail={`${album.photos.length} ${album.photos.length === 1 ? "photo" : "photos"}`} />
+    </Tile>
+  );
+}
+
+interface WallSectionProps {
+  heading: string;
+  items: WallItem[];
+  onOpenAlbum: (slug: string) => void;
+  onOpenVideo: (video: ApiVideo) => void;
+}
+
+function WallSection({ heading, items, onOpenAlbum, onOpenVideo }: WallSectionProps) {
+  const [covers, setCovers] = useState<Record<string, ApiPhoto>>({});
+
+  useEffect(() => {
+    const albums = items.flatMap((item) => (item.kind === "album" ? [item.album] : []));
+    // picked after mount, since a random pick during render wouldn't match the static html
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setCovers(
+      Object.fromEntries(albums.map(({ slug, photos }) => [slug, photos[Math.floor(Math.random() * photos.length)]]))
+    );
+  }, [items]);
+
+  if (items.length === 0) return null;
+
+  const coverOf = (item: WallItem) => (item.kind === "album" ? (covers[item.album.slug] ?? null) : null);
 
   return (
     <section>
-      <SectionHeading>Videos</SectionHeading>
+      <h2 className="mb-3 mt-10 px-3 text-2xl font-bold text-white sm:px-0">{heading}</h2>
       <JustifiedGrid
-        aspects={videos.map(aspectOf)}
+        aspects={items.map((item) => aspectOf(item.kind === "video" ? item.video : (coverOf(item) ?? item.album.photos[0])))}
         rowHeightPx={COVER_ROW_HEIGHT_PX}
         mobileRowHeightPx={MOBILE_COVER_ROW_HEIGHT_PX}
         renderTile={(i) => (
-          <Tile src={videoThumbnailUrl(videos[i].id)} alt="" onClick={() => setOpenVideo(videos[i])}>
-            <span className="absolute left-1/2 top-1/2 flex h-12 w-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/60">
-              <svg viewBox="0 0 24 24" className="h-6 w-6 fill-white" aria-hidden="true">
-                <path d="M8 5v14l11-7z" />
-              </svg>
-            </span>
-            <TileLabel title={videos[i].title} detail={videos[i].duration ? formatDuration(videos[i].duration) : undefined} />
-          </Tile>
+          <WallTile item={items[i]} cover={coverOf(items[i])} onOpenAlbum={onOpenAlbum} onOpenVideo={onOpenVideo} />
         )}
       />
-      {openVideo && <VideoViewer video={openVideo} onClose={close} />}
     </section>
   );
 }
 
 function AlbumView({ album, onBack }: { album: Album; onBack: () => void }) {
-  const [openIndex, setOpenIndex] = useState<number | null>(null);
-  const close = useCallback(() => setOpenIndex(null), []);
+  const viewer = useViewerState<number>();
 
   return (
     <div>
@@ -160,24 +155,25 @@ function AlbumView({ album, onBack }: { album: Album; onBack: () => void }) {
         rowHeightPx={PHOTO_ROW_HEIGHT_PX}
         mobileRowHeightPx={MOBILE_PHOTO_ROW_HEIGHT_PX}
         renderTile={(i) => (
-          <Tile src={photoUrl(album.photos[i].id, true)} alt={`${album.title}, photo ${i + 1}`} onClick={() => setOpenIndex(i)} />
+          <Tile src={photoUrl(album.photos[i].id, true)} alt={`${album.title}, photo ${i + 1}`} onClick={() => viewer.open(i)} />
         )}
       />
-      {openIndex !== null && (
-        <PhotoViewer title={album.title} photos={album.photos} index={openIndex} onIndexChange={setOpenIndex} onClose={close} />
+      {viewer.item !== null && (
+        <PhotoViewer title={album.title} photos={album.photos} index={viewer.item} onIndexChange={viewer.setItem} onClose={viewer.close} />
       )}
     </div>
   );
 }
 
 /**
- * the gallery: one random photo per album, grouped by category. opening an album
+ * the gallery: one random photo per album plus the videos, grouped by category. opening an album
  * puts its slug in the url hash, so the back button closes it and it can be linked to.
  *
  * @param props.children - intro shown above the wall, hidden while an album is open.
  */
-export default function GalleryWall({ trips, people, videos, children }: GalleryWallProps) {
+export default function GalleryWall({ trips, people, children }: GalleryWallProps) {
   const [openSlug, setOpenSlug] = useState<string | null>(null);
+  const videoViewer = useViewerState<ApiVideo>();
   const wallScrollY = useRef(0);
   const openedFromWall = useRef(false);
 
@@ -188,7 +184,9 @@ export default function GalleryWall({ trips, people, videos, children }: Gallery
     return () => window.removeEventListener("hashchange", readHash);
   }, []);
 
-  const openAlbum = [...trips, ...people].find((album) => album.slug === openSlug);
+  const openAlbum = [...trips, ...people]
+    .flatMap((item) => (item.kind === "album" ? [item.album] : []))
+    .find((album) => album.slug === openSlug);
   const visibleSlug = openAlbum?.slug;
 
   useEffect(() => {
@@ -211,11 +209,11 @@ export default function GalleryWall({ trips, people, videos, children }: Gallery
     <>
       <div className={openAlbum ? "hidden" : undefined}>
         {children}
-        <AlbumSection heading="Trips" albums={trips} onOpen={open} />
-        <AlbumSection heading="People" albums={people} onOpen={open} />
-        <VideoSection videos={videos} />
+        <WallSection heading="Trips" items={trips} onOpenAlbum={open} onOpenVideo={videoViewer.open} />
+        <WallSection heading="People" items={people} onOpenAlbum={open} onOpenVideo={videoViewer.open} />
       </div>
       {openAlbum && <AlbumView key={openAlbum.slug} album={openAlbum} onBack={goBack} />}
+      {videoViewer.item && <VideoViewer video={videoViewer.item} onClose={videoViewer.close} />}
     </>
   );
 }

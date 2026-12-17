@@ -2,10 +2,9 @@
 
 ## Overview
 
-The gallery page displays photo and video collections organized into three sections:
-- **Trips** — adventure-based galleries (climbing, travel, events)
+The gallery page displays photo and video collections organized into two sections:
+- **Trips** — adventure-based galleries (climbing, travel, events), with the videos mixed in
 - **People** — social galleries (friends, family, college, etc.)
-- **Videos** — standalone video entries (one tile per video)
 
 All media is served from the Pi backend at `https://api.tyler-schwenk.com`. Photos and videos live on the Pi's external drive. The frontend fetches gallery data at build time (static export), so changes to galleries on the Pi require a frontend redeploy to appear.
 
@@ -20,7 +19,7 @@ next build
   └── GalleryPage (async server component)
         ├── GET /galleries          → all public galleries, sorted by display_order DESC
         ├── GET /galleries/slug/{slug} for each → photos list with sizes
-        ├── GET /videos             → all public videos, sorted newest first (by created_at) in fetchAllVideos
+        ├── GET /videos             → all public videos, slotted in among the trips by mergeVideos
         └── builds Album objects → passed to GalleryWall
 ```
 
@@ -47,7 +46,9 @@ Galleries whose slug is in this set render under **People**; all others render u
 
 Galleries are sorted by `display_order` descending (higher value = shown first). New galleries created via the upload API automatically get `max(display_order) + 10`, so they appear at the front. Reorder galleries via the admin panel at `https://tyler-schwenk.com/admin`.
 
-Videos have no manual order. They're sorted by upload date (`created_at`), newest first, in `fetchAllVideos`.
+Videos have no manual order. `mergeVideos` ([wallItems.ts](../components/gallery/wallItems.ts)) puts each
+one before the first trip uploaded earlier than it. When upload dates put a video in the wrong spot, add
+its slug and its trip's slug to `TRIP_FOR_VIDEO` in page.tsx and it sits right before that trip.
 
 ### Extra Links
 
@@ -63,8 +64,9 @@ album's description, for more photos hosted elsewhere. Galleries with no photos 
 Client component for the whole index page. Trips and People show one photo per album, picked at
 random after each page load (not during render, so it can't mismatch the static HTML). Clicking one
 opens the album: every photo in the same kind of grid. The open album's slug is in the url hash, so
-the browser's back button closes it and albums can be linked to. Videos are one tile each and open
-straight in the viewer.
+the browser's back button closes it and albums can be linked to. Videos are one tile each with a play
+icon and open straight in the viewer. Opening a viewer adds a history entry (`useViewerState.ts`), so
+back closes the viewer first, then the album.
 
 ### JustifiedGrid ([components/gallery/JustifiedGrid.tsx](../components/gallery/JustifiedGrid.tsx))
 
@@ -137,7 +139,9 @@ components/
     ├── GalleryWall.tsx                # sections, album view, hash routing
     ├── GalleryViewer.tsx              # fullscreen photo and video viewers
     ├── JustifiedGrid.tsx              # edge-to-edge rows
-    └── justifyRows.ts                 # row sizing (tested)
+    ├── justifyRows.ts                 # row sizing (tested)
+    ├── useViewerState.ts              # open viewer, closed by the back button
+    └── wallItems.ts                   # album type, slots videos among trips (tested)
 
 app/admin/                             # admin page (see ADMIN.md)
 ```

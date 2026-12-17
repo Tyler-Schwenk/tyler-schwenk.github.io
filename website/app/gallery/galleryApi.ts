@@ -22,6 +22,7 @@ export interface ApiGallery {
   description: string | null;
   slug: string;
   photo_count: number | null;
+  created_at: string;
 }
 
 /** a gallery with its photos, as GET /galleries/{id} and /galleries/slug/{slug} return it. */

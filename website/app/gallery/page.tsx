@@ -1,4 +1,5 @@
-import GalleryWall, { type Album } from "@/components/gallery/GalleryWall";
+import GalleryWall from "@/components/gallery/GalleryWall";
+import { mergeVideos, type Album } from "@/components/gallery/wallItems";
 import PageWrapper from "@/components/PageWrapper";
 import { fetchGalleries, fetchGalleryBySlug, fetchVideos, type ApiGallery, type ApiGalleryDetail, type ApiVideo } from "./galleryApi";
 import { ogCard, pageMetadata } from "@/lib/siteMetadata";
@@ -18,6 +19,13 @@ const EXCLUDED_VIDEO_SLUGS = new Set(["garden-timelapse"]);
 
 // photo galleries with their own dedicated page — excluded here for the same reason
 const EXCLUDED_GALLERY_SLUGS = new Set(["garden-photos"]);
+
+// videos sit among the trips by upload date. these were uploaded long after their trip
+// (or the trip's photos were), so they're placed next to it instead
+const TRIP_FOR_VIDEO: Record<string, string> = {
+  "jordan": "jordan",
+  "el-cap-video": "elcap",
+};
 
 // Pi-hosted galleries that also have an external link for more photos.
 // the link shows under the album's description.
@@ -56,15 +64,14 @@ async function loadGalleryBySlug(slug: string): Promise<ApiGalleryDetail | null>
 }
 
 /**
- * Fetches all public videos from the Pi API, newest upload first.
+ * Fetches all public videos from the Pi API.
  * Returns empty array if the API is unreachable.
  */
 async function fetchAllVideos(): Promise<ApiVideo[]> {
   try {
-    const videos: ApiVideo[] = await fetchVideos();
-    return videos.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+    return await fetchVideos();
   } catch {
-    console.warn("could not fetch videos from API — skipping video section");
+    console.warn("could not fetch videos from API — leaving them out");
     return [];
   }
 }
@@ -76,6 +83,7 @@ async function loadAlbums(galleries: ApiGallery[]): Promise<Album[]> {
       slug: gallery.slug,
       title: gallery.name,
       description: gallery.description ?? "",
+      createdAt: gallery.created_at,
       photos: (await loadGalleryBySlug(gallery.slug))?.photos ?? [],
       externalLink: GALLERY_EXTRA_LINKS[gallery.slug],
     }))
@@ -103,7 +111,10 @@ export default async function GalleryPage() {
   return (
     <PageWrapper>
       <div className="min-h-screen bg-slate-900 pb-20 sm:px-4">
-        <GalleryWall trips={trips} people={people} videos={videos}>
+        <GalleryWall
+          trips={mergeVideos(trips, videos, TRIP_FOR_VIDEO)}
+          people={people.map((album) => ({ kind: "album", album }))}
+        >
           <div className="px-3 pt-24 sm:px-0">
             <h1 className="text-4xl font-bold text-white sm:text-5xl">Gallery</h1>
             <p className="mt-3 text-slate-300">Lots of these photos were taken by my more talented friends:</p>
