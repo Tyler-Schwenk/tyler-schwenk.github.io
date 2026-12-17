@@ -193,7 +193,7 @@ export default function RecipeDetailModal({
   ) : undefined;
 
   return (
-    <KitchenModal title={recipe.name || "Untitled recipe"} onClose={onClose} footer={footer}>
+    <KitchenModal title={recipe.name || "Untitled recipe"} onClose={onClose} footer={footer} wide>
       <div className="space-y-4">
         {error && (
           <p className="text-[13px] text-[var(--k-fg-danger-strong)] bg-[var(--k-danger-soft)] border border-[var(--k-border-danger-subtle)] rounded-[3px] px-3 py-2">
@@ -201,71 +201,88 @@ export default function RecipeDetailModal({
           </p>
         )}
 
-        {recipe.photos.length > 0 && (
-          <div className="grid grid-cols-3 gap-2">
+        {!editing && recipe.photos.length > 0 && (
+          <div className="space-y-2">
+            <PhotoButton
+              src={recipePhotoUrl(recipe.photos[0].id)}
+              alt={recipe.name ?? "recipe photo"}
+              sizes="(max-width: 672px) 100vw, 640px"
+              className="aspect-[4/3]"
+              onClick={() => setLightboxIndex(0)}
+            />
+            {recipe.photos.length > 1 && (
+              <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
+                {recipe.photos.slice(1).map((photo, i) => (
+                  <PhotoButton
+                    key={photo.id}
+                    src={recipePhotoUrl(photo.id, true)}
+                    alt={recipe.name ?? "recipe photo"}
+                    sizes="120px"
+                    className="aspect-square"
+                    onClick={() => setLightboxIndex(i + 1)}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {editing && recipe.photos.length > 0 && (
+          <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
             {recipe.photos.map((photo, i) => (
               <div
                 key={photo.id}
                 className="relative aspect-square rounded-[3px] overflow-hidden border border-[var(--k-border-default)]"
               >
                 <Image
-                  src={recipePhotoUrl(photo.id)}
+                  src={recipePhotoUrl(photo.id, true)}
                   alt={recipe.name ?? "recipe photo"}
                   fill
-                  sizes="200px"
+                  sizes="160px"
                   className="object-cover"
                 />
-                {!editing && (
+                <div className="absolute inset-0 flex flex-col justify-between p-1">
                   <button
                     type="button"
-                    aria-label="view photo fullscreen"
-                    onClick={() => setLightboxIndex(i)}
-                    className="absolute inset-0 cursor-zoom-in hover:bg-black/10 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--k-border-brand)]"
-                  />
-                )}
-                {editing && (
-                  <div className="absolute inset-0 flex flex-col justify-between p-1">
+                    aria-label="remove photo"
+                    onClick={() => handleRemovePhoto(photo.id)}
+                    disabled={photoBusy}
+                    className="self-end w-5 h-5 rounded-[2px] bg-[var(--k-dark)] text-[var(--k-white)] text-xs leading-5 disabled:opacity-50"
+                  >
+                    &times;
+                  </button>
+                  {i === 0 ? (
+                    <span className="self-start text-[10px] px-1 py-0.5 rounded-[2px] bg-[var(--k-brand-softer)] text-[var(--k-fg-brand-strong)] font-medium">
+                      Cover
+                    </span>
+                  ) : (
                     <button
                       type="button"
-                      aria-label="remove photo"
-                      onClick={() => handleRemovePhoto(photo.id)}
+                      onClick={() => handleSetThumbnail(photo.id)}
                       disabled={photoBusy}
-                      className="self-end w-5 h-5 rounded-[2px] bg-[var(--k-dark)] text-[var(--k-white)] text-xs leading-5 disabled:opacity-50"
+                      className="self-start text-[10px] px-1 py-0.5 rounded-[2px] bg-[var(--k-neutral-primary-soft)] text-[var(--k-heading)] hover:bg-[var(--k-neutral-secondary-medium)] disabled:opacity-50"
                     >
-                      &times;
+                      Make cover
                     </button>
-                    {i === 0 ? (
-                      <span className="self-start text-[10px] px-1 py-0.5 rounded-[2px] bg-[var(--k-brand-softer)] text-[var(--k-fg-brand-strong)] font-medium">
-                        Cover
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => handleSetThumbnail(photo.id)}
-                        disabled={photoBusy}
-                        className="self-start text-[10px] px-1 py-0.5 rounded-[2px] bg-[var(--k-neutral-primary-soft)] text-[var(--k-heading)] hover:bg-[var(--k-neutral-secondary-medium)] disabled:opacity-50"
-                      >
-                        Make cover
-                      </button>
-                    )}
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
             ))}
           </div>
         )}
 
         {editing && (
-          <div>
-            <KitchenLabel htmlFor="edit-recipe-photos">Add Photos</KitchenLabel>
-            <KitchenFileInput
-              id="edit-recipe-photos"
-              accept="image/*"
-              multiple
-              disabled={photoBusy}
-              onChange={(e) => handleAddPhotos(e.target.files)}
-            />
-          </div>
+          <KitchenFileInput
+            id="edit-recipe-photos"
+            label={photoBusy ? "Uploading..." : "Add photos"}
+            accept="image/*"
+            multiple
+            disabled={photoBusy}
+            onChange={(e) => {
+              handleAddPhotos(e.target.files);
+              e.target.value = "";
+            }}
+          />
         )}
 
         {editing ? (
@@ -298,27 +315,32 @@ export default function RecipeDetailModal({
           </>
         ) : (
           <>
-            {recipe.link && (
-              <a
-                href={recipe.link}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-block text-[15px] font-medium text-[var(--k-fg-brand)] underline hover:no-underline font-[family-name:var(--k-font-sans)]"
-              >
-                View Original Recipe
-              </a>
-            )}
             {recipe.description && (
               <p className="text-[15px] text-[var(--k-body)] font-[family-name:var(--k-font-sans)] leading-relaxed whitespace-pre-wrap">
                 {recipe.description}
               </p>
             )}
+            {recipe.link && (
+              <a
+                href={recipe.link}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-block text-[15px] font-medium text-[var(--k-fg-brand)] underline underline-offset-2 hover:no-underline font-[family-name:var(--k-font-sans)]"
+              >
+                View original recipe
+              </a>
+            )}
             {recipe.tags.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-1.5 pt-4 border-t border-[var(--k-border-default-subtle)]">
                 {recipe.tags.map((tag) => (
                   <TagChip key={tag.id} label={tag.name} />
                 ))}
               </div>
+            )}
+            {!recipe.description && !recipe.link && recipe.photos.length === 0 && (
+              <p className="text-[13px] text-[var(--k-body-subtle)] font-[family-name:var(--k-font-sans)]">
+                Just a name so far.
+              </p>
             )}
           </>
         )}
@@ -336,5 +358,31 @@ export default function RecipeDetailModal({
         />
       )}
     </KitchenModal>
+  );
+}
+
+/** a photo tile that opens the fullscreen viewer. className sets its aspect ratio. */
+function PhotoButton({
+  src,
+  alt,
+  sizes,
+  className,
+  onClick,
+}: {
+  src: string;
+  alt: string;
+  sizes: string;
+  className: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label="view photo fullscreen"
+      onClick={onClick}
+      className={`relative block w-full rounded-[3px] overflow-hidden border border-[var(--k-border-default)] bg-[var(--k-neutral-secondary-soft)] cursor-zoom-in hover:border-[var(--k-border-default-strong)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--k-border-brand)] ${className}`}
+    >
+      <Image src={src} alt={alt} fill sizes={sizes} className="object-cover" />
+    </button>
   );
 }

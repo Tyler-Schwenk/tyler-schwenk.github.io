@@ -41,19 +41,25 @@ export function KitchenTextarea({ className = "", ...rest }: TextareaHTMLAttribu
 }
 
 /**
- * A file picker styled to match the rest of the retro-OS form controls --
- * the browser's native "Choose Files" button gets bordered/flat-button
- * treatment via the `file:` variant classes.
+ * A file picker shown as a tertiary-style button instead of the browser's
+ * "choose files / no file chosen" control. The real input stays in the
+ * label so clicks, keyboard focus and screen readers still reach it.
  *
- * @param {InputHTMLAttributes<HTMLInputElement>} props - Standard input props (type is forced to "file").
- * @returns {JSX.Element} The file input.
+ * @param {object} props - Standard input props (type is forced to "file") plus the button text.
+ * @param {string} props.label - Text on the button.
+ * @returns {JSX.Element} The file picker.
  */
-export function KitchenFileInput({ className = "", ...rest }: Omit<InputHTMLAttributes<HTMLInputElement>, "type">) {
+export function KitchenFileInput({
+  label,
+  className = "",
+  ...rest
+}: Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & { label: string }) {
   return (
-    <input
-      type="file"
-      className={`block w-full text-[13px] text-[var(--k-body)] font-[family-name:var(--k-font-sans)] file:mr-3 file:rounded-[3px] file:border file:border-[var(--k-border-default)] file:bg-[var(--k-neutral-primary-soft)] file:px-3 file:py-1.5 file:text-[13px] file:font-medium file:text-[var(--k-heading)] hover:file:bg-[var(--k-neutral-secondary-medium)] ${className}`}
-      {...rest}
-    />
+    <label
+      className={`inline-flex items-center justify-center rounded-[3px] border border-[var(--k-border-default)] bg-[var(--k-neutral-primary-soft)] px-3.5 py-[7px] text-[13px] font-medium text-[var(--k-heading)] font-[family-name:var(--k-font-sans)] cursor-pointer transition-colors duration-[120ms] hover:bg-[var(--k-neutral-secondary-medium)] active:shadow-[inset_0_2px_4px_var(--k-inset-press)] has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--k-border-brand)] has-[:disabled]:cursor-not-allowed has-[:disabled]:bg-[var(--k-disabled)] has-[:disabled]:text-[var(--k-fg-disabled)] ${className}`}
+    >
+      <input type="file" className="sr-only" {...rest} />
+      {label}
+    </label>
   );
 }

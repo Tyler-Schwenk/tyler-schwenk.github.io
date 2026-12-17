@@ -53,15 +53,15 @@ RecipeBrowser (client component)
 |---|---|
 | `types.ts` | `Recipe`/`Tag`/`RecipePhoto` types, `API_BASE`, `recipePhotoUrl()` |
 | `website/lib/useAdminAuth.ts` | Reads/writes the admin JWT in localStorage (shared with the admin page; The Kitchen passes `kitchen-admin-token`); exposes `isAdmin`, `login`, `logout` |
-| `KitchenWindow.tsx` | Title-bar + body window chrome, the default content container |
+| `KitchenWindow.tsx` | Title-bar + body window chrome, the default content container, with an optional mono status bar along the bottom |
 | `KitchenButton.tsx` | Button variants (primary/secondary/tertiary/ghost/danger) |
-| `KitchenFormControls.tsx` | `KitchenInput`, `KitchenTextarea`, `KitchenLabel` |
+| `KitchenFormControls.tsx` | `KitchenInput`, `KitchenTextarea`, `KitchenLabel`, `KitchenFileInput` (a button-styled label around a visually hidden file input) |
 | `TagChip.tsx` | Tag pill — toggleable filter, removable selection, or static display, depending on props |
 | `TagPicker.tsx` | Freeform + pick-from-existing tag editor (type + Enter to add, or click a suggestion) |
-| `KitchenModal.tsx` | Floating modal dialog (backdrop + title bar + body + optional footer) |
-| `RecipeCard.tsx` | Grid tile — cover photo, name, up to 3 tags |
-| `RecipeBrowser.tsx` | Owns all data fetching; renders search/filter/random/add controls and the grid |
-| `RecipeDetailModal.tsx` | Full recipe view; clicking a photo opens it fullscreen via the shared `components/PhotoLightbox.tsx` (arrows/Escape to navigate/close). Admin sees Edit/Delete, edit mode reuses `TagPicker` and adds photo management (add/remove/set cover) |
+| `KitchenModal.tsx` | Floating modal dialog (backdrop + title bar + body + optional footer). Escape closes the topmost dialog only, so escaping the photo lightbox leaves the recipe open; page scroll is locked while it's up |
+| `RecipeCard.tsx` | Grid tile — cover photo (or the name's first letter), photo count when there's more than one, name, and tags as one truncated line |
+| `RecipeBrowser.tsx` | Owns all data fetching; renders search/filter/random/add controls and the grid. While a search refetches, the old results stay up dimmed instead of blanking. The status bar shows the result count and a "clear filters" link when searching or filtering |
+| `RecipeDetailModal.tsx` | Full recipe view: cover photo large with the rest as thumbnails below; clicking a photo opens it fullscreen via the shared `components/PhotoLightbox.tsx` (arrows/Escape to navigate/close). Admin sees Edit/Delete, edit mode reuses `TagPicker` and adds photo management (add/remove/set cover) |
 | `AddRecipeModal.tsx` | The public add-recipe form; submits multipart `FormData` |
 | `AdminLoginModal.tsx` | Email/password form calling `POST /auth/login` |
 

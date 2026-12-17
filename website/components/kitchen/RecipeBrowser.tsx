@@ -74,6 +74,14 @@ export default function RecipeBrowser() {
     };
   }, [search, selectedTags]);
 
+  const filtering = search.trim() !== "" || selectedTags.length > 0;
+  const firstLoad = loading && recipes.length === 0;
+
+  function clearFilters() {
+    setSearch("");
+    setSelectedTags([]);
+  }
+
   /** Toggles a tag filter chip on/off. */
   function toggleTag(name: string) {
     setSelectedTags((prev) => (prev.includes(name) ? prev.filter((t) => t !== name) : [...prev, name]));
@@ -101,6 +109,25 @@ export default function RecipeBrowser() {
     <>
       <KitchenWindow
         title="Recipe Box"
+        floating
+        statusBar={
+          <>
+            <span aria-live="polite">
+              {firstLoad
+                ? "loading..."
+                : `${recipes.length} ${recipes.length === 1 ? "recipe" : "recipes"}${filtering ? " found" : ""}`}
+            </span>
+            {filtering && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="underline underline-offset-2 hover:text-[var(--k-heading)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--k-border-brand)]"
+              >
+                clear filters
+              </button>
+            )}
+          </>
+        }
         actions={
           isAdmin ? (
             <KitchenButton size="sm" variant="ghost" onClick={logout}>
@@ -123,7 +150,7 @@ export default function RecipeBrowser() {
               aria-label="search recipes"
             />
           </div>
-          <div className="flex gap-2 shrink-0">
+          <div className="grid grid-cols-2 sm:flex gap-2 shrink-0">
             <KitchenButton variant="tertiary" onClick={handleRandom} disabled={randomizing}>
               {randomizing ? "Picking..." : "Random Recipe"}
             </KitchenButton>
@@ -153,18 +180,32 @@ export default function RecipeBrowser() {
           </p>
         )}
 
-        {loading ? (
-          <p className="text-[13px] text-[var(--k-body-subtle)] font-[family-name:var(--k-font-sans)]">Loading recipes...</p>
-        ) : recipes.length === 0 ? (
-          <p className="text-[13px] text-[var(--k-body-subtle)] font-[family-name:var(--k-font-sans)]">
-            No recipes yet -- add the first one.
+        {firstLoad ? (
+          <p className="py-8 text-center text-[13px] text-[var(--k-body-subtle)] font-[family-name:var(--k-font-sans)]">
+            Loading recipes...
           </p>
-        ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+        ) : recipes.length > 0 ? (
+          <div
+            className={`grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 transition-opacity duration-[120ms] ${loading ? "opacity-60" : ""}`}
+          >
             {recipes.map((recipe) => (
               <RecipeCard key={recipe.id} recipe={recipe} onClick={() => setSelectedRecipe(recipe)} />
             ))}
           </div>
+        ) : errorMsg ? null : filtering ? (
+          <p className="py-8 text-center text-[13px] text-[var(--k-body-subtle)] font-[family-name:var(--k-font-sans)]">
+            Nothing matches that.{" "}
+            <button type="button" onClick={clearFilters} className="underline underline-offset-2 text-[var(--k-fg-brand)] hover:no-underline">
+              Clear filters
+            </button>
+          </p>
+        ) : (
+          <p className="py-8 text-center text-[13px] text-[var(--k-body-subtle)] font-[family-name:var(--k-font-sans)]">
+            No recipes yet.{" "}
+            <button type="button" onClick={() => setShowAddModal(true)} className="underline underline-offset-2 text-[var(--k-fg-brand)] hover:no-underline">
+              Add the first one
+            </button>
+          </p>
         )}
       </KitchenWindow>
 

@@ -99,6 +99,10 @@ export default function AddRecipeModal({ availableTags, onClose, onCreated }: Ad
   return (
     <KitchenModal title="Add a Recipe" onClose={onClose}>
       <form onSubmit={handleSubmit} className="space-y-4">
+        <p className="text-[13px] text-[var(--k-body-subtle)] font-[family-name:var(--k-font-sans)]">
+          Everything is optional. A name and a photo is plenty.
+        </p>
+
         <div>
           <KitchenLabel htmlFor="recipe-name">Name</KitchenLabel>
           <KitchenInput
@@ -136,24 +140,30 @@ export default function AddRecipeModal({ availableTags, onClose, onCreated }: Ad
         <TagPicker availableTags={availableTags} selected={tags} onChange={setTags} />
 
         <div>
-          <KitchenLabel htmlFor="recipe-photos">Photos</KitchenLabel>
-          <KitchenFileInput
-            id="recipe-photos"
-            accept="image/*"
-            multiple
-            onChange={(e) => addPhotos(e.target.files)}
-          />
+          <div className="flex items-baseline justify-between mb-1.5">
+            <KitchenLabel htmlFor="recipe-photos" className="mb-0">
+              Photos
+            </KitchenLabel>
+            {photos.length > 0 && (
+              <span className="text-xs text-[var(--k-body-subtle)] font-[family-name:var(--k-font-mono)]">
+                {photos.length}/{MAX_PHOTOS}
+              </span>
+            )}
+          </div>
           {photos.length > 0 && (
-            <div className="mt-2 flex flex-wrap gap-2">
+            <div className="mb-2 grid grid-cols-4 sm:grid-cols-5 gap-2">
               {photos.map((photo, i) => (
-                <div key={`${photo.file.name}-${i}`} className="relative w-16 h-16 rounded-[3px] overflow-hidden border border-[var(--k-border-default)]">
+                <div
+                  key={`${photo.file.name}-${i}`}
+                  className="relative aspect-square rounded-[3px] overflow-hidden border border-[var(--k-border-default)]"
+                >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={photo.previewUrl} alt={photo.file.name} className="w-full h-full object-cover" />
                   <button
                     type="button"
                     aria-label={`remove ${photo.file.name}`}
                     onClick={() => removePhoto(i)}
-                    className="absolute top-0.5 right-0.5 w-4 h-4 rounded-[2px] bg-[var(--k-dark)] text-[var(--k-white)] text-xs leading-4"
+                    className="absolute top-1 right-1 w-5 h-5 flex items-center justify-center rounded-[2px] bg-[var(--k-dark)] text-[var(--k-white)] text-sm leading-none hover:bg-[var(--k-danger)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--k-border-brand)]"
                   >
                     &times;
                   </button>
@@ -161,6 +171,18 @@ export default function AddRecipeModal({ availableTags, onClose, onCreated }: Ad
               ))}
             </div>
           )}
+          <KitchenFileInput
+            id="recipe-photos"
+            label={photos.length > 0 ? "Add more" : "Choose photos"}
+            accept="image/*"
+            multiple
+            disabled={photos.length >= MAX_PHOTOS}
+            onChange={(e) => {
+              addPhotos(e.target.files);
+              // cleared so picking the same photo again after removing it still fires onChange
+              e.target.value = "";
+            }}
+          />
         </div>
 
         {error && (
@@ -169,7 +191,7 @@ export default function AddRecipeModal({ availableTags, onClose, onCreated }: Ad
           </p>
         )}
 
-        <div className="flex justify-end gap-2 pt-1">
+        <div className="flex justify-end gap-2 pt-4 border-t border-[var(--k-border-default-subtle)]">
           <KitchenButton type="button" variant="ghost" onClick={onClose}>
             Cancel
           </KitchenButton>

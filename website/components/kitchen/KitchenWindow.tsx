@@ -6,6 +6,7 @@ interface KitchenWindowProps {
   title: string;
   children: ReactNode;
   actions?: ReactNode;
+  statusBar?: ReactNode;
   floating?: boolean;
   className?: string;
   bodyClassName?: string;
@@ -22,6 +23,7 @@ interface KitchenWindowProps {
  * @param {string} props.title - Title-bar label.
  * @param {ReactNode} props.children - Body content.
  * @param {ReactNode} [props.actions] - Optional controls shown on the right of the title bar.
+ * @param {ReactNode} [props.statusBar] - Optional strip under the body, like an old OS window's status bar.
  * @param {boolean} [props.floating=false] - Whether to apply the floating window shadow.
  * @param {string} [props.className] - Extra classes on the outer frame.
  * @param {string} [props.bodyClassName] - Extra classes on the body.
@@ -31,6 +33,7 @@ export default function KitchenWindow({
   title,
   children,
   actions,
+  statusBar,
   floating = false,
   className = "",
   bodyClassName = "",
@@ -47,6 +50,11 @@ export default function KitchenWindow({
         {actions && <div className="flex items-center gap-2 shrink-0">{actions}</div>}
       </div>
       <div className={`bg-[var(--k-neutral-primary-soft)] p-5 md:p-6 ${bodyClassName}`}>{children}</div>
+      {statusBar && (
+        <div className="min-h-7 flex items-center justify-between gap-3 px-3 py-1 border-t border-[var(--k-border-default)] bg-[var(--k-menu-bar)] text-xs text-[var(--k-body-subtle)] font-[family-name:var(--k-font-mono)]">
+          {statusBar}
+        </div>
+      )}
     </div>
   );
 }

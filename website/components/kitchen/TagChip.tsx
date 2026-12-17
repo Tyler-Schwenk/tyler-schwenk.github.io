@@ -31,7 +31,7 @@ export default function TagChip({ label, active = false, onClick, onRemove, coun
   const content = (
     <>
       <span>{label}</span>
-      {typeof count === "number" && <span className="text-[var(--k-body-subtle)]">({count})</span>}
+      {typeof count === "number" && <span className="text-[var(--k-body-subtle)] font-normal">{count}</span>}
       {onRemove && (
         <button
           type="button"
@@ -40,9 +40,9 @@ export default function TagChip({ label, active = false, onClick, onRemove, coun
             e.stopPropagation();
             onRemove();
           }}
-          className="ml-0.5 -mr-0.5 rounded-[2px] hover:bg-[var(--k-neutral-tertiary)] px-1"
+          className="ml-0.5 -mr-0.5 rounded-[2px] hover:bg-[var(--k-neutral-tertiary)] px-1 leading-none text-sm"
         >
-          x
+          &times;
         </button>
       )}
     </>
