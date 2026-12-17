@@ -7,21 +7,26 @@ import PageWrapper from "@/components/PageWrapper";
 const LINK_CLASS =
   "text-pac-ink underline decoration-pac-faint underline-offset-4 transition-colors hover:text-pac-gold hover:decoration-pac-gold";
 
-/** How the pipeline works, one row each. Kept in sync with pi/services/pac-tyler-updater. */
+/** How the pipeline works, in the order a ride goes through it. Kept in sync with pi/services/pac-tyler-updater. */
 const HOW_IT_WORKS = [
   {
-    term: "Ride data",
+    term: "Recording",
     detail:
-      "My phone records each ride with GPSLogger and sends it to my home server, where a Python script splits tracks wherever I paused and picked up somewhere else, so there are no false lines across town. Rides before December 2026 came from Strava.",
+      "I record each ride on my phone with GPSLogger, an open source GPS app. When I stop, it sends the track to my home server over my own private network. A note I add during the ride becomes its title.",
   },
   {
-    term: "Updates",
-    detail: "The server checks for new rides every hour and adds them without duplicating old ones.",
+    term: "Adding rides",
+    detail:
+      "Every hour a Python script on the server picks up new rides and adds them to the map. It splits a track wherever it jumps more than 2 km between points, so a GPS glitch doesn't draw a line across town.",
   },
   {
     term: "Street coverage",
     detail:
-      "Streets come from OpenStreetMap, cut into 10 m pieces. A piece counts once a ride passes within 20 m of it heading along the street, so crossing at an intersection doesn't count.",
+      "Streets come from OpenStreetMap, minus freeways, alleys and private roads, inside three areas I drew by hand. Each street is cut into 10 m pieces, and a piece counts once a ride passes within 20 m of it heading along the street, so crossing at an intersection doesn't count. It's recounted after every new ride.",
+  },
+  {
+    term: "Before December 2026",
+    detail: "Rides came from Strava, until Strava put its API behind a paywall.",
   },
 ];
 
@@ -119,7 +124,7 @@ export default function PacTyler() {
                 ))}
               </dl>
               <a
-                href="https://github.com/Tyler-Schwenk/Pac-Tyler"
+                href="https://github.com/Tyler-Schwenk/tyler-schwenk.github.io/tree/main/pi/services/pac-tyler-updater"
                 target="_blank"
                 rel="noopener noreferrer"
                 className={`mt-5 inline-block text-sm ${LINK_CLASS}`}
