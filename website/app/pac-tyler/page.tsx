@@ -83,56 +83,58 @@ export default function PacTyler() {
             <ActivityStatsPanel />
           </div>
 
-          <div className="mt-20 space-y-14 border-t border-pac-line pt-10">
-            <section aria-labelledby="pac-why-heading">
-              <h2 id="pac-why-heading" className="text-sm font-medium">
-                Why
-              </h2>
-              <div className="mt-5 max-w-[62ch] space-y-4 text-[17px] leading-relaxed text-pac-muted">
-                <p>
-                  Inspired by{" "}
-                  <a href="https://myhalfbakedideas.com/" target="_blank" rel="noopener noreferrer" className={LINK_CLASS}>
-                    Jeff
-                  </a>
-                  . One day, as I was moving back to San Diego and Jeff was looking to move away,
-                  he described part of his motivation to leave. He compared living in a city for
-                  a long time to being in a cottage in the woods after a snowfall. At first the
-                  options are limitless, as you must blaze a trail in every direction. But after
-                  some time you stamp down your main paths, and end up sticking to them out of
-                  convenience. This is an attempt to continue exploring throughout my daily life.
-                </p>
-                <p>
-                  Also inspired by Tom7&apos;s{" "}
-                  <a href="https://www.youtube.com/watch?v=1c8i5SABqwU" target="_blank" rel="noopener noreferrer" className={LINK_CLASS}>
-                    Pac-Tom
-                  </a>
-                  .
-                </p>
-              </div>
-            </section>
+          <section aria-labelledby="pac-why-heading" className="mt-16 sm:mt-20">
+            <h2 id="pac-why-heading" className="border-b border-pac-line pb-3 text-sm font-medium">
+              Why
+            </h2>
+            {/* two columns on wide screens: uses the width while keeping lines a readable length */}
+            <div className="mt-6 gap-12 text-[17px] leading-relaxed text-pac-muted lg:columns-2 [&>p+p]:mt-4">
+              <p>
+                Inspired by{" "}
+                <a href="https://myhalfbakedideas.com/" target="_blank" rel="noopener noreferrer" className={LINK_CLASS}>
+                  Jeff
+                </a>
+                . One day, as I was moving back to San Diego and Jeff was looking to move away,
+                he described part of his motivation to leave. He compared living in a city for
+                a long time to being in a cottage in the woods after a snowfall. At first the
+                options are limitless, as you must blaze a trail in every direction. But after
+                some time you stamp down your main paths, and end up sticking to them out of
+                convenience. This is an attempt to continue exploring throughout my daily life.
+              </p>
+              <p>
+                Also inspired by Tom7&apos;s{" "}
+                <a href="https://www.youtube.com/watch?v=1c8i5SABqwU" target="_blank" rel="noopener noreferrer" className={LINK_CLASS}>
+                  Pac-Tom
+                </a>
+                .
+              </p>
+            </div>
+          </section>
 
-            <section aria-labelledby="pac-how-heading">
+          <section aria-labelledby="pac-how-heading" className="mt-16 sm:mt-20">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-pac-line pb-3">
               <h2 id="pac-how-heading" className="text-sm font-medium">
                 How it works
               </h2>
-              <dl className="mt-5 max-w-[62ch] divide-y divide-pac-line border-y border-pac-line">
-                {HOW_IT_WORKS.map((item) => (
-                  <div key={item.term} className="py-4">
-                    <dt className="text-sm text-pac-ink">{item.term}</dt>
-                    <dd className="mt-1 text-sm leading-relaxed text-pac-muted">{item.detail}</dd>
-                  </div>
-                ))}
-              </dl>
               <a
                 href="https://github.com/Tyler-Schwenk/tyler-schwenk.github.io/tree/main/pi/services/pac-tyler-updater"
                 target="_blank"
                 rel="noopener noreferrer"
-                className={`mt-5 inline-block text-sm ${LINK_CLASS}`}
+                className={`text-sm ${LINK_CLASS}`}
               >
                 Code on GitHub
               </a>
-            </section>
-          </div>
+            </div>
+            <dl className="mt-6 grid gap-x-12 gap-y-8 sm:grid-cols-2">
+              {HOW_IT_WORKS.map((item) => (
+                <div key={item.term}>
+                  <dt className="text-sm text-pac-ink">{item.term}</dt>
+                  <dd className="mt-1.5 text-[15px] leading-relaxed text-pac-muted">{item.detail}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+
         </div>
       </main>
     </PageWrapper>
