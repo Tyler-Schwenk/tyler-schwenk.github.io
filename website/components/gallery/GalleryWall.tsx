@@ -117,7 +117,7 @@ function WallSection({ heading, items, onOpenAlbum, onOpenVideo }: WallSectionPr
 
   return (
     <section>
-      <h2 className="mb-3 mt-10 px-3 text-2xl font-bold text-white sm:px-0">{heading}</h2>
+      <h2 className="mb-3 mt-6 px-3 text-2xl font-bold text-white sm:px-0">{heading}</h2>
       <JustifiedGrid
         aspects={items.map((item) => aspectOf(item.kind === "video" ? item.video : (coverOf(item) ?? item.album.photos[0])))}
         rowHeightPx={COVER_ROW_HEIGHT_PX}

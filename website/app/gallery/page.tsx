@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import GalleryWall from "@/components/gallery/GalleryWall";
 import { mergeVideos, type Album } from "@/components/gallery/wallItems";
 import PageWrapper from "@/components/PageWrapper";
@@ -115,22 +116,25 @@ export default async function GalleryPage() {
           trips={mergeVideos(trips, videos, TRIP_FOR_VIDEO)}
           people={people.map((album) => ({ kind: "album", album }))}
         >
-          <div className="px-3 pt-24 sm:px-0">
-            <h1 className="text-4xl font-bold text-white sm:text-5xl">Gallery</h1>
-            <p className="mt-3 text-slate-300">Lots of these photos were taken by my more talented friends:</p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {FRIENDS.map((friend) => (
-                <a
-                  key={friend.name}
-                  href={friend.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="rounded-lg border border-orange-500/50 bg-orange-500/20 px-4 py-2 font-mono text-orange-400 transition-colors hover:bg-orange-500/30"
-                >
-                  {friend.name}
-                </a>
+          {/* left padding clears the fixed nav button */}
+          <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1 pl-20 pr-3 pt-5 sm:pt-6">
+            <h1 className="text-3xl font-bold text-white sm:text-4xl">Gallery</h1>
+            <p className="text-sm text-slate-400 sm:text-base">
+              Lots of these photos were taken by my more talented friends:{" "}
+              {FRIENDS.map((friend, i) => (
+                <Fragment key={friend.name}>
+                  {i > 0 && ", "}
+                  <a
+                    href={friend.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="py-1 text-white underline decoration-orange-500 underline-offset-4 hover:text-orange-400"
+                  >
+                    {friend.name}
+                  </a>
+                </Fragment>
               ))}
-            </div>
+            </p>
           </div>
         </GalleryWall>
       </div>
