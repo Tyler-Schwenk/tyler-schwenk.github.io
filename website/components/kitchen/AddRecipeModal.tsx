@@ -163,7 +163,7 @@ export default function AddRecipeModal({ availableTags, onClose, onCreated }: Ad
                     type="button"
                     aria-label={`remove ${photo.file.name}`}
                     onClick={() => removePhoto(i)}
-                    className="absolute top-1 right-1 w-5 h-5 flex items-center justify-center rounded-[2px] bg-[var(--k-dark)] text-[var(--k-white)] text-sm leading-none hover:bg-[var(--k-danger)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--k-border-brand)]"
+                    className="absolute top-1 right-1 w-6 h-6 flex items-center justify-center rounded-[2px] bg-[var(--k-dark)] text-[var(--k-white)] text-sm leading-none hover:bg-[var(--k-danger)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--k-border-brand)]"
                   >
                     &times;
                   </button>

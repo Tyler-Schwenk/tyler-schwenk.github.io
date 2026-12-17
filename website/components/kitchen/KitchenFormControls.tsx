@@ -3,7 +3,7 @@
 import { InputHTMLAttributes, LabelHTMLAttributes, TextareaHTMLAttributes } from "react";
 
 const FIELD_CLASSES =
-  "block w-full rounded-[3px] border border-[var(--k-border-default)] bg-[var(--k-neutral-secondary-soft)] px-2.5 py-[7px] text-[13px] text-[var(--k-heading)] placeholder:text-[var(--k-body-subtle)] font-[family-name:var(--k-font-sans)] transition-colors duration-[120ms] focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-[var(--k-border-brand)] focus:border-[var(--k-border-brand)] hover:border-[var(--k-border-default-strong)]";
+  "block w-full rounded-[3px] border border-[var(--k-border-default)] bg-[var(--k-neutral-secondary-soft)] px-2.5 py-[7px] text-base sm:text-[13px] text-[var(--k-heading)] placeholder:text-[var(--k-body-subtle)] font-[family-name:var(--k-font-sans)] transition-colors duration-[120ms] focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-[var(--k-border-brand)] focus:border-[var(--k-border-brand)] hover:border-[var(--k-border-default-strong)]";
 
 /**
  * A retro-OS form field label, sized/colored per the design system.

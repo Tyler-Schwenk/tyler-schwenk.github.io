@@ -247,7 +247,7 @@ export default function RecipeDetailModal({
                     aria-label="remove photo"
                     onClick={() => handleRemovePhoto(photo.id)}
                     disabled={photoBusy}
-                    className="self-end w-5 h-5 rounded-[2px] bg-[var(--k-dark)] text-[var(--k-white)] text-xs leading-5 disabled:opacity-50"
+                    className="self-end w-6 h-6 rounded-[2px] bg-[var(--k-dark)] text-[var(--k-white)] text-sm leading-6 disabled:opacity-50"
                   >
                     &times;
                   </button>

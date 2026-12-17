@@ -55,7 +55,7 @@ export default function KitchenModal({ title, onClose, children, footer, wide = 
       onClick={onClose}
     >
       <div
-        className={`w-full ${wide ? "max-w-2xl" : "max-w-lg"} max-h-[88vh] flex flex-col rounded-[3px] border border-[var(--k-border-default-strong)] bg-[var(--k-neutral-primary-soft)] overflow-hidden`}
+        className={`w-full ${wide ? "max-w-2xl" : "max-w-lg"} max-h-[88dvh] flex flex-col rounded-[3px] border border-[var(--k-border-default-strong)] bg-[var(--k-neutral-primary-soft)] overflow-hidden`}
         style={{ boxShadow: "var(--k-shadow-window)" }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -67,7 +67,7 @@ export default function KitchenModal({ title, onClose, children, footer, wide = 
             type="button"
             aria-label="close"
             onClick={onClose}
-            className="w-6 h-6 flex items-center justify-center rounded-[2px] border border-transparent text-base leading-none text-[var(--k-heading)] hover:border-[var(--k-border-default)] hover:bg-[var(--k-neutral-secondary-medium)] active:shadow-[inset_0_2px_4px_var(--k-inset-press)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--k-border-brand)]"
+            className="w-7 h-7 flex items-center justify-center rounded-[2px] border border-transparent text-base leading-none text-[var(--k-heading)] hover:border-[var(--k-border-default)] hover:bg-[var(--k-neutral-secondary-medium)] active:shadow-[inset_0_2px_4px_var(--k-inset-press)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--k-border-brand)]"
           >
             &times;
           </button>
