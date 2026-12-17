@@ -6,8 +6,9 @@ import {
   MILES_FORMATTER,
   ROUTE_COLOR,
   ROUTE_DATE_FORMATTER,
-  ROUTE_HOVER_OPACITY,
-  ROUTE_HOVER_WEIGHT_PX,
+  ROUTE_HIGHLIGHT_COLOR,
+  ROUTE_HIGHLIGHT_OPACITY,
+  ROUTE_HIGHLIGHT_WEIGHT_PX,
   ROUTE_OPACITY,
   ROUTE_WEIGHT_PX,
   TIER_OUTLINE_DASH,
@@ -73,8 +74,9 @@ export function addTierOutlines(map: L.Map, tiers: CoverageTier[]): Map<number, 
 }
 
 /**
- * Draw every ride in gold. A ride thickens while hovered and opens a popup with its
- * name, date, distance and type when clicked.
+ * Draw every ride in gold. A ride turns thick blue while hovered, and stays that way
+ * while its popup (name, date, distance, type) is open after a click, so taps on a
+ * phone highlight it too.
  *
  * @param map - Leaflet map to draw on.
  * @param data - Rides, already merged for display.
@@ -84,13 +86,22 @@ export function addRouteLayer(map: L.Map, data: DisplayGeoJSONData): L.GeoJSON {
   const routes: L.GeoJSON = L.geoJSON(data as unknown as GeoJSON.GeoJsonObject, {
     style: ROUTE_STYLE,
     onEachFeature: (feature, layer) => {
-      layer.bindPopup(buildRoutePopup(feature.properties as ActivityProperties));
-      layer.on("mouseover", () => {
-        const path = layer as L.Path;
-        path.setStyle({ weight: ROUTE_HOVER_WEIGHT_PX, opacity: ROUTE_HOVER_OPACITY });
+      const path = layer as L.Path;
+      const highlight = () => {
+        path.setStyle({
+          color: ROUTE_HIGHLIGHT_COLOR,
+          weight: ROUTE_HIGHLIGHT_WEIGHT_PX,
+          opacity: ROUTE_HIGHLIGHT_OPACITY,
+        });
         path.bringToFront();
+      };
+      layer.bindPopup(buildRoutePopup(feature.properties as ActivityProperties));
+      layer.on("mouseover", highlight);
+      layer.on("popupopen", highlight);
+      layer.on("mouseout", () => {
+        if (!path.isPopupOpen()) routes.resetStyle(layer);
       });
-      layer.on("mouseout", () => routes.resetStyle(layer));
+      layer.on("popupclose", () => routes.resetStyle(layer));
     },
   });
   return routes.addTo(map);

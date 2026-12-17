@@ -56,7 +56,7 @@ Everything for the page is in `app/pac-tyler/` and `components/pac-tyler/`, apar
 
 ### Map
 - Starts on downtown San Diego, then frames the outermost tier as soon as the tier outlines load
-- Rides are gold lines drawn on a canvas (`preferCanvas`), which keeps panning smooth with hundreds of them. A ride thickens while hovered, and clicking it opens a popup with its name, date, distance and type. Popups are built from DOM nodes, so a ride name is always shown as text
+- Rides are gold lines drawn on a canvas (`preferCanvas`), which keeps panning smooth with hundreds of them. A ride turns thick blue (the logo's drop-shadow blue, `ROUTE_HIGHLIGHT_COLOR`) while hovered, and clicking it opens a popup with its name, date, distance and type and keeps it blue until the popup closes, so taps on a phone highlight it too. Popups are built from DOM nodes, so a ride name is always shown as text
 - Tier outlines are dashed lines in their tier color. They don't take clicks, so rides underneath still open
 - The layer panel turns the rides and each tier outline on and off
 - The scroll wheel scrolls the page until the map is clicked, then zooms the map until the pointer leaves it, so scrolling past the map doesn't get stuck

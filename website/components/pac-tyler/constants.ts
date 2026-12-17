@@ -75,8 +75,10 @@ export const MAP_FIT_PADDING_PX = 24;
 export const ROUTE_COLOR = "#e3b800";
 export const ROUTE_WEIGHT_PX = 1.75;
 export const ROUTE_OPACITY = 0.7;
-export const ROUTE_HOVER_WEIGHT_PX = 4;
-export const ROUTE_HOVER_OPACITY = 1;
+// a hovered or clicked ride turns the blue of the logo's drop shadow
+export const ROUTE_HIGHLIGHT_COLOR = "#0000ff";
+export const ROUTE_HIGHLIGHT_WEIGHT_PX = 4;
+export const ROUTE_HIGHLIGHT_OPACITY = 1;
 export const USER_LOCATION_DOT_COLOR = "#4A90D9";
 export const USER_LOCATION_DOT_BORDER_COLOR = "#ffffff";
 export const USER_LOCATION_DOT_RADIUS_PX = 7;
