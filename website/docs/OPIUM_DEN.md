@@ -595,13 +595,18 @@ Tyler's Spotify playlists with the rekordbox USB and the laptop, and rewrites
 files it matched and the playlist's link. It only reads the USB (`--usb E:/` if it isn't
 on D:).
 
+Add `--download` to also get every `missing` song, into `downloaded/<playlist_name>/`, before
+the tracker is written. Songs on the USB or laptop are skipped, `check version` ones too. A
+song that fails stays `missing` and is tried again next run.
+
 Its files are in `input/opium-den/playlists/`, gitignored because the repo is public:
 
 - `playlists.json`: `playlist_ids` (the id in each Spotify link) and `laptop_folders`
   (searched for mp3s, relative to this folder or absolute). Add a playlist here.
 - `tracker.csv`: the results. Rewritten each run, so don't edit it by hand.
 - `downloaded/`: the songs on the laptop, a folder per playlist.
-- `.venv/`: the old downloader's python environment. The tracker doesn't use it.
+- `.venv/`: python environment with spotDL, which `--download` runs. Setup is in the
+  `README.md` there.
 
 Song lists come from Spotify's public embed pages, so playlists have to be public and only
 the first 100 songs are checked (it prints a warning at 100). USB songs come from

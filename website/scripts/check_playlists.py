@@ -3,7 +3,8 @@ checks which songs on spotify playlists are already on the rekordbox usb or the 
 and writes the lot to input/opium-den/playlists/tracker.csv. how it matches songs:
 website/docs/OPIUM_DEN.md, "Playlist Tracker".
 
-usage (from anywhere, usb plugged in): python website/scripts/check_playlists.py [--usb D:/]
+usage (from anywhere, usb plugged in): python website/scripts/check_playlists.py [--usb D:/] [--download]
+--download also gets the missing songs, with the spotdl in the playlists folder's .venv
 """
 
 import argparse
@@ -11,6 +12,7 @@ import csv
 import json
 import re
 import struct
+import subprocess
 import sys
 import unicodedata
 import urllib.request
@@ -22,8 +24,11 @@ from pathlib import Path
 PLAYLISTS_DIR = Path(__file__).resolve().parent.parent.parent / "input" / "opium-den" / "playlists"
 CONFIG_PATH = PLAYLISTS_DIR / "playlists.json"
 TRACKER_PATH = PLAYLISTS_DIR / "tracker.csv"
+DOWNLOADS_DIR = PLAYLISTS_DIR / "downloaded"
+SPOTDL_PATH = PLAYLISTS_DIR / ".venv" / "Scripts" / "spotdl.exe"
 
 PLAYLIST_URL = "https://open.spotify.com/playlist/"
+TRACK_URL = "https://open.spotify.com/track/"
 EMBED_URL = "https://open.spotify.com/embed/playlist/"
 # spotify's embed page only lists this many songs
 EMBED_MAX_TRACKS = 100
@@ -43,6 +48,7 @@ class Song:
     artist: str
     title: str
     place: str
+    url: str = ""
 
 
 class RekordboxExport:
@@ -112,12 +118,15 @@ def fetch_playlist(playlist_id: str) -> tuple[str, list[Song]]:
     request = urllib.request.Request(EMBED_URL + playlist_id, headers={"User-Agent": "Mozilla/5.0"})
     with urllib.request.urlopen(request, timeout=FETCH_TIMEOUT_S) as response:
         page = response.read().decode("utf-8")
-    match = re.search(r'__NEXT_DATA__"[^>]*>(.*?)</script>', page, re.S)
+    match = re.search(r'__NEXT_DATA__"[^>]*>(.*?)</script>', page, re.DOTALL)
     props = json.loads(match[1])["props"]["pageProps"] if match else {}
     if "state" not in props:
         sys.exit(f"couldn't read playlist {playlist_id}: no song list on its embed page. check it's public and the id is right")
     entity = props["state"]["data"]["entity"]
-    return entity["name"], [Song(t["subtitle"].replace("\xa0", " "), t["title"], "") for t in entity["trackList"]]
+    return entity["name"], [
+        Song(t["subtitle"].replace("\xa0", " "), t["title"], "", TRACK_URL + t["uri"].split(":")[-1])
+        for t in entity["trackList"]
+    ]
 
 
 def words(text: str) -> set[str]:
@@ -153,21 +162,34 @@ def find_song(wanted: Song, usb: list[Song], laptop: list[Song]) -> tuple[str, l
     return "missing", []
 
 
+def laptop_songs(folders: list[str]) -> list[Song]:
+    return [
+        Song("", path.stem, str(path)) for folder in folders for path in (PLAYLISTS_DIR / folder).rglob("*.mp3")
+    ]
+
+
+def download(playlist_name: str, songs: list[Song]) -> None:
+    """a song that fails just stays missing in the tracker, so the next run tries it again."""
+    folder = DOWNLOADS_DIR / "_".join(re.findall(r"\w+", playlist_name.lower().replace("'", "")))
+    output = f"{folder}/{{artists}} - {{title}}.{{output-ext}}"
+    subprocess.run([SPOTDL_PATH, "download", *(song.url for song in songs), "--output", output], check=False)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--usb", type=Path, default=Path("D:/"))
-    export_path = parser.parse_args().usb / "PIONEER" / "rekordbox" / "export.pdb"
+    parser.add_argument("--download", action="store_true", help="download the missing songs")
+    args = parser.parse_args()
+    export_path = args.usb / "PIONEER" / "rekordbox" / "export.pdb"
     if not export_path.exists():
         sys.exit(f"no rekordbox export at {export_path}. plug the usb in, or pass its drive with --usb E:/")
-    sys.stdout.reconfigure(encoding="utf-8")
+    if args.download and not SPOTDL_PATH.exists():
+        sys.exit(f"can't download, no spotdl at {SPOTDL_PATH}. remake the .venv, see the README.md in {PLAYLISTS_DIR}")
+    sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
 
     config = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
     usb = RekordboxExport(export_path).songs()
-    laptop = [
-        Song("", path.stem, str(path))
-        for folder in config["laptop_folders"]
-        for path in (PLAYLISTS_DIR / folder).rglob("*.mp3")
-    ]
+    laptop = laptop_songs(config["laptop_folders"])
 
     rows = []
     for playlist_id in config["playlist_ids"]:
@@ -175,6 +197,12 @@ def main() -> None:
         if len(songs) >= EMBED_MAX_TRACKS:
             print(f"{name}: only the first {EMBED_MAX_TRACKS} songs checked, spotify's embed page stops there")
         found = [find_song(song, usb, laptop) for song in songs]
+        missing = [song for song, (status, _) in zip(songs, found, strict=True) if status == "missing"]
+        if args.download and missing:
+            print(f"{name}: downloading {len(missing)} missing songs")
+            download(name, missing)
+            laptop = laptop_songs(config["laptop_folders"])
+            found = [find_song(song, usb, laptop) for song in songs]
         for position, (song, (status, matches)) in enumerate(zip(songs, found, strict=True), 1):
             matched = "; ".join(f"[{m.place}] " + " - ".join(filter(None, (m.artist, m.title))) for m in matches)
             rows.append([name, position, song.artist, song.title, status, matched, PLAYLIST_URL + playlist_id])
