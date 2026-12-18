@@ -587,10 +587,33 @@ along the bottom of every other page.
   back over it. If the full view was the first page you landed on there's nothing to go
   back to, so it goes to the live section instead.
 
+## Playlist Tracker
+
+A local tool, not a page on the site. `python website/scripts/check_playlists.py` compares
+Tyler's Spotify playlists with the rekordbox USB and the laptop, and rewrites
+`tracker.csv`: a row per song with its playlist, position, artist, title, status, the
+files it matched and the playlist's link. It only reads the USB (`--usb E:/` if it isn't
+on D:).
+
+Its files are in `input/opium-den/playlists/`, gitignored because the repo is public:
+
+- `playlists.json`: `playlist_ids` (the id in each Spotify link) and `laptop_folders`
+  (searched for mp3s, relative to this folder or absolute). Add a playlist here.
+- `tracker.csv`: the results. Rewritten each run, so don't edit it by hand.
+- `downloaded/`: the songs on the laptop, a folder per playlist.
+- `.venv/`: the old downloader's python environment. The tracker doesn't use it.
+
+Song lists come from Spotify's public embed pages, so playlists have to be public and only
+the first 100 songs are checked (it prints a warning at 100). USB songs come from
+`PIONEER/rekordbox/export.pdb`. Songs match on artist and title, ignoring accents, case and
+plurals. The status is `on usb`, `laptop only` or `missing`, with `, check version` when the
+title matches but the mix or edit doesn't.
+
 ## Files
 
 | File | Purpose |
 |------|---------|
+| `website/scripts/check_playlists.py` | The playlist tracker (see above) |
 | `website/app/layout.tsx` | The root layout; mounts `DenPlayerProvider` around the whole site |
 | `website/app/opium-den/layout.tsx` | The frame for every den page: home button, `.den-page` |
 | `website/app/opium-den/page.tsx` | The den, its metadata, and the Listen links (`LISTEN_LINKS`) |
