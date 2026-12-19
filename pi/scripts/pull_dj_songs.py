@@ -1,6 +1,7 @@
 """
 Copies the music library's songs tagged "dj" from fart-pi to this laptop, for rekordbox: a
-folder per playlist of Tyler's with its songs in it, and one for songs on none of them.
+folder per playlist of Tyler's with its songs in it, numbered in order, and one for songs on
+none of them.
 
 Only gets files that aren't here yet, and prints them. Never deletes or overwrites: ones that
 have left a playlist or lost the tag are listed, so rekordbox doesn't lose a file it's got cues
@@ -49,13 +50,17 @@ def planned_files(library: dict, folder: Path) -> dict[Path, str]:
     leftover = [song for song in library["songs"] if song not in on_playlist]
     planned = {}
     for playlist, songs in [*library["playlists"].items(), (NO_PLAYLIST_FOLDER, leftover)]:
-        for song in songs:
-            name, extension = safe_name(library["songs"][song]), PurePosixPath(song).suffix
-            path, copy = folder / safe_name(playlist) / f"{name}{extension}", 2
-            while path in planned:
-                path, copy = path.with_name(f"{name} ({copy}){extension}"), copy + 1
-            planned[path] = song
+        playlist_dir = folder / safe_name(playlist)
+        # a song keeps the number it came with when its playlist changes, since rekordbox knows it by that
+        here = {without_number(path.name): path for path in playlist_dir.glob("*") if path.suffix != PARTIAL_SUFFIX}
+        for number, song in enumerate(songs, start=1):
+            name = f"{safe_name(library['songs'][song])}{PurePosixPath(song).suffix}"
+            planned[here.get(name) or playlist_dir / f"{number:03d} - {name}"] = song
     return planned
+
+
+def without_number(filename: str) -> str:
+    return re.sub(r"^\d{3} - ", "", filename)
 
 
 def copy_songs(host: str, missing: dict[Path, str]) -> None:

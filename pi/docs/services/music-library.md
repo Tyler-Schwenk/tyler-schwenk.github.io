@@ -61,7 +61,7 @@ python pi/scripts/pull_dj_songs.py
 ```
 
 It fills `~/Music/dj-library` with a folder per playlist of Tyler's, the `dj` songs inside as
-`Artist - Title`, and `Not on a playlist` for the rest. A song on two playlists is in both
+`001 - Artist - Title` in the playlist's order, and `Not on a playlist` for the rest. A song on two playlists is in both
 folders. It only copies what isn't there yet, and never deletes or overwrites, so cues are safe;
 it lists songs that have left a playlist. Then make a playlist in rekordbox for each folder, drag
 the folder's songs onto it, and export the playlists to the stick.
