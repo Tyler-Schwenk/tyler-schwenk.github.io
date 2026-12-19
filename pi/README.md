@@ -96,7 +96,7 @@ Building the initial infrastructure:
 Service structures are created in this repository. Frontend is deployed on GitHub Pages. Backend runs on Pi and is reachable on the home LAN, and publicly through the Cloudflare Tunnel.
 
 **Phase 2+ services:**
-- Navidrome for music streaming
+- Navidrome, for offline and car listening from the music library's folder
 - Immich for photo backup
 - Beszel for monitoring
 - Samba for local file sharing

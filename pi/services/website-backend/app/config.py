@@ -105,6 +105,12 @@ class Settings(BaseSettings):
     DJ_STREAM_MOUNT: str = "/live"
     DJ_SETS_DIR: str = "/app/dj_sets"
 
+    # The opium den's music library: songs, their cover art, and files on their way in
+    # (see pi/docs/services/music-library.md)
+    MUSIC_DIR: str = "/app/music"
+    # where the Dockerfile puts spotDL, in a venv of its own since it pins old fastapi
+    SPOTDL_BIN_DIR: str = "/opt/spotdl/bin"
+
     # Outgoing email, for the opium den's live alerts (see pi/docs/services/dj-stream.md,
     # "Live alerts"). Any SMTP provider works; port 465 means implicit TLS, anything else
     # STARTTLS. An empty SMTP_HOST turns alerts and the library's borrow form off (both

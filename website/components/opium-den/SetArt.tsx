@@ -29,7 +29,7 @@ export default function SetArt({
     return (
       // the api serves the thumbnail already sized, so there's nothing for next/image to do
       // eslint-disable-next-line @next/next/no-img-element
-      <img src={src} alt={alt} className={`shrink-0 object-cover transition ${dimming} ${className}`} />
+      <img src={src} alt={alt} loading="lazy" className={`shrink-0 object-cover transition ${dimming} ${className}`} />
     );
   }
   return (

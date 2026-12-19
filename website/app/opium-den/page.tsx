@@ -1,4 +1,5 @@
 import Link from "next/link";
+import LibraryLink from "@/components/opium-den/library/LibraryLink";
 import LiveSectionLink from "@/components/opium-den/LiveSectionLink";
 import { ChevronIcon, ExternalIcon } from "@/components/opium-den/playerIcons";
 import { DEFAULT_PREVIEW_IMAGE, pageMetadata } from "@/lib/siteMetadata";
@@ -123,6 +124,7 @@ export default function OpiumDenPage() {
         </header>
 
         <LiveSectionLink />
+        <LibraryLink />
 
         <section className="mt-16">
           <h2 className="border-b border-den-ink pb-2 text-[2rem] font-extrabold leading-none tracking-[-0.045em]">Listen</h2>

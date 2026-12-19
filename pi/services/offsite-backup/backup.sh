@@ -27,7 +27,7 @@ fi
 
 # dental stays off mattbot entirely, and the .env secrets are only backed up to displaytop
 restic backup --tag nightly \
-  --exclude "$DB_FILE" --exclude "$SSD/dental" --exclude "$SSD/lost+found" \
+  --exclude "$DB_FILE" --exclude "$SSD/dental" --exclude "$SSD/lost+found" --exclude "$SSD/music/incoming" \
   "$SNAPSHOT_DIR" "$SSD" "$MIRROR" "$HOME/pac-tyler-data"
 
 restic forget --tag nightly --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --prune

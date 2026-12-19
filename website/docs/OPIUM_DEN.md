@@ -2,11 +2,12 @@
 
 ## Overview
 
-The opium den is the music section. It has two parts sharing one layout and look:
+The opium den is the music section. Its parts share one layout and look:
 
-- `/opium-den`: the den itself. What the project is (a self hosted music library to stream
-  and share, still to come), a link over to the live section, and a list of outside radio
-  and sets worth listening to.
+- `/opium-den`: the den itself. What the project is, links over to the live section and the
+  library, and a list of outside radio and sets worth listening to.
+- `/opium-den/library`: our own music library, behind a login. See
+  `website/docs/MUSIC_LIBRARY.md`.
 - **The live section**, everything DJ, under `/opium-den/live`:
   - `/opium-den/live`: the section's front page. A live monitor for each DJ on air (the
     way into their room, with the live alerts signup), the DJs, and every past set.
@@ -75,7 +76,7 @@ mirrored about the middle like a seismograph trace.
 `/opium-den`: the intro, then **Live from the den** (`LiveSectionLink`), one panel linking
 to the live section with "my dj sets, live and recorded, with their chat" and the live
 status line. It gets a red edge while the stream's on (status polled every 15 s while the
-tab's visible). Then the Listen links.
+tab's visible). Then the link to the library (`LibraryLink`) and the Listen links.
 
 ## Live Section
 
@@ -522,6 +523,11 @@ along the bottom of every other page.
   never unmounts, so it keeps going as you move around the whole site (all internal links
   are `next/link`, so nothing reloads the page), with the tab in the background, or the
   phone locked. A full page reload stops it.
+- **Songs play as a queue** (`playQueue`): the music library hands over a list and it moves on
+  by itself when one ends, from inside the `ended` event, or a locked phone wouldn't let the
+  next one start. The bar gets next and previous buttons, and the lock screen gets them in
+  place of skip back/forward. Previous goes to the start of the song once it's over 3 s in.
+  Playing a set or the stream clears the queue. Songs don't keep their place.
 - **Picking up where you left off** (`setPositions.ts`): a playing set's place is saved
   in localStorage (`den-set-positions`) every 10 s and wherever it's paused or seeked to.
   Playing it again from anywhere (the list, its page, a DJ's page) starts there, unless it's
@@ -589,7 +595,9 @@ along the bottom of every other page.
 
 ## Playlist Tracker
 
-A local tool, not a page on the site. `python website/scripts/check_playlists.py` compares
+A local tool, not a page on the site, for checking the rekordbox USB against Spotify. The
+music library gets playlists itself (`pi/docs/services/music-library.md`), so use that to add
+music. `python website/scripts/check_playlists.py` compares
 Tyler's Spotify playlists with the rekordbox USB and the laptop, and rewrites
 `tracker.csv`: a row per song with its playlist, position, artist, title, status, the
 files it matched and the playlist's link. It only reads the USB (`--usb E:/` if it isn't

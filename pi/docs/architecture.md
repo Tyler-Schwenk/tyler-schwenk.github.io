@@ -31,6 +31,7 @@ System architecture for fart-pi multi-service home server.
      - JWT authentication (bcrypt password hashing, 30-day token expiry) — single admin account, not used by Public Square
    - Photo Storage: /mnt/ssd/public-gallery
    - Video Storage: /mnt/ssd/videos
+   - Music library: /mnt/ssd/music (see `services/music-library.md`)
 
 2. **Beszel** - System monitoring and health tracking
    - Status: Running and operational
@@ -199,6 +200,7 @@ Directories:
 ├── recipe-photos/      # The Kitchen photos
 ├── kiln-photos/        # Photos Jude adds to kiln firings, a folder per firing
 ├── dj-sets/            # Recorded DJ sets (mp3), named by start time
+├── music/              # Music library: songs/<artist>/, art/, incoming/ (services/music-library.md)
 └── dental/             # Tyler's dental records + records.json, 700, synced from the laptop (services/dental-records.md)
 ```
 

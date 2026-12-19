@@ -596,7 +596,7 @@ export function djLiveTrack(stream: DjLiveStream, listener: DjLiveListener): Pla
   };
 }
 
-/** something the player can play: a recorded set, or the live stream. */
+/** something the player can play: a recorded set, the live stream, or a song from the library. */
 export type PlayerTrack = {
   /** stable key, like "live" or "set-3". */
   id: string;
@@ -618,6 +618,8 @@ export type PlayerTrack = {
   liveStartedMs: number | null;
   /** the site page that's this track's full view (a set's replay, the live room). */
   href: string;
+  /** the library song it is. left out for a set or the stream. */
+  songId?: number;
   /** cover art, square-ish, null for none (the player shows a placeholder). */
   artSrc: string | null;
 };

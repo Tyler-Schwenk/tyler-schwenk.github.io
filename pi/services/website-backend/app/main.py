@@ -6,7 +6,7 @@ Backend API providing the site's own page view analytics, forum (Public Square),
 control the display kiosk, the kiln logger's readings and firings with
 Jude's notes and photos on them, the entrance song on the big speakers,
 who's home, the house fly kill count, each house machine's storage and
-memory for the monitor page, Tyler's dental records (private, shared by link), and the live dj stream with its recorded sets, room chat
+memory for the monitor page, Tyler's dental records (private, shared by link), the opium den's music library, and the live dj stream with its recorded sets, room chat
 and the emails telling people it's live.
 """
 
@@ -14,7 +14,7 @@ import asyncio
 from contextlib import asynccontextmanager, suppress
 from datetime import UTC, datetime
 
-from app import dj_stream
+from app import dj_stream, music_downloads
 from app.config import settings
 from app.database import init_db
 from app.mallard import watcher as mallard_watcher
@@ -38,12 +38,17 @@ from app.routers import (
     library,
     mallard,
     monitor,
+    music,
+    music_members,
     pac_tyler,
     presence,
     public_square,
     recipes,
     rsvp,
     videos,
+)
+from app.routers import (
+    music_downloads as music_downloads_router,
 )
 from app.schemas import HealthCheck
 from fastapi import FastAPI
@@ -57,11 +62,15 @@ async def lifespan(app: FastAPI):
     """
     Application lifespan manager.
 
-    Initializes the database and starts the dj stream and mallard count watchers on startup,
+    Initializes the database and starts the dj stream and mallard count watchers and the music downloader on startup,
     and stops them on shutdown (which finishes any set the dj watcher's recording).
     """
     init_db()
-    watcher_tasks = [asyncio.create_task(dj_stream.watcher.run()), asyncio.create_task(mallard_watcher.run())]
+    watcher_tasks = [
+        asyncio.create_task(dj_stream.watcher.run()),
+        asyncio.create_task(mallard_watcher.run()),
+        asyncio.create_task(music_downloads.worker.run()),
+    ]
     yield
     for task in watcher_tasks:
         task.cancel()
@@ -149,3 +158,6 @@ app.include_router(dj_guests.router)
 app.include_router(monitor.router)
 app.include_router(dental.router)
 app.include_router(library.router)
+app.include_router(music.router)
+app.include_router(music_downloads_router.router)
+app.include_router(music_members.router)

@@ -5,7 +5,7 @@ import { useEffect } from "react";
 import { liveEdgeS, type AudioPlayer } from "@/components/opium-den/useAudioPlayer";
 import { useNow } from "@/lib/useNow";
 import EqBars from "./EqBars";
-import { CastButton, PlayerNotice, PlayerProgress, PlayPauseButton, SkipButton, VolumeControl } from "./PlayerControls";
+import { CastButton, NeighbourButton, PlayerNotice, PlayerProgress, PlayPauseButton, SkipButton, VolumeControl } from "./PlayerControls";
 import SetArt from "./SetArt";
 import { ChevronIcon, CloseIcon } from "./playerIcons";
 
@@ -68,7 +68,8 @@ export default function PlayerBar({ player }: { player: AudioPlayer }) {
 
   if (!track) return null;
   // the live stream skips back into its recording, once it's known when it started
-  const canSeek = !track.live || track.liveStartedMs !== null;
+  const isSong = track.songId !== undefined;
+  const canSeek = !isSong && (!track.live || track.liveStartedMs !== null);
 
   return (
     // .den-invert: ink on black, the den's colours flipped, wherever on the site it shows
@@ -105,12 +106,18 @@ export default function PlayerBar({ player }: { player: AudioPlayer }) {
                 <SkipButton player={player} direction="back" />
               </div>
             )}
+            {isSong && (
+              <div className="hidden md:block">
+                <NeighbourButton player={player} direction="previous" />
+              </div>
+            )}
             <PlayPauseButton player={player} />
             {canSeek && (
               <div className="hidden md:block">
                 <SkipButton player={player} direction="forward" />
               </div>
             )}
+            {isSong && <NeighbourButton player={player} direction="next" />}
           </div>
           <div className="hidden md:block">
             <PlayerProgress player={player} />

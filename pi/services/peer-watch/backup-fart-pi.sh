@@ -28,7 +28,7 @@ ssh $SSH_OPTS "$PEER_HOST" "sudo -n sqlite3 $DB_FILE '.backup $SNAPSHOT'"
 ssh $SSH_OPTS "$PEER_HOST" "sudo -n rm -f $SNAPSHOT"
 
 # dental is left out: its source is on tyler's laptop and it shouldn't spread further
-"${RSYNC[@]}" --exclude /db/website_backend.db --exclude /dental --exclude /lost+found \
+"${RSYNC[@]}" --exclude /db/website_backend.db --exclude /dental --exclude /lost+found --exclude /music/incoming \
   "$PEER_HOST:$SSD/" "$DEST/ssd/"
 "${RSYNC[@]}" --relative "$PEER_HOST:$REPO/pi/services/./*/.env" "$DEST/env/"
 "${RSYNC[@]}" "$PEER_HOST:/home/tyler/pac-tyler-data" "$DEST/"

@@ -12,6 +12,11 @@ RUN apt-get update && apt-get install -y \
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
+# spotDL, for the music library's downloads (app/music_downloads.py). in its own venv since
+# it needs an older fastapi. deno is for youtube's player code, which yt-dlp has to run.
+# when downloads stop working, bump it (pi/docs/services/music-library.md)
+RUN python -m venv /opt/spotdl && /opt/spotdl/bin/pip install --no-cache-dir spotdl==4.5.2 yt-dlp[default] deno
+
 # Copy application code
 COPY app/ ./app/
 

@@ -93,6 +93,15 @@ export function ChevronIcon({ direction, className = "h-6 w-6" }: { direction: "
   );
 }
 
+/** a triangle against a bar: the next song. turned round, the previous one. */
+export function NextIcon(props: { className?: string }) {
+  return (
+    <Icon {...props}>
+      <path d="M6 5v14l10-7zM16.5 5H19v14h-2.5z" />
+    </Icon>
+  );
+}
+
 /** a paper plane, for sending a chat message. */
 export function SendIcon(props: { className?: string }) {
   return (

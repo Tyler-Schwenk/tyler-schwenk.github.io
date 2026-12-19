@@ -38,6 +38,7 @@ services:
       - ${MEDIA_ROOT:-/mnt/ssd}/entrance:/app/entrance
       - ${MEDIA_ROOT:-/mnt/ssd}/dj-sets:/app/dj_sets
       - ${MEDIA_ROOT:-/mnt/ssd}/dental:/app/dental:ro
+      - ${MEDIA_ROOT:-/mnt/ssd}/music:/app/music
       - /home/tyler/pac-tyler-data:/app/pac-tyler:ro
     restart: unless-stopped
     healthcheck:

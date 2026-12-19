@@ -5,7 +5,7 @@ import { liveEdgeS, livePositionS, SKIP_BACK_S, SKIP_FORWARD_S, type AudioPlayer
 import { useNow } from "@/lib/useNow";
 import { useScrub } from "@/lib/useScrub";
 import SliderBar from "./SliderBar";
-import { CastIcon, MutedIcon, PauseIcon, PlayIcon, SkipIcon, SpinnerIcon, VolumeIcon } from "./playerIcons";
+import { CastIcon, MutedIcon, NextIcon, PauseIcon, PlayIcon, SkipIcon, SpinnerIcon, VolumeIcon } from "./playerIcons";
 
 const VOLUME_STEP = 0.01;
 // the live seek bar's clock: the edge creeps along a second at a time
@@ -29,6 +29,22 @@ export function PlayPauseButton({ player }: { player: AudioPlayer }) {
       className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-den-accent text-white transition hover:scale-105 hover:brightness-110 active:scale-95"
     >
       {loading ? <SpinnerIcon /> : playing ? <PauseIcon /> : <PlayIcon />}
+    </button>
+  );
+}
+
+/** the next or previous song in the queue. */
+export function NeighbourButton({ player, direction }: { player: AudioPlayer; direction: "previous" | "next" }) {
+  const isLast = player.queue.at(-1)?.id === player.track?.id;
+  return (
+    <button
+      type="button"
+      onClick={player[direction]}
+      disabled={direction === "next" && isLast}
+      aria-label={direction === "next" ? "Next song" : "Previous song"}
+      className="p-1 text-den-muted transition hover:text-den-ink active:scale-90 disabled:opacity-30"
+    >
+      <NextIcon className={`h-6 w-6 ${direction === "previous" ? "rotate-180" : ""}`} />
     </button>
   );
 }

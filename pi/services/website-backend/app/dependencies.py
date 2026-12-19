@@ -1,6 +1,6 @@
 """FastAPI dependencies for auth.
 
-Three kinds of token, all JWTs signed with JWT_SECRET (see app/routers/auth.py):
+Four kinds of token, all JWTs signed with JWT_SECRET (see app/routers/auth.py):
 
 - admin (tyler): no `scope` claim. Passes everything. On the dj endpoints it's also
   Tyler as a dj: his own dj profile is the one linked to the admin account.
@@ -9,6 +9,8 @@ Three kinds of token, all JWTs signed with JWT_SECRET (see app/routers/auth.py):
 - dj: `scope` is DJ_GUEST_SCOPE, `sub` is "dj-guest:<id>". Only passes their own
   profile, their own sets, and live alerts while they're on air. One whose account is
   still waiting on Tyler only passes their own profile (require_dj_profile).
+- music: `scope` is MUSIC_SCOPE, `sub` is "music:<id>". Only passes the music library. The
+  admin's in there too, as his own member row.
 
 Public endpoints that show more to some logins (is_admin, is_kiln_editor,
 optional_dj_actor) treat a bad token as no token, so a stale login never breaks the public page.
@@ -25,7 +27,7 @@ from datetime import UTC, datetime
 import jwt
 from app.config import settings
 from app.database import get_db
-from app.models import DjGuest, KilnEditor, User
+from app.models import DjGuest, KilnEditor, MusicMember, User
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
@@ -37,6 +39,9 @@ KILN_EDITOR_SUBJECT_PREFIX = "kiln-editor:"
 # the scope claim on guest dj tokens, and how their subject starts (the guest's id follows)
 DJ_GUEST_SCOPE = "dj"
 DJ_GUEST_SUBJECT_PREFIX = "dj-guest:"
+# the same for music library members (the member's id follows)
+MUSIC_SCOPE = "music"
+MUSIC_SUBJECT_PREFIX = "music:"
 
 bearer_scheme = HTTPBearer()
 # same, but a missing header isn't an error, for endpoints anyone can read
@@ -522,3 +527,36 @@ def require_dj_profile(
     if payload.get("scope") == DJ_GUEST_SCOPE:
         return _dj_login(db, payload)
     return require_dj_guest(_dj_actor(db, payload))
+
+
+def admin_music_member(db: Session, email: str) -> MusicMember:
+    """the admin's own library member, made the first time he's here."""
+    admin = db.query(User).filter(User.email == email).first()
+    if admin is None:
+        raise _unauthorized("this admin account's gone -- log in again")
+    member = db.query(MusicMember).filter(MusicMember.user_id == admin.id).first()
+    if member is None:
+        member = MusicMember(username=ADMIN_DISPLAY_NAME.lower(), name=ADMIN_DISPLAY_NAME, user_id=admin.id)
+        db.add(member)
+        db.commit()
+    return member
+
+
+def require_music_member(
+    credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
+) -> MusicMember:
+    """Lets the admin or an active library member through, and says which."""
+    payload = decode_token(credentials.credentials)
+    subject, scope = str(payload["sub"]), payload.get("scope")
+    if scope is None:
+        return admin_music_member(db, subject)
+    if scope != MUSIC_SCOPE:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"this login is only for {scope} -- log in to the library for this",
+        )
+    member = db.get(MusicMember, int(subject.removeprefix(MUSIC_SUBJECT_PREFIX)))
+    if member is None or not member.is_active:
+        raise _unauthorized("this library login's been turned off -- ask Tyler if that's a mistake")
+    return member

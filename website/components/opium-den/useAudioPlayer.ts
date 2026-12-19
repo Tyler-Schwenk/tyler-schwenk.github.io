@@ -51,6 +51,14 @@ export type AudioPlayer = {
   goLive: () => void;
   setVolume: (volume: number) => void;
   toggleMute: () => void;
+  /** the songs playing in order, the loaded one among them. empty for a set or the stream. */
+  queue: PlayerTrack[];
+  /** plays a list of songs in order, starting from one of them. */
+  playQueue: (tracks: PlayerTrack[], startIndex: number) => void;
+  /** the next song in the queue, if there is one. */
+  next: () => void;
+  /** back to the start of the song, or the one before when it's only just started. */
+  previous: () => void;
   /** done listening: stops, unloads, and clears the track, so the bar and lock screen controls go away. */
   stop: () => void;
   /** opens the browser's list of AirPlay or Cast targets. */
@@ -67,7 +75,17 @@ const MEDIA_SESSION_ARTIST = "Opium Den";
 const FALLBACK_ARTWORK = { src: "/images/favicon/apple-touch-icon.png", sizes: "180x180", type: "image/png" };
 const DEFAULT_VOLUME = 1;
 // every lock screen control this sets up, so stopping can take them all back off
-const MEDIA_SESSION_ACTIONS: MediaSessionAction[] = ["play", "pause", "seekto", "seekbackward", "seekforward"];
+const MEDIA_SESSION_ACTIONS: MediaSessionAction[] = [
+  "play",
+  "pause",
+  "seekto",
+  "seekbackward",
+  "seekforward",
+  "nexttrack",
+  "previoustrack",
+];
+// "previous" this far into a song goes back to its start instead
+const RESTART_AFTER_S = 3;
 // listeners hear the live relay about this far behind the decks (the backend's LISTENER_LAG_S),
 // so going back from live counts from here, not from the edge
 const LIVE_LISTENER_LAG_S = 8;
@@ -228,6 +246,15 @@ export function useAudioPlayer(): AudioPlayer {
   const stallTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // the element's handlers are set up once, so they reach the latest reconnect through this
   const onLostRef = useRef<() => void>(() => undefined);
+  const [queue, setQueueState] = useState<PlayerTrack[]>([]);
+  const queueRef = useRef<PlayerTrack[]>([]);
+  // moves on when a song ends; false at the end of the queue
+  const onSongEndRef = useRef<() => boolean>(() => false);
+
+  const setQueue = useCallback((tracks: PlayerTrack[]) => {
+    queueRef.current = tracks;
+    setQueueState(tracks);
+  }, []);
 
   const setLiveAt = useCallback((atS: number | null) => {
     liveAtRef.current = atS;
@@ -290,6 +317,8 @@ export function useAudioPlayer(): AudioPlayer {
         onLostRef.current();
         return;
       }
+      // straight from this event, or a locked phone won't let the next song start
+      if (onSongEndRef.current()) return;
       wantPlayingRef.current = false;
       setPlaying(false);
       setLoading(false);
@@ -417,6 +446,7 @@ export function useAudioPlayer(): AudioPlayer {
       const sameTrack = trackRef.current?.id === next.id;
       trackRef.current = next;
       setTrack(next);
+      if (!queueRef.current.some((queued) => queued.id === next.id)) setQueue([]);
       cancelReconnect();
       hasPlayedRef.current = false;
       if (next.live) {
@@ -438,8 +468,40 @@ export function useAudioPlayer(): AudioPlayer {
       }
       startPlayback(audio);
     },
-    [startPlayback, seekTo, connectLive, setLiveAt, cancelReconnect]
+    [startPlayback, seekTo, connectLive, setLiveAt, cancelReconnect, setQueue]
   );
+
+  const playQueue = useCallback(
+    (tracks: PlayerTrack[], startIndex: number) => {
+      setQueue(tracks);
+      play(tracks[startIndex], 0);
+    },
+    [setQueue, play]
+  );
+
+  const playNeighbour = useCallback(
+    (offset: 1 | -1): boolean => {
+      const index = queueRef.current.findIndex((queued) => queued.id === trackRef.current?.id);
+      const neighbour = index < 0 ? undefined : queueRef.current[index + offset];
+      if (!neighbour) return false;
+      play(neighbour, 0);
+      return true;
+    },
+    [play]
+  );
+
+  useEffect(() => {
+    onSongEndRef.current = () => playNeighbour(1);
+  }, [playNeighbour]);
+
+  const next = useCallback(() => {
+    playNeighbour(1);
+  }, [playNeighbour]);
+
+  const previous = useCallback(() => {
+    const restart = (audioRef.current?.currentTime ?? 0) > RESTART_AFTER_S;
+    if (restart || !playNeighbour(-1)) seekTo(0);
+  }, [playNeighbour, seekTo]);
 
   const goLive = useCallback(() => {
     const audio = audioRef.current;
@@ -550,13 +612,14 @@ export function useAudioPlayer(): AudioPlayer {
     trackRef.current = null;
     startAtRef.current = null;
     setLiveAt(null);
+    setQueue([]);
     setTrack(null);
     setPlaying(false);
     setLoading(false);
     setCurrentTimeS(0);
     setDurationS(0);
     setError(null);
-  }, [setLiveAt, cancelReconnect]);
+  }, [setLiveAt, cancelReconnect, setQueue]);
 
   const pickCastTarget = useCallback(() => {
     if (audioRef.current) showCastPicker(audioRef.current);
@@ -565,7 +628,7 @@ export function useAudioPlayer(): AudioPlayer {
   // saves a playing set's place every so often, and wherever it's paused or seeked to
   const lastSavedRef = useRef<number | null>(null);
   useEffect(() => {
-    if (!track || track.live || durationS <= 0) return;
+    if (!track || track.live || track.songId !== undefined || durationS <= 0) return;
     const last = lastSavedRef.current;
     if (playing && last !== null && Math.abs(currentTimeS - last) < SAVE_POSITION_EVERY_S) return;
     lastSavedRef.current = currentTimeS;
@@ -580,8 +643,8 @@ export function useAudioPlayer(): AudioPlayer {
     }
     navigator.mediaSession.metadata = new MediaMetadata({
       title: track.title,
-      artist: MEDIA_SESSION_ARTIST,
-      album: track.subtitle,
+      artist: track.songId === undefined ? MEDIA_SESSION_ARTIST : track.subtitle,
+      album: track.songId === undefined ? track.subtitle : MEDIA_SESSION_ARTIST,
       artwork: [track.artSrc ? { src: track.artSrc } : FALLBACK_ARTWORK],
     });
     navigator.mediaSession.setActionHandler("play", () => play(track));
@@ -591,7 +654,11 @@ export function useAudioPlayer(): AudioPlayer {
       track.live ? null : (details) => seekTo(details.seekTime ?? 0)
     );
     // the live stream skips too (back into its recording), once it's known when it started
-    const canSkip = !track.live || track.liveStartedMs !== null;
+    // songs get next and previous instead: iphones only have room for one pair
+    const isSong = track.songId !== undefined;
+    const canSkip = !isSong && (!track.live || track.liveStartedMs !== null);
+    navigator.mediaSession.setActionHandler("nexttrack", isSong ? next : null);
+    navigator.mediaSession.setActionHandler("previoustrack", isSong ? previous : null);
     navigator.mediaSession.setActionHandler(
       "seekbackward",
       canSkip ? (details) => seekBy(-(details.seekOffset ?? SKIP_BACK_S)) : null
@@ -600,7 +667,7 @@ export function useAudioPlayer(): AudioPlayer {
       "seekforward",
       canSkip ? (details) => seekBy(details.seekOffset ?? SKIP_FORWARD_S) : null
     );
-  }, [track, play, pause, seekTo, seekBy]);
+  }, [track, play, pause, seekTo, seekBy, next, previous]);
 
   // keeps the lock screen's scrubber in step. only once the length's known, since the
   // browser throws on a position past the end, and never for the stream
@@ -637,6 +704,10 @@ export function useAudioPlayer(): AudioPlayer {
     goLive,
     setVolume,
     toggleMute,
+    queue,
+    playQueue,
+    next,
+    previous,
     stop,
     pickCastTarget,
   };

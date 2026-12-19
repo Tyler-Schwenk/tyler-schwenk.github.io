@@ -34,13 +34,14 @@ os.environ.update(
         "ENTRANCE_DIR": str(_TEST_ROOT / "entrance"),
         "DJ_SETS_DIR": str(_TEST_ROOT / "dj_sets"),
         "DENTAL_DIR": str(_TEST_ROOT / "dental"),
+        "MUSIC_DIR": str(_TEST_ROOT / "music"),
         "PAC_TYLER_DATA_DIR": str(_TEST_ROOT / "pac-tyler"),
     }
 )
 
 import bcrypt  # noqa: E402
 import pytest  # noqa: E402
-from app import dj_stream, mallard  # noqa: E402
+from app import dj_stream, mallard, music_downloads  # noqa: E402
 from app.database import Base, SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
 from app.migrations import schema_version  # noqa: E402
@@ -59,6 +60,7 @@ def fresh_state(monkeypatch):
     """Gives each test empty tables, a full rate limit budget and no icecast or mallard polling."""
     monkeypatch.setattr(dj_stream.watcher, "run", _idle_watcher)
     monkeypatch.setattr(mallard.watcher, "run", _idle_watcher)
+    monkeypatch.setattr(music_downloads.worker, "run", _idle_watcher)
     Base.metadata.drop_all(bind=engine)
     schema_version.drop(engine, checkfirst=True)
     limiter.reset()

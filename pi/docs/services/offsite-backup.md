@@ -22,7 +22,7 @@ ciphertext. The folder is `chmod 700` too, so other users can't delete it by acc
 | What | From |
 |---|---|
 | A consistent database snapshot (`sqlite3 .backup`) | `/tmp/offsite-backup/website_backend.db` |
-| Media, dj sets, old db backups | `/mnt/ssd`, minus the live db file, `dental/` and `lost+found/` |
+| Media, the music library, dj sets, old db backups | `/mnt/ssd`, minus the live db file, `dental/`, `lost+found/` and `music/incoming/` (half-finished downloads) |
 | A full mirror of the git repo, all branches and history | `~/backup-cache/repo.git` (refreshed each run) |
 | Ride tracker data | `~/pac-tyler-data` |
 

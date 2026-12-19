@@ -63,7 +63,7 @@ catches up after a missed night) and copies into `~/fart-pi-backup/`:
 | Folder | What |
 |---|---|
 | `db/website_backend.db` | a consistent snapshot, from `sqlite3 .backup` on the Pi |
-| `ssd/` | the rest of fart-pi's `/mnt/ssd` (media, dj sets, old db backups), minus `dental/` |
+| `ssd/` | the rest of fart-pi's `/mnt/ssd` (media, the music library, dj sets, old db backups), minus `dental/` and `music/incoming/` (half-finished downloads) |
 | `env/<service>/.env` | every service's secrets |
 | `pac-tyler-data/` | the ride tracker's data |
 | `last-backup` | when it last finished |

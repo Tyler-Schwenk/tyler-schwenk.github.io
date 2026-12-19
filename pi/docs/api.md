@@ -16,24 +16,25 @@ live in `/docs` only. Don't copy them back in here, they go stale.
 
 ## Auth model
 
-Four kinds of credential. Every token below is a JWT signed with `JWT_SECRET`, sent as
+Five kinds of credential. Every token below is a JWT signed with `JWT_SECRET`, sent as
 `Authorization: Bearer <token>`, and valid for 30 days (`JWT_EXPIRATION_MINUTES`). Code:
 `app/dependencies.py`, `app/routers/auth.py`.
 
 | Credential | How you get it | Claims | Works on |
 |---|---|---|---|
-| Admin (Tyler) | `POST /auth/login`, form fields `username` (the email) and `password` | no `scope` | everything; on the DJ endpoints it's also Tyler's own DJ profile (the one linked to the admin account) |
+| Admin (Tyler) | `POST /auth/login`, form fields `username` (the email) and `password` | no `scope` | everything; on the DJ endpoints it's also Tyler's own DJ profile (the one linked to the admin account), and in the music library Tyler's membership |
 | Kiln editor (Jude) | `POST /kiln/auth/login` | `scope: kiln`, `sub: kiln-editor:<username>` | the kiln journal's write endpoints, and reads that include private notes and photos |
 | DJ | `POST /dj/guests/login`, or `POST /dj/guests/signup` | `scope: dj`, `sub: dj-guest:<id>` | their own profile, their own sets, live alerts while they're on air; only their own profile and setup until Tyler approves them (`require_dj_profile`) |
+| Music library member | `POST /music/login` | `scope: music`, `sub: music:<id>` | the music library (`/music`) |
 | Device token | a shared secret in the backend's `.env`, sent in a header (table below) | none | one machine-to-backend endpoint group each |
 
 - There's one admin account and no registration or `/auth/me` endpoint. Make or reset it with
   `scripts/create_admin.py`.
-- Admin-only endpoints (`require_admin`) answer a scoped token (kiln, dj) with `403`, and a
+- Admin-only endpoints (`require_admin`) answer a scoped token (kiln, dj, music) with `403`, and a
   missing, bad or expired one with `401`.
-- Kiln editor and DJ tokens are checked against their login on every request. Removing
+- Kiln editor, DJ and music tokens are checked against their login on every request. Removing
   a kiln login (`scripts/create_kiln_editor.py --remove`) or turning a DJ off (the DJ admin
-  page, or `scripts/create_dj_guest.py --disable`) kills their tokens straight away. Admin tokens are
+  page, or `scripts/create_dj_guest.py --disable`) or a library member off (the library's Settings tab) kills their tokens straight away. Admin tokens are
   checked against the secret only. Resetting a password doesn't log anyone out.
 - Public endpoints that show more to some logins (`is_admin`, `is_kiln_editor`) treat a bad
   or expired token as no token, so a stale login never breaks a public page. Hidden things
@@ -88,6 +89,9 @@ One row per file in `app/routers/`. Every router is included in `app/main.py`.
 | `dj_alerts` | `/dj/alerts` | "it's live" emails | live alerts page, admin, DJ booth | signup public, rest admin or DJ |
 | `monitor` | `/monitor` | each machine's storage, memory, cpu, temperature | `/monitor`, display kiosk, monitor agents | reads public, report `X-Monitor-Token` |
 | `library` | `/library` | "can I borrow this?" requests, emailed to Tyler | `/library` | public (rate limited) |
+| `music` | `/music` | the music library: songs, their audio and art, tags, playlists and saved mixes | `/opium-den/library` | library member or admin; audio and art a `?key=` |
+| `music_downloads` | `/music/downloads` | the queue of Spotify links to get | `/opium-den/library` | library member or admin |
+| `music_members` | `/music` | library login, own password, and who has a login | `/opium-den/library` | login public, own password member, members admin |
 | `dental` | `/dental` | Tyler's dental records (manifest, files, zip) and their share links | `/dental` | reads admin or `X-Dental-Share`, share links admin |
 
 ## Rate limits
@@ -98,7 +102,7 @@ low-traffic site. Tighten them only if abuse shows up.
 
 | Endpoint | Limit |
 |---|---|
-| Any password login (`/auth/login`, `/kiln/auth/login`, `/dj/guests/login`, `PUT /dj/guests/me/password`) | 5/minute (`LOGIN_RATE_LIMIT`, `app/rate_limit.py`) |
+| Any password login (`/auth/login`, `/kiln/auth/login`, `/dj/guests/login`, `/music/login`, `PUT /dj/guests/me/password`, `PUT /music/me/password`) | 5/minute (`LOGIN_RATE_LIMIT`, `app/rate_limit.py`) |
 | `POST /dj/guests/signup` | 5/hour (`SIGNUP_RATE_LIMIT`), and at most 20 requests waiting at once (`429` past that) |
 | `POST /dj/guests/password-reset` | 5/hour (`RESET_REQUEST_RATE_LIMIT`); its `/confirm` is a password login, 5/minute |
 | `POST /analytics/views` | 60/minute |
@@ -395,6 +399,26 @@ just text. Every field but `note` is required, squashed onto one line, and can't
 line breaks kept). When `contact` looks like an email address it's set as `Reply-To`.
 Answers `204` once the mail server's taken it, `503` when `SMTP_HOST`, `MAIL_FROM` or
 `LIBRARY_BORROW_EMAIL` isn't set, and `502` when the mail server can't be reached or refuses it.
+
+### Music library
+
+Nothing here is public. Members and the admin can do everything but: deleting a song takes
+whoever added it or the admin, a playlist is only its owner's to change, and deleting tags
+and managing members is the admin's. Audio and art take `?key=` in the url instead of a
+token (`media_key` from `GET /music/me`), which stops working when the member's turned off.
+
+- `GET /music/songs` is the whole library in one go; the page does the filtering.
+- `POST /music/songs` takes one file. `409` when we've already got the song, unless
+  `on_duplicate` is `replace` (new file, same tags and playlists) or `keep` (both). The exact
+  same file is always `409`. `400` when it isn't audio we can read.
+- `PATCH /music/songs` tags many songs at once. Only the fields sent change, and `null`
+  clears one.
+- A playlist with `rules` is a saved mix: it has picks instead of songs.
+- `POST /music/downloads` takes a Spotify playlist, album or song link (`422` for anything
+  else, `409` if it's already waiting). `DELETE` cancels one that's going, after the song
+  it's on, or clears a finished one.
+
+See `pi/docs/services/music-library.md`.
 
 ### Dental records
 
