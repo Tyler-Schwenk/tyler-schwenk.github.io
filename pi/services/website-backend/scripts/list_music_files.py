@@ -14,6 +14,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from app.database import SessionLocal
 from app.models import MusicMember, MusicPlaylist, MusicSong, MusicTag
+from app.music_files import songs_dir
 
 with SessionLocal() as db:
     songs = db.query(MusicSong).filter(MusicSong.tags.any(MusicTag.name == sys.argv[1])).all()
@@ -25,6 +26,6 @@ with SessionLocal() as db:
     )
     tagged = [(playlist.name, [path_of[i] for i in playlist.song_ids if i in path_of]) for playlist in playlists]
     print(json.dumps({
-        "songs": {song.file_path: song.size_bytes for song in songs},
+        "songs": {song.file_path: (songs_dir() / song.file_path).stat().st_size for song in songs},
         "playlists": [{"name": name, "songs": paths} for name, paths in tagged if paths],
     }))
