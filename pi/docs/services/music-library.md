@@ -60,12 +60,11 @@ root:
 python pi/scripts/pull_dj_songs.py
 ```
 
-It copies new and changed ones to `~/Music/dj-library`, to import into rekordbox and export
-to the stick. It never deletes songs, so cues are safe; it lists ones that lost the tag.
-
-Tyler's playlists (the `dj` songs on them) are written to `~/Music/dj-library/_playlists` as
-`.m3u8` files, fresh each time. In rekordbox, File > Import > Import Playlist brings one in, songs
-and all.
+It fills `~/Music/dj-library` with a folder per playlist of Tyler's, the `dj` songs inside as
+`Artist - Title`, and `Not on a playlist` for the rest. A song on two playlists is in both
+folders. It only copies what isn't there yet, and never deletes or overwrites, so cues are safe;
+it lists songs that have left a playlist. Then make a playlist in rekordbox for each folder, drag
+the folder's songs onto it, and export the playlists to the stick.
 
 ## When downloads stop working
 
