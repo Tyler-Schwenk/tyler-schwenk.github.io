@@ -1,7 +1,30 @@
+"use client";
+
+import { useEffect, useRef, type CSSProperties } from "react";
 import { seededRange, seededUnit } from "@/lib/seededRandom";
 import styles from "./gallery.module.css";
 
 const STAR_COUNT = 130;
+
+const FLOOR_CELL_PX = 64;
+const FLOOR_PERSPECTIVE_PX = 900;
+const FLOOR_TILT_DEG = 65;
+
+const FLOOR_STYLE = {
+  "--cell": `${FLOOR_CELL_PX}px`,
+  "--perspective": `${FLOOR_PERSPECTIVE_PX}px`,
+  "--tilt": `${FLOOR_TILT_DEG}deg`,
+} as CSSProperties;
+
+/**
+ * how far the tilted floor slides per scrolled px so its nearest edge, at the bottom of the screen,
+ * moves exactly as fast as the photos. everything further back is slower, so it never outruns them.
+ */
+function floorSpeed(floorHeightPx: number): number {
+  const tiltRad = (FLOOR_TILT_DEG * Math.PI) / 180;
+  const depthPx = FLOOR_PERSPECTIVE_PX * Math.cos(tiltRad);
+  return (depthPx * FLOOR_PERSPECTIVE_PX) / (depthPx + floorHeightPx * Math.sin(tiltRad)) ** 2;
+}
 
 const STARS = Array.from({ length: STAR_COUNT }, (_, i) => ({
   x: `${seededRange(`star-${i}`, "x", 0, 100)}%`,
@@ -30,8 +53,28 @@ function TapeFilter() {
   );
 }
 
-/** starry sky over a laser grid floor, fixed behind the page, with tape texture on everything but the photos. */
+/**
+ * starry sky over a laser grid floor, fixed behind the page, with tape texture on everything but the
+ * photos. the floor slides with the scroll through a css scroll timeline: a js scroll handler runs
+ * a frame behind the photos, which looks like jitter.
+ */
 export default function LaserBackdrop() {
+  const floorRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const page = document.documentElement;
+    const setCells = () => {
+      const floor = floorRef.current;
+      if (!floor) return;
+      const travelPx = (page.scrollHeight - page.clientHeight) * floorSpeed(floor.clientHeight);
+      floor.style.setProperty("--cells", String(travelPx / FLOOR_CELL_PX));
+    };
+    // the page's height changes when an album opens or the window resizes
+    const observer = new ResizeObserver(setCells);
+    observer.observe(page);
+    return () => observer.disconnect();
+  }, []);
+
   return (
     <>
       <div className={styles.backdrop} aria-hidden="true">
@@ -41,7 +84,7 @@ export default function LaserBackdrop() {
             <circle key={i} cx={x} cy={y} r={radiusPx} />
           ))}
         </svg>
-        <div className={styles.floor}>
+        <div ref={floorRef} className={styles.floor} style={FLOOR_STYLE}>
           <div className={styles.floorPlane}>
             <div className={styles.floorGrid} />
           </div>

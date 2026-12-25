@@ -45,7 +45,7 @@
   inset: var(--horizon) 0 0;
   overflow: hidden;
   background: linear-gradient(#1c1238, #0b0813 60%);
-  perspective: 480px;
+  perspective: var(--perspective);
   perspective-origin: 50% 0;
   mask-image: linear-gradient(transparent, #000 5rem);
 }
@@ -57,17 +57,32 @@
   width: 400%;
   height: 1600px;
   overflow: hidden;
-  transform: rotateX(72deg);
+  transform: rotateX(var(--tilt));
   transform-origin: 50% 0;
 }
 
 .floorGrid {
-  --cell: 64px;
   position: absolute;
-  inset: 0;
+  inset: 0 0 calc(-1 * var(--cell));
   background:
     linear-gradient(90deg, transparent 29.5px, #5a3fc066 31px, #9a8ae0 31.4px 32.6px, #5a3fc066 33px, transparent 34.5px) 50% 0 / var(--cell) var(--cell),
     linear-gradient(transparent 29.5px, #5a3fc066 31px, #9a8ae0 31.4px 32.6px, #5a3fc066 33px, transparent 34.5px) 50% 0 / var(--cell) var(--cell);
+}
+
+/* slides one cell at a time, --cells times over the whole page. browsers without scroll
+   timelines get a still floor */
+@supports (animation-timeline: scroll()) {
+  .floorGrid {
+    animation: slide linear both;
+    animation-iteration-count: var(--cells, 0);
+    animation-timeline: scroll(root);
+  }
+}
+
+@keyframes slide {
+  to {
+    transform: translateY(calc(-1 * var(--cell)));
+  }
 }
 
 /* tape noise, on the backdrop only */
@@ -235,6 +250,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .floorGrid,
   .featureTitle,
   .chromeTitle {
     animation: none;
