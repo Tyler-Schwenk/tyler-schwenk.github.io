@@ -25,7 +25,7 @@ export default function Everything() {
             whatever else. Click a heading to open it.
           </p>
           {EVERYTHING_CATEGORIES.map((category) => (
-            <details key={category.id} open className="mb-6">
+            <details key={category.id} className="mb-6">
               <summary className="cursor-pointer text-xl font-bold">
                 {category.title} <span className="font-normal text-gray-500">({category.entries.length})</span>
               </summary>

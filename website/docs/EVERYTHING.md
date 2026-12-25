@@ -14,8 +14,8 @@ public to point at, a link.
 
 ## Behavior
 
-- Each category is a native `<details>` element, open by default; clicking its heading
-  collapses it.
+- Each category is a native `<details>` element, closed by default; clicking its heading
+  opens it.
 - An entry without `href` shows its title unlinked. Private things (the admin page, dental
   records) and backend-only services are listed that way, with a description only.
 - Site routes use `Link`. Plain files in `public/` (`/airbnb-report.html`) and external
