@@ -14,7 +14,7 @@ const LOGIN_TOKEN_KEYS = [ADMIN_TOKEN_STORAGE_KEY, KITCHEN_TOKEN_STORAGE_KEY, KI
 const SWIPE_MIN_PX = 50;
 
 const ARROW_CLASS =
-  "absolute top-1/2 hidden h-12 w-12 -translate-y-1/2 rounded-full bg-white/10 text-2xl text-white transition-colors hover:bg-orange-500 sm:block";
+  "absolute top-1/2 hidden h-12 w-12 -translate-y-1/2 rounded-full bg-white/10 text-2xl text-white transition-colors hover:bg-cyan-500 sm:block";
 
 interface ViewerShellProps {
   title: string;
@@ -44,7 +44,7 @@ function ViewerShell({ title, onClose, children }: ViewerShellProps) {
     <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-[10000] flex flex-col bg-black text-white [color-scheme:dark]">
       <div className="flex items-center gap-4 px-4 py-2">
         <p className="min-w-0 flex-1 truncate font-bold">{title}</p>
-        <button onClick={onClose} aria-label="Close" className="h-11 w-11 text-3xl hover:text-orange-500">
+        <button onClick={onClose} aria-label="Close" className="h-11 w-11 text-3xl hover:text-cyan-500">
           &times;
         </button>
       </div>
@@ -123,7 +123,7 @@ export function PhotoViewer({ title, photos, index, onIndexChange, onClose }: Ph
               ref={i === index ? activeThumb : undefined}
               onClick={() => onIndexChange(i)}
               aria-label={`Photo ${i + 1}`}
-              className={`relative h-12 w-12 flex-none sm:h-16 sm:w-16 ${i === index ? "border-2 border-orange-500" : "opacity-50 hover:opacity-100"}`}
+              className={`relative h-12 w-12 flex-none sm:h-16 sm:w-16 ${i === index ? "border-2 border-cyan-500" : "opacity-50 hover:opacity-100"}`}
             >
               <Image src={photoUrl(thumb.id, true)} alt="" fill className="object-cover" />
             </button>

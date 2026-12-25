@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { justifyRows } from "./justifyRows";
 
-const GAP_PX = 3;
-const MOBILE_GAP_PX = 2;
+const GAP_PX = 8;
+const MOBILE_GAP_PX = 4;
 const MOBILE_MAX_WIDTH_PX = 640;
 
 interface JustifiedGridProps {
@@ -15,7 +15,7 @@ interface JustifiedGridProps {
   renderTile: (index: number) => ReactNode;
 }
 
-/** tight edge-to-edge rows of tiles that keep each photo's shape. */
+/** edge-to-edge rows of tiles that keep each photo's shape. */
 export default function JustifiedGrid({ aspects, rowHeightPx, mobileRowHeightPx, renderTile }: JustifiedGridProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -42,7 +42,7 @@ export default function JustifiedGrid({ aspects, rowHeightPx, mobileRowHeightPx,
   return (
     <div ref={ref} className="flex flex-wrap" style={{ gap }}>
       {sizes.map((size, i) => (
-        <div key={i} className="relative overflow-hidden bg-slate-800" style={size}>
+        <div key={i} className="relative overflow-hidden bg-[#0b0820]" style={size}>
           {renderTile(i)}
         </div>
       ))}

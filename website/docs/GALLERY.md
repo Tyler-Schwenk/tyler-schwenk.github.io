@@ -70,8 +70,19 @@ back closes the viewer first, then the album.
 
 ### JustifiedGrid ([components/gallery/JustifiedGrid.tsx](../components/gallery/JustifiedGrid.tsx))
 
-Edge-to-edge rows with 2-3 px gaps that keep each photo's shape. `justifyRows.ts` does the sizing
+Edge-to-edge rows that keep each photo's shape, with 8 px gaps (4 on phones) so the laser floor shows between them. `justifyRows.ts` does the sizing
 from each photo's stored `width` / `height`; ones without a size are treated as 4:3.
+
+### LaserBackdrop ([components/gallery/LaserBackdrop.tsx](../components/gallery/LaserBackdrop.tsx))
+
+The starry sky and the rolling laser grid floor, fixed behind the page. `--horizon` in
+`gallery.module.css` sets where the floor starts.
+
+### Titles ([components/gallery/GalleryTitles.tsx](../components/gallery/GalleryTitles.tsx))
+
+- `FeatureTitle`: the glowing blue 3D "GALLERY" on the wall. An svg stretched to a fixed width, so it suits one word of 6 to 9 letters.
+- `ChromeTitle`: silver block letters for an open album's name. Wraps, so any length works.
+- `MarqueeHeading`: the neon theatre sign over Trips and People.
 
 ### PhotoViewer, VideoViewer ([components/gallery/GalleryViewer.tsx](../components/gallery/GalleryViewer.tsx))
 
@@ -137,6 +148,9 @@ app/gallery/
 components/
 └── gallery/
     ├── GalleryWall.tsx                # sections, album view, hash routing
+    ├── GalleryTitles.tsx              # laser title, chrome album title, neon signs
+    ├── LaserBackdrop.tsx              # stars and the laser floor
+    ├── gallery.module.css             # the look of the backdrop and titles
     ├── GalleryViewer.tsx              # fullscreen photo and video viewers
     ├── JustifiedGrid.tsx              # edge-to-edge rows
     ├── justifyRows.ts                 # row sizing (tested)
@@ -152,8 +166,11 @@ All API calls happen during `next build` on GitHub Actions. The Pi must be reach
 
 ## Styling
 
-- **Theme**: dark mode, slate-900
-- **Accent**: orange (`orange-500`)
+- **Theme**: 80s and 90s movie intros, in `gallery.module.css`: black starry sky, violet laser floor, neon and chrome titles
+- **Accent**: cyan
+- **Type**: Orbitron for the laser title, League Spartan for the chrome and neon ones, Saira for everything else
+- **Motion**: the floor rolls, some stars twinkle and titles fly in; all off under `prefers-reduced-motion`
+- `/gallery/people/[category]` still has the older slate and orange look
 - **Responsive**: shorter rows and full-bleed photos at 640 px and under
 
 ## Admin Panel

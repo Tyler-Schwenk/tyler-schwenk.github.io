@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ApiPhoto, ApiVideo } from "@/app/gallery/galleryApi";
 import { photoUrl, videoThumbnailUrl } from "@/lib/api";
 import { PhotoViewer, VideoViewer } from "./GalleryViewer";
+import { ChromeTitle, MarqueeHeading } from "./GalleryTitles";
 import JustifiedGrid from "./JustifiedGrid";
 import { useViewerState } from "./useViewerState";
 import type { Album, WallItem } from "./wallItems";
@@ -40,7 +41,7 @@ interface TileProps {
 
 function Tile({ src, alt, onClick, children }: TileProps) {
   return (
-    <button onClick={onClick} className="group absolute inset-0 cursor-pointer text-left focus-visible:outline-4 focus-visible:-outline-offset-4 focus-visible:outline-orange-500">
+    <button onClick={onClick} className="group absolute inset-0 cursor-pointer text-left focus-visible:outline-4 focus-visible:-outline-offset-4 focus-visible:outline-cyan-400">
       {src && <Image src={src} alt={alt} fill className="object-cover transition duration-300 group-hover:scale-105 group-hover:brightness-110" />}
       {children}
     </button>
@@ -116,8 +117,8 @@ function WallSection({ heading, items, onOpenAlbum, onOpenVideo }: WallSectionPr
   const coverOf = (item: WallItem) => (item.kind === "album" ? (covers[item.album.slug] ?? null) : null);
 
   return (
-    <section>
-      <h2 className="mb-3 mt-6 px-3 text-2xl font-bold text-white sm:px-0">{heading}</h2>
+    <section className="mb-8">
+      <MarqueeHeading text={heading} />
       <JustifiedGrid
         aspects={items.map((item) => aspectOf(item.kind === "video" ? item.video : (coverOf(item) ?? item.album.photos[0])))}
         rowHeightPx={COVER_ROW_HEIGHT_PX}
@@ -135,17 +136,21 @@ function AlbumView({ album, onBack }: { album: Album; onBack: () => void }) {
 
   return (
     <div>
-      {/* left padding clears the fixed nav button */}
-      <div className="sticky top-0 z-10 flex min-h-20 items-center gap-3 bg-slate-900/95 py-3 pl-20 pr-3 text-white sm:pl-24">
-        <button onClick={onBack} aria-label="Back to gallery" className="h-11 w-11 flex-none text-2xl hover:text-orange-500">
-          &larr;
-        </button>
-        <h1 className="min-w-0 flex-1 text-xl font-bold sm:text-2xl">{album.title}</h1>
+      {/* sits beside the fixed nav button */}
+      <button
+        onClick={onBack}
+        aria-label="Back to gallery"
+        className="fixed left-20 top-[1.125rem] z-10 h-11 w-11 rounded-full border-2 border-cyan-400 bg-black/70 text-xl text-white hover:bg-cyan-500 sm:left-[5.5rem] sm:top-[1.375rem]"
+      >
+        &larr;
+      </button>
+      <div className="px-4 pt-20 sm:px-32 sm:pt-8">
+        <ChromeTitle text={album.title} />
       </div>
-      <div className="px-3 pb-4 sm:px-0">
-        <p className="max-w-3xl whitespace-pre-line text-slate-300">{album.description}</p>
+      <div className="mx-auto max-w-3xl px-4 pb-6 pt-4 text-center [text-shadow:0_0_6px_#000,0_0_3px_#000]">
+        <p className="whitespace-pre-line">{album.description}</p>
         {album.externalLink && (
-          <a href={album.externalLink.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-orange-400 underline hover:text-orange-300">
+          <a href={album.externalLink.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-cyan-300 underline underline-offset-4 hover:text-white">
             {album.externalLink.text}
           </a>
         )}

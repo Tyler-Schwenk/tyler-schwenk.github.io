@@ -1,5 +1,8 @@
 import { Fragment } from "react";
+import { FeatureTitle } from "@/components/gallery/GalleryTitles";
 import GalleryWall from "@/components/gallery/GalleryWall";
+import LaserBackdrop from "@/components/gallery/LaserBackdrop";
+import styles from "@/components/gallery/gallery.module.css";
 import { mergeVideos, type Album } from "@/components/gallery/wallItems";
 import PageWrapper from "@/components/PageWrapper";
 import { fetchGalleries, fetchGalleryBySlug, fetchVideos, type ApiGallery, type ApiGalleryDetail, type ApiVideo } from "./galleryApi";
@@ -110,16 +113,19 @@ export default async function GalleryPage() {
   ]);
 
   return (
-    <PageWrapper>
-      <div className="min-h-screen bg-slate-900 pb-20 sm:px-4">
-        <GalleryWall
-          trips={mergeVideos(trips, videos, TRIP_FOR_VIDEO)}
-          people={people.map((album) => ({ kind: "album", album }))}
-        >
-          {/* left padding clears the fixed nav button */}
-          <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1 pl-20 pr-3 pt-5 sm:pt-6">
-            <h1 className="text-3xl font-bold text-white sm:text-4xl">Gallery</h1>
-            <p className="text-sm text-slate-400 sm:text-base">
+    <div className={styles.page}>
+      <LaserBackdrop />
+      <PageWrapper>
+        <div className="pb-20 sm:px-6">
+          <GalleryWall
+            trips={mergeVideos(trips, videos, TRIP_FOR_VIDEO)}
+            people={people.map((album) => ({ kind: "album", album }))}
+          >
+            {/* side padding clears the fixed nav button */}
+            <div className="px-20 pt-6">
+              <FeatureTitle text="Gallery" />
+            </div>
+            <p className="mx-auto mb-5 mt-3 max-w-3xl px-4 text-center text-sm [text-shadow:0_0_6px_#000,0_0_3px_#000] sm:text-base">
               Lots of these photos were taken by my more talented friends:{" "}
               {FRIENDS.map((friend, i) => (
                 <Fragment key={friend.name}>
@@ -128,16 +134,16 @@ export default async function GalleryPage() {
                     href={friend.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="py-1 text-white underline decoration-orange-500 underline-offset-4 hover:text-orange-400"
+                    className="py-1 font-semibold text-white underline decoration-cyan-400 underline-offset-4 hover:text-cyan-300"
                   >
                     {friend.name}
                   </a>
                 </Fragment>
               ))}
             </p>
-          </div>
-        </GalleryWall>
-      </div>
-    </PageWrapper>
+          </GalleryWall>
+        </div>
+      </PageWrapper>
+    </div>
   );
 }

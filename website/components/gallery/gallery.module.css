@@ -1,0 +1,234 @@
+/* the gallery's look: 80s and 90s movie intros. a laser grid floor under a starry sky,
+   a glowing 3d title on the wall, chrome letters on an open album, neon signs over the
+   sections. see website/docs/GALLERY.md */
+
+.page {
+  --horizon: 10.5rem;
+  min-height: 100vh;
+  color: #dbe4ff;
+  font-family: var(--font-gallery-text), system-ui, sans-serif;
+  font-stretch: 112%;
+}
+
+/* the shared footer brings its own slate background, which would cover the floor */
+.page footer {
+  border-color: rgb(110 100 255 / 0.4);
+  background: rgb(0 0 0 / 0.6);
+}
+
+@media (max-width: 640px) {
+  .page {
+    --horizon: 8.5rem;
+  }
+}
+
+/* ---------- the backdrop ---------- */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  background: #000;
+}
+
+.stars {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: #e8ecff;
+}
+
+.twinkle {
+  animation: twinkle 4s ease-in-out infinite alternate;
+}
+
+.twinkle:nth-child(4n + 1) {
+  animation-delay: -2.3s;
+}
+
+@keyframes twinkle {
+  to {
+    opacity: 0.2;
+  }
+}
+
+.floor {
+  position: absolute;
+  inset: var(--horizon) 0 0;
+  overflow: hidden;
+  background: linear-gradient(#0d0730, #02010a 60%);
+  perspective: 480px;
+  perspective-origin: 50% 0;
+  mask-image: linear-gradient(transparent, #000 5rem);
+}
+
+.floorPlane {
+  position: absolute;
+  top: 0;
+  left: -150%;
+  width: 400%;
+  height: 1600px;
+  overflow: hidden;
+  transform: rotateX(72deg);
+  transform-origin: 50% 0;
+}
+
+.floorGrid {
+  --cell: 64px;
+  position: absolute;
+  inset: calc(-1 * var(--cell)) 0 0;
+  background:
+    linear-gradient(90deg, transparent 29.5px, #4a3cff66 31px, #a79dff 31.4px 32.6px, #4a3cff66 33px, transparent 34.5px) 50% 0 / var(--cell) var(--cell),
+    linear-gradient(transparent 29.5px, #4a3cff66 31px, #a79dff 31.4px 32.6px, #4a3cff66 33px, transparent 34.5px) 50% 0 / var(--cell) var(--cell);
+  animation: roll 6s linear infinite;
+}
+
+/* one cell, so the loop doesn't show */
+@keyframes roll {
+  to {
+    transform: translateY(var(--cell));
+  }
+}
+
+/* ---------- the wall's title ---------- */
+
+.featureTitle {
+  width: min(100%, 46rem);
+  margin-inline: auto;
+  filter: drop-shadow(0 0 14px rgb(0 130 255 / 0.55));
+  animation: flyIn 0.9s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.featureTitle svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.featureTitle text {
+  font-family: var(--font-gallery-feature), sans-serif;
+  font-size: 150px;
+  font-weight: 900;
+  text-transform: uppercase;
+  stroke-linejoin: round;
+}
+
+.featureBack {
+  fill: #02103a;
+  stroke: #19b6ff;
+  stroke-width: 3;
+}
+
+.featureSide {
+  fill: #0a49b8;
+  stroke: #0a49b8;
+  stroke-width: 2;
+}
+
+.featureFace {
+  fill: url(#feature-face);
+  stroke: #4fdcff;
+  stroke-width: 4;
+}
+
+/* ---------- an open album's title ---------- */
+
+.chromeTitle {
+  display: grid;
+  justify-items: center;
+  font-family: var(--font-gallery-chrome), sans-serif;
+  font-size: clamp(2.5rem, 7vw, 5rem);
+  font-weight: 900;
+  font-variant-caps: small-caps;
+  line-height: 0.95;
+  text-align: center;
+  text-wrap: balance;
+  animation: flyIn 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.chromeSides,
+.chromeFace {
+  grid-area: 1 / 1;
+}
+
+.chromeSides {
+  color: #6f6aa8;
+  -webkit-text-stroke: 0.07em #f4f5ff;
+  paint-order: stroke fill;
+  text-shadow:
+    0.02em 0.02em 0 #8d88c4,
+    0.04em 0.04em 0 #6b66a6,
+    0.06em 0.06em 0 #4e4989,
+    0.08em 0.08em 0 #38336d,
+    0.1em 0.1em 0 #262253,
+    0 0 0.5em rgb(120 110 255 / 0.6);
+}
+
+/* the gradient sits on an inline span so every line of a long title gets the whole shine */
+.chromeFace span {
+  background: linear-gradient(#6562a6 18%, #b9bdea 42%, #fbfcff 58%, #a9afe2 82%);
+  background-clip: text;
+  color: transparent;
+}
+
+@keyframes flyIn {
+  from {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+}
+
+/* ---------- the section signs ---------- */
+
+.marquee {
+  width: 12rem;
+  margin: 0 auto 0.75rem;
+}
+
+.marquee svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.marqueeFrame {
+  fill: #07030f;
+  stroke: url(#marquee-tube);
+  stroke-width: 6;
+  filter: drop-shadow(0 0 6px rgb(230 110 255 / 0.8));
+}
+
+.marqueeBracket,
+.marqueeStar {
+  fill: none;
+  stroke: #ffb13d;
+  stroke-width: 4;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 4px rgb(255 150 40 / 0.8));
+}
+
+.marqueeText {
+  fill: url(#marquee-gold);
+  font-family: var(--font-gallery-chrome), sans-serif;
+  font-size: 44px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+@media (max-width: 640px) {
+  .marquee {
+    width: 9.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .twinkle,
+  .floorGrid,
+  .featureTitle,
+  .chromeTitle {
+    animation: none;
+  }
+}
