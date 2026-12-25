@@ -18,8 +18,6 @@ The Kitchen uses the retro desktop-OS theme documented in [docs/themes/cookbook.
 - **Fonts**: Newsreader (serif, headings), DM Sans (sans, body/UI), Geist Mono (mono, not currently used on this page but registered for future use) — loaded via `next/font/google` in [app/layout.tsx](../app/layout.tsx) as `--font-kitchen-serif` / `--font-kitchen-sans` / `--font-kitchen-mono`, with `preload: false` so only pages that render them download them.
 - **Components**: [components/kitchen/](../components/kitchen/) — `KitchenWindow` (title-bar + body chrome), `KitchenButton`, `KitchenFormControls` (input/textarea/label/file input), `TagChip`, `KitchenModal`. Any future work in this section should reuse these instead of inlining new styles.
 
-`/sd-workspaces` uses the same theme and wood background, with plain cards instead of windows ([app/sd-workspaces/page.tsx](../app/sd-workspaces/page.tsx)).
-
 To extend the theme to a new page, wrap it in a `.kitchen-theme` div and use the same components/tokens — see [app/kitchen/page.tsx](../app/kitchen/page.tsx) for the pattern.
 
 ---

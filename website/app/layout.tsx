@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Instrument_Sans, Instrument_Serif, Inter, Inter_Tight, Press_Start_2P, Caveat, Newsreader, DM_Sans, Geist_Mono, Archivo_Black, JetBrains_Mono, Libre_Caslon_Display, Libre_Caslon_Text, IBM_Plex_Mono, Ultra, Shrikhand, Bowlby_One, Courier_Prime, Gochi_Hand } from "next/font/google";
+import { Instrument_Sans, Instrument_Serif, Inter, Inter_Tight, Press_Start_2P, Caveat, Newsreader, DM_Sans, Geist_Mono, Archivo_Black, JetBrains_Mono, Libre_Caslon_Display, Libre_Caslon_Text, IBM_Plex_Mono, Ultra, Shrikhand, Bowlby_One, Courier_Prime, Gochi_Hand, Caprasimo } from "next/font/google";
 import "./globals.css";
 import PageViewTracker from "@/components/analytics/PageViewTracker";
 import DenPlayerProvider from "@/components/opium-den/DenPlayerProvider";
@@ -153,6 +153,14 @@ const denSans = Inter_Tight({
   preload: false,
 });
 
+// the coffee shop page (/sd-workspaces): a soft, chunky face like a hand-painted cafe sign
+const cafeDisplay = Caprasimo({
+  weight: "400",
+  subsets: ["latin"],
+  variable: "--font-cafe-display",
+  preload: false,
+});
+
 const DEFAULT_TITLE = "Tyler Schwenk - Personal Website";
 const TITLE_TEMPLATE = "%s | Tyler Schwenk";
 const DEFAULT_DESCRIPTION =
@@ -222,7 +230,7 @@ export default function RootLayout({
         <link rel="apple-touch-icon" href="/images/favicon/apple-touch-icon.png" />
         <link rel="manifest" href="/images/favicon/site.webmanifest" />
       </head>
-      <body className={`${kilnDisplay.variable} ${kilnText.variable} ${inter.variable} ${pressStart2P.variable} ${caveat.variable} ${newsreader.variable} ${dmSans.variable} ${geistMono.variable} ${archivoBlack.variable} ${jetbrainsMono.variable} ${caslonDisplay.variable} ${caslonText.variable} ${plexMono.variable} ${discoDisplay.variable} ${discoScript.variable} ${zineDisplay.variable} ${zineMono.variable} ${zineHand.variable} ${denSans.variable} font-sans antialiased`}>
+      <body className={`${kilnDisplay.variable} ${kilnText.variable} ${inter.variable} ${pressStart2P.variable} ${caveat.variable} ${newsreader.variable} ${dmSans.variable} ${geistMono.variable} ${archivoBlack.variable} ${jetbrainsMono.variable} ${caslonDisplay.variable} ${caslonText.variable} ${plexMono.variable} ${discoDisplay.variable} ${discoScript.variable} ${zineDisplay.variable} ${zineMono.variable} ${zineHand.variable} ${denSans.variable} ${cafeDisplay.variable} font-sans antialiased`}>
         <PageViewTracker />
         <DenPlayerProvider>{children}</DenPlayerProvider>
       </body>
