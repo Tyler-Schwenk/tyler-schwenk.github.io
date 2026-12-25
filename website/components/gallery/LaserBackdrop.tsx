@@ -1,16 +1,7 @@
-"use client";
-
-import { useEffect, useRef } from "react";
 import { seededRange, seededUnit } from "@/lib/seededRandom";
 import styles from "./gallery.module.css";
 
-const STAR_COUNT = 260;
-// has to match --cell in the css. the grid only ever shifts within one cell, so it never runs out
-const FLOOR_CELL_PX = 64;
-// floor px per scrolled px. at this speed the floor about halfway down the screen keeps pace with the photos
-const FLOOR_SPEED = 0.55;
-// far away, so they barely move
-const STAR_SPEED = 0.06;
+const STAR_COUNT = 130;
 
 const STARS = Array.from({ length: STAR_COUNT }, (_, i) => ({
   x: `${seededRange(`star-${i}`, "x", 0, 100)}%`,
@@ -39,30 +30,12 @@ function TapeFilter() {
   );
 }
 
-/**
- * starry sky over a laser grid floor, fixed behind the page, with the tape texture over the top.
- * the floor and stars move only as you scroll, so the photos feel like they're in there.
- */
+/** starry sky over a laser grid floor, fixed behind the page, with tape texture on everything but the photos. */
 export default function LaserBackdrop() {
-  const starsRef = useRef<SVGSVGElement>(null);
-  const gridRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const follow = () => {
-      const scrollPx = window.scrollY;
-      if (starsRef.current) starsRef.current.style.transform = `translateY(${-scrollPx * STAR_SPEED}px)`;
-      if (gridRef.current) gridRef.current.style.transform = `translateY(${-((scrollPx * FLOOR_SPEED) % FLOOR_CELL_PX)}px)`;
-    };
-    follow();
-    window.addEventListener("scroll", follow, { passive: true });
-    return () => window.removeEventListener("scroll", follow);
-  }, []);
-
   return (
     <>
       <div className={styles.backdrop} aria-hidden="true">
-        <svg ref={starsRef} className={styles.stars}>
+        <svg className={styles.stars}>
           <TapeFilter />
           {STARS.map(({ x, y, radiusPx }, i) => (
             <circle key={i} cx={x} cy={y} r={radiusPx} />
@@ -70,7 +43,7 @@ export default function LaserBackdrop() {
         </svg>
         <div className={styles.floor}>
           <div className={styles.floorPlane}>
-            <div ref={gridRef} className={styles.floorGrid} />
+            <div className={styles.floorGrid} />
           </div>
         </div>
         <div className={styles.grain} />

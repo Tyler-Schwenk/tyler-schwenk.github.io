@@ -40,7 +40,8 @@ export default function JustifiedGrid({ aspects, rowHeightPx, mobileRowHeightPx,
     : aspects.map((aspect) => ({ width: Math.floor(aspect * rowHeight), height: rowHeight }));
 
   return (
-    <div ref={ref} className="flex flex-wrap" style={{ gap }}>
+    // above the gallery's scanlines, which sit at z-1
+    <div ref={ref} className="relative z-[2] flex flex-wrap" style={{ gap }}>
       {sizes.map((size, i) => (
         <div key={i} className="relative overflow-hidden bg-[#0b0820]" style={size}>
           {renderTile(i)}

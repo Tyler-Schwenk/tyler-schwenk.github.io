@@ -35,7 +35,7 @@
   position: absolute;
   inset: 0;
   width: 100%;
-  height: 200%;
+  height: 100%;
   fill: #d9dccb;
   filter: blur(0.5px);
 }
@@ -64,7 +64,7 @@
 .floorGrid {
   --cell: 64px;
   position: absolute;
-  inset: 0 0 calc(-1 * var(--cell));
+  inset: 0;
   background:
     linear-gradient(90deg, transparent 29.5px, #5a3fc066 31px, #9a8ae0 31.4px 32.6px, #5a3fc066 33px, transparent 34.5px) 50% 0 / var(--cell) var(--cell),
     linear-gradient(transparent 29.5px, #5a3fc066 31px, #9a8ae0 31.4px 32.6px, #5a3fc066 33px, transparent 34.5px) 50% 0 / var(--cell) var(--cell);
@@ -78,12 +78,12 @@
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.35 .7' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 0 .45'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
-/* the tv glass over the whole page: scanlines and dark corners. light, since it covers the
-   photos too. the fullscreen viewer sits above it */
+/* the tv glass: scanlines and dark corners over the background and titles. the photo grids
+   sit above it so the photos stay clean */
 .screen {
   position: fixed;
   inset: 0;
-  z-index: 20;
+  z-index: 1;
   pointer-events: none;
   background:
     repeating-linear-gradient(rgb(0 0 0 / 0.11) 0 1px, transparent 1px 3px),
