@@ -125,7 +125,7 @@ export default async function GalleryPage() {
             <div className="px-20 pt-6">
               <FeatureTitle text="Gallery" />
             </div>
-            <p className="mx-auto mb-5 mt-3 max-w-3xl px-4 text-center text-sm [text-shadow:0_0_6px_#000,0_0_3px_#000] sm:text-base">
+            <p className="mx-auto mb-5 mt-3 max-w-5xl px-4 text-center text-lg leading-tight sm:text-2xl">
               Lots of these photos were taken by my more talented friends:{" "}
               {FRIENDS.map((friend, i) => (
                 <Fragment key={friend.name}>
@@ -134,7 +134,7 @@ export default async function GalleryPage() {
                     href={friend.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="py-1 font-semibold text-white underline decoration-cyan-400 underline-offset-4 hover:text-cyan-300"
+                    className="py-1 text-white underline decoration-cyan-400 underline-offset-4 hover:text-cyan-300"
                   >
                     {friend.name}
                   </a>

@@ -75,7 +75,10 @@ from each photo's stored `width` / `height`; ones without a size are treated as 
 
 ### LaserBackdrop ([components/gallery/LaserBackdrop.tsx](../components/gallery/LaserBackdrop.tsx))
 
-The starry sky and the rolling laser grid floor, fixed behind the page. `--horizon` in
+The starry sky and laser grid floor, fixed behind the page. They only move when you scroll: the floor
+about keeps pace with the photos and the stars drift slowly. Also draws the tape grain (backdrop
+only), the scanlines over the whole page, and the `#gallery-tape` svg filter that gives the titles
+their wobble and colour bleed. `--horizon` in
 `gallery.module.css` sets where the floor starts.
 
 ### Titles ([components/gallery/GalleryTitles.tsx](../components/gallery/GalleryTitles.tsx))
@@ -166,10 +169,10 @@ All API calls happen during `next build` on GitHub Actions. The Pi must be reach
 
 ## Styling
 
-- **Theme**: 80s and 90s movie intros, in `gallery.module.css`: black starry sky, violet laser floor, neon and chrome titles
+- **Theme**: 80s and 90s movie intros off a worn vhs tape, in `gallery.module.css`: black starry sky, violet laser floor, neon and chrome titles
 - **Accent**: cyan
-- **Type**: Orbitron for the laser title, League Spartan for the chrome and neon ones, Saira for everything else
-- **Motion**: the floor rolls, some stars twinkle and titles fly in; all off under `prefers-reduced-motion`
+- **Type**: Orbitron for the laser title, League Spartan for the chrome and neon ones, VT323 (vcr on-screen text) for everything else
+- **Motion**: the floor and stars follow the scroll and titles fly in; both off under `prefers-reduced-motion`
 - `/gallery/people/[category]` still has the older slate and orange look
 - **Responsive**: shorter rows and full-bleed photos at 640 px and under
 

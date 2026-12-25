@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Instrument_Sans, Instrument_Serif, Inter, Inter_Tight, Press_Start_2P, Caveat, Newsreader, DM_Sans, Geist_Mono, Archivo_Black, JetBrains_Mono, Libre_Caslon_Display, Libre_Caslon_Text, IBM_Plex_Mono, Ultra, Shrikhand, Bowlby_One, Courier_Prime, Gochi_Hand, Caprasimo, Orbitron, League_Spartan, Saira } from "next/font/google";
+import { Instrument_Sans, Instrument_Serif, Inter, Inter_Tight, Press_Start_2P, Caveat, Newsreader, DM_Sans, Geist_Mono, Archivo_Black, JetBrains_Mono, Libre_Caslon_Display, Libre_Caslon_Text, IBM_Plex_Mono, Ultra, Shrikhand, Bowlby_One, Courier_Prime, Gochi_Hand, Caprasimo, Orbitron, League_Spartan, VT323 } from "next/font/google";
 import "./globals.css";
 import PageViewTracker from "@/components/analytics/PageViewTracker";
 import DenPlayerProvider from "@/components/opium-den/DenPlayerProvider";
@@ -162,7 +162,7 @@ const cafeDisplay = Caprasimo({
 });
 
 // the gallery (/gallery) looks like an 80s movie intro: a wide techno face for the laser
-// title, a heavy geometric for the chrome and neon ones, and a squared sans for the rest
+// title, a heavy geometric for the chrome and neon ones, and vcr on-screen text for the rest
 // (see website/docs/GALLERY.md).
 const galleryFeature = Orbitron({
   weight: "900",
@@ -178,8 +178,8 @@ const galleryChrome = League_Spartan({
   preload: false,
 });
 
-const galleryText = Saira({
-  axes: ["wdth"],
+const galleryText = VT323({
+  weight: "400",
   subsets: ["latin"],
   variable: "--font-gallery-text",
   preload: false,

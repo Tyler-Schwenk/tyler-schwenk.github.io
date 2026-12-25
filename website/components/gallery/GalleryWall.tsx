@@ -51,8 +51,8 @@ function Tile({ src, alt, onClick, children }: TileProps) {
 function TileLabel({ title, detail }: { title: string; detail?: string }) {
   return (
     <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 to-transparent px-1.5 pb-1 pt-4 sm:from-black/80 sm:px-3 sm:pb-2 sm:pt-8">
-      <span className="block text-[11px] font-medium leading-tight text-white/90 sm:text-base sm:font-bold sm:text-white">{title}</span>
-      {detail && <span className="hidden text-xs text-slate-300 sm:block">{detail}</span>}
+      <span className="block text-base leading-none text-white sm:text-2xl sm:leading-none">{title}</span>
+      {detail && <span className="hidden text-lg leading-none text-slate-200 sm:block">{detail}</span>}
     </span>
   );
 }
@@ -147,7 +147,7 @@ function AlbumView({ album, onBack }: { album: Album; onBack: () => void }) {
       <div className="px-4 pt-20 sm:px-32 sm:pt-8">
         <ChromeTitle text={album.title} />
       </div>
-      <div className="mx-auto max-w-3xl px-4 pb-6 pt-4 text-center [text-shadow:0_0_6px_#000,0_0_3px_#000]">
+      <div className="mx-auto max-w-3xl px-4 pb-6 pt-4 text-center text-xl leading-tight sm:text-2xl">
         <p className="whitespace-pre-line">{album.description}</p>
         {album.externalLink && (
           <a href={album.externalLink.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-cyan-300 underline underline-offset-4 hover:text-white">

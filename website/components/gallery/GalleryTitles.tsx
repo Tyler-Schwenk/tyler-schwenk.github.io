@@ -27,8 +27,8 @@ export function FeatureTitle({ text }: { text: string }) {
       <svg viewBox="0 0 1000 200" aria-hidden="true">
         <defs>
           <linearGradient id="feature-face" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#0b5fd0" />
-            <stop offset="1" stopColor="#04123f" />
+            <stop offset="0" stopColor="#1a5fb4" />
+            <stop offset="1" stopColor="#0b1c4c" />
           </linearGradient>
         </defs>
         {depthScales.map((scale, i) => (
