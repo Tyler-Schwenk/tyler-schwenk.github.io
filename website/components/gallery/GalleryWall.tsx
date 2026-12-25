@@ -7,6 +7,7 @@ import { photoUrl, videoThumbnailUrl } from "@/lib/api";
 import { PhotoViewer, VideoViewer } from "./GalleryViewer";
 import { ChromeTitle, MarqueeHeading } from "./GalleryTitles";
 import JustifiedGrid from "./JustifiedGrid";
+import styles from "./gallery.module.css";
 import { useViewerState } from "./useViewerState";
 import type { Album, WallItem } from "./wallItems";
 
@@ -140,11 +141,14 @@ function AlbumView({ album, onBack }: { album: Album; onBack: () => void }) {
       <button
         onClick={onBack}
         aria-label="Back to gallery"
-        className="fixed left-20 top-[1.125rem] z-10 h-11 w-11 rounded-full border-2 border-cyan-400 bg-black/70 text-xl text-white hover:bg-cyan-500 sm:left-[5.5rem] sm:top-[1.375rem]"
+        className={`${styles.back} fixed left-20 top-[1.125rem] z-10 flex h-11 items-center gap-2 px-2 text-2xl hover:text-cyan-300 sm:left-[5.5rem] sm:top-[1.375rem] sm:text-3xl`}
       >
-        &larr;
+        <svg viewBox="0 0 10 12" className="h-[0.6em] fill-current" aria-hidden="true">
+          <path d="M10 0v12L0 6z" />
+        </svg>
+        <span>BACK</span>
       </button>
-      <div className="px-4 pt-20 sm:px-32 sm:pt-8">
+      <div className="px-4 pt-20 sm:px-48 sm:pt-8">
         <ChromeTitle text={album.title} />
       </div>
       <div className="mx-auto max-w-3xl px-4 pb-6 pt-4 text-center text-xl leading-tight sm:text-2xl">

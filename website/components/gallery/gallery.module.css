@@ -195,6 +195,11 @@
   }
 }
 
+/* like a vcr's on-screen "play". the dark glow keeps it readable over bright photos */
+.back {
+  filter: url(#gallery-tape) drop-shadow(0 0 2px #000) drop-shadow(0 0 5px #000);
+}
+
 /* vcr text has the same colour bleed as the titles */
 .page p,
 .page button span {
