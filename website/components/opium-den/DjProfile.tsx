@@ -14,6 +14,7 @@ import { usePoll } from "@/lib/usePoll";
 import { useDjSetTraces } from "@/components/opium-den/useDjSetTraces";
 import { useDenPlayer } from "./DenPlayerProvider";
 import SetArt from "./SetArt";
+import styles from "./hifi.module.css";
 import SetList from "./SetList";
 
 // a guest's page changes when they edit it or a set ends, so a slow poll is plenty
@@ -33,7 +34,7 @@ function ProfileHeader({ profile }: { profile: DjGuestProfile }) {
       <SetArt src={photo} alt={profile.name} className="aspect-square h-auto w-40 sm:w-44" />
       <div className="min-w-0">
         <p className="font-den-mono text-[11px] uppercase text-den-muted">dj</p>
-        <h1 className="mt-1 break-words text-[3.25rem] font-extrabold leading-[0.88] tracking-[-0.055em] sm:text-7xl">
+        <h1 className={`${styles.heading} mt-2 break-words text-3xl leading-tight sm:text-5xl`}>
           {profile.name}
           <span className="text-den-accent">.</span>
         </h1>

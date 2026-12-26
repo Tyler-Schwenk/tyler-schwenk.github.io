@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { DjChatMessage } from "@/app/opium-den/djApi";
 
 /**
- * one chat line, shared by the live room and a set's replay: the name in small mono caps,
+ * one chat line, shared by the live room and a set's replay: the name in caps,
  * red (yours in ink), then the message.
  *
  * @param {object} props
@@ -24,9 +24,9 @@ export default function ChatLine({
   lead?: ReactNode;
 }) {
   return (
-    <li className="break-words text-sm leading-relaxed" title={hint}>
+    <li className="break-words font-den-mono !text-xl !leading-snug" title={hint}>
       {lead}
-      <span className={`font-den-mono text-[11px] font-medium uppercase ${own ? "text-den-ink" : "text-den-accent-soft"}`}>
+      <span className={`uppercase ${own ? "text-den-ink" : "text-den-accent-soft"}`}>
         {message.nickname}
       </span>{" "}
       <span className="text-den-ink">{message.content}</span>

@@ -6,6 +6,9 @@ import { djGuestPhotoUrl, djProfilePath, fetchDjProfiles, BOOTH_PATH } from "@/a
 import { useAdminAuth } from "@/lib/useAdminAuth";
 import { usePoll } from "@/lib/usePoll";
 import { GUEST_TOKEN_STORAGE_KEY } from "./GuestBooth";
+import DisplaySection from "./DisplaySection";
+import styles from "./hifi.module.css";
+import SegmentText from "./SegmentText";
 import SetArt from "./SetArt";
 
 // the list only changes when tyler approves someone, so once in a while is plenty
@@ -26,33 +29,31 @@ export default function GuestDjsSection() {
   const loggedIn = Boolean(dj.token || admin.token);
 
   return (
-    <section className="mt-20">
-      <div className="flex items-end justify-between gap-4">
-        <h2 className="text-[2.5rem] font-extrabold leading-none tracking-[-0.045em] sm:text-[2.75rem]">DJs</h2>
-        <Link
-          href={BOOTH_PATH}
-          className="shrink-0 border border-den-ink px-3 py-2 font-den-mono text-[11px] uppercase transition-colors hover:border-den-accent hover:text-den-accent-soft"
-        >
+    <DisplaySection
+      id="djs"
+      name="DJs"
+      action={
+        <Link href={BOOTH_PATH} className={styles.tag}>
           {loggedIn ? <>Your booth &rarr;</> : "Log in / Sign up"}
         </Link>
-      </div>
+      }
+    >
       {guests && guests.length > 0 && (
-        <ul className="mt-6 flex flex-wrap gap-x-6 gap-y-4">
-          {guests.map((guest) => (
+        <ul className="flex flex-wrap gap-x-12 gap-y-6">
+          {guests.map((guest, i) => (
             <li key={guest.id}>
-              <Link href={djProfilePath(guest.handle)} className="group flex items-center gap-3">
+              <Link href={djProfilePath(guest.handle)} className={`${styles.label} ${styles.link} flex items-center gap-4`}>
+                <SegmentText text={String(i + 1)} className="h-9" />
                 <SetArt
                   src={guest.photo_id === null ? null : djGuestPhotoUrl(guest.id, guest.photo_id, true)}
-                  className="h-12 w-12 rounded-full"
+                  className="h-12 w-12"
                 />
-                <span className="text-lg font-semibold tracking-tight transition-colors group-hover:text-den-accent-soft">
-                  {guest.name}
-                </span>
+                {guest.name}
               </Link>
             </li>
           ))}
         </ul>
       )}
-    </section>
+    </DisplaySection>
   );
 }

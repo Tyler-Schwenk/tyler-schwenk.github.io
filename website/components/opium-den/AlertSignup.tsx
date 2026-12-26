@@ -3,6 +3,7 @@
 import { useId, useState, type FormEvent } from "react";
 import { DJ_ALERT_EMAIL_MAX_LENGTH, fetchDjProfiles, signUpForDjAlerts, type DjGuest } from "@/app/opium-den/djApi";
 import { usePoll } from "@/lib/usePoll";
+import styles from "./hifi.module.css";
 import { BellIcon } from "./playerIcons";
 
 // 16px text on phones: ios zooms the whole page into any input smaller than that
@@ -120,7 +121,7 @@ export default function AlertSignup({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={`inline-flex items-center gap-2.5 rounded-full bg-den-ink px-6 py-3 text-base font-semibold text-den-bg transition hover:bg-den-accent active:scale-95 ${className}`}
+        className={`${styles.tag} ${className}`}
       >
         <BellIcon className="h-5 w-5 shrink-0" />
         Get notified when we go live

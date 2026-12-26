@@ -71,6 +71,28 @@ mirrored about the middle like a seismograph trace.
   shown as rows with an arrow. Stacked name over source on phones, side by side from
   `sm` up. Only `http` urls open in a new tab, so a `#` placeholder stays put.
 
+### The live section's look
+
+Everything under `/opium-den/live` is an 80s hi-fi's fluorescent display instead: lit shapes on
+black glass, nothing physical. `app/opium-den/live/layout.tsx` puts `.den-hifi` (`globals.css`)
+around it, which flips the den's tokens to green on black with orange-red for anything playing or
+live, so the same classes work. While you're there the player bar matches. The rest is in
+`components/opium-den/hifi.module.css`:
+
+- **Type**: Michroma (`--font-den-wide`) for titles and labels (`.heading`, `.label`), VT323 for
+  running text (what `font-den-mono` becomes here, always at 16px or up). Pages without the
+  full treatment yet (sets, the booth, alerts) have Doto dot matrix titles.
+- `SegmentText`: slanted 14 segment digits and letters, unlit segments faintly showing, for the
+  time on air, the stats, the DJs' numbers and "off air". Letters, digits and `- : .` only.
+- `DisplayHero`: the front page's title under an arc level meter, with a spectrum either side on
+  wide screens. They move while something plays, for show; nothing measures the sound.
+- `DisplaySection`: a section with its name set into a bracket line, and room for a link.
+- `.tag`: the slanted outlines that stand in for buttons, filled on hover or when selected
+  (`.tagRed` for playing). `.field` is a text box.
+- `.amber`: recolours a section amber. The past sets use it.
+- `.den-pen`: the glowing orange needle at "now" on a live trace. `.den-wave` cuts waveforms into
+  segments.
+
 ## The den
 
 `/opium-den`: the intro, then **Live from the den** (`LiveSectionLink`), one panel linking
@@ -111,7 +133,8 @@ Between the live monitors and the past sets, "DJs" (`GuestDjsSection`, in `DjBoo
 linking to their page. Top right of its heading, the booth's way in: "Log in / Sign up", or
 "Your booth" when the browser's logged in as a DJ or the admin.
 
-- **Header**: an "Opium Den" back link, "Live from the den." and a line on what it is.
+- **Header**: an "Opium Den" back link, then `DisplayHero`: "Live from the den" under the arc
+  meter, links down to Live, DJs and Sets, and a line on what it is.
 - **Live monitors** (`LiveHero`, one per DJ on air, stacked, from `status.streams`; one
   off-air monitor when nobody is): each the way into its room.
   A header reads out the stream in mono: "On air" with a blinking dot, when it started,
@@ -136,7 +159,7 @@ linking to their page. Top right of its heading, the booth's way in: "Log in / S
   opens the signup in place (see Live Alerts below). Off air the monitor has the big one
   instead.
 - **Past sets** (`SetList`, `SetTrace`): under the heading, once more than one DJ has a set,
-  a row of pills to filter by DJ (`DjFilter`): "All" and each DJ who's played one, most sets
+  a row of tags to filter by DJ (`DjFilter`): "All" and each DJ who's played one, most sets
   first, each with its count (a set with several DJs counts for each). Sets with no DJ only show under All. Picking one narrows the
   list and the stats to theirs; the waveforms keep the whole list's scale, so rows don't
   jump. It's just this page view's state, not in the url (a DJ's own page is the link to
@@ -205,10 +228,9 @@ the live alert emails point (the sender's room).
 - **Layout**: built around the people in it and the chat. The room is exactly one screen tall (less the player
   bar when a past set's playing, via the `--den-bar-clearance` variable `PlayerBar` sets on
   the body), so the page itself never scrolls and the message box sits at the bottom where
-  a thumb is. On top, a compact header panel: the set's cover, "Live room", the status
-  line, the red play button, "Go live" while you're listening from earlier on, and volume
-  on desktop. A red edge down its left while live,
-  greyed out off air. Under it while live, the stage (below), then the chat panel filling the rest; off air it's just the chat. "Live from the den" at the top goes back to the section,
+  a thumb is. On top, a compact header: the set's cover, "Live room", the status
+  line, the time on air in segment digits (not on phones), the red play button, "Go live" while you're listening from earlier on, and volume
+  on desktop. Under it while live, the stage (below), then the chat panel filling the rest; off air it's just the chat. "Live from the den" at the top goes back to the section,
   and while the stream's loaded a **Minimize** button next to it shrinks the room back to the player bar.
 - **Coming in** (`RoomEntry`): while live, you pick a name and a look before you're in,
   and you can't listen until you are: the Pi only plays the stream for someone in the
@@ -439,7 +461,7 @@ backend, the emails and the mail setup are in `pi/docs/services/dj-stream.md#liv
   (`djId`, whoever's on air) first. There's no confirmation email: once it's in, it turns
   into "You're on the list", with a red line saying to mark the first one not spam if it
   lands there. It starts as a small bell and mono link with a red underline that opens it
-  (under the section's live monitor while live), as a big pill with a bell (`prominent`:
+  (under the section's live monitor while live), as a big tag with a bell (`prominent`:
   the live monitor off air), or open (`startOpen`: the live room off air, the alerts page,
   and while live under the room chat's "Get notified", a bell in the chat's header that
   opens and closes it).
@@ -648,6 +670,11 @@ title matches but the mix or edit doesn't.
 | `website/components/opium-den/LiveSectionLink.tsx` | The den's link over to the live section, with the live status |
 | `website/components/opium-den/DjBooth.tsx` | The live section: the stats, and wires the live monitor and set list to the shared player |
 | `website/components/opium-den/LiveHero.tsx` | A live monitor on the section (one per DJ on air), the way into their room: the on air readout, buttons and time axis |
+| `website/app/opium-den/live/layout.tsx` | Puts the hi-fi display look (`.den-hifi`) around the live section |
+| `website/components/opium-den/DisplayHero.tsx` | The live section's title, arc meter and spectrum |
+| `website/components/opium-den/DisplaySection.tsx` | One section of the display, named in a bracket line |
+| `website/components/opium-den/SegmentText.tsx` | Text on a 14 segment display |
+| `website/components/opium-den/hifi.module.css` | The live section's display styles |
 | `website/components/opium-den/LiveTrace.tsx` | The monitor's chart paper: the set so far traced with the room's chat, the latest messages pinned on; and the live room's stage (`LiveRoomStage`), whose trace is a seek bar (`TraceSeek`) |
 | `website/components/opium-den/RoomEntry.tsx` | The live room's way in: name, character picker, picture upload |
 | `website/components/opium-den/RoomAvatar.tsx` | How someone looks in the room: their character or their picture |

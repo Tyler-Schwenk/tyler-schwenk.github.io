@@ -1,0 +1,333 @@
+/* the live section drawn as one old hi-fi's fluorescent display: lit shapes on black glass,
+   nothing physical. colours are the den's tokens, flipped by .den-hifi in globals.css */
+
+.label {
+  font-family: var(--font-den-wide), sans-serif;
+  font-size: 0.75rem;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* a page's title. doubled up to beat the .den-hifi headings */
+.heading.heading {
+  font-family: var(--font-den-wide), sans-serif;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+/* a box to type in */
+.field {
+  min-width: 0;
+  border: 2px solid var(--color-den-muted);
+  background: transparent;
+  color: var(--color-den-ink);
+  /* ios zooms the page into anything under 16px */
+  font-family: var(--font-neo-mono), monospace;
+  font-size: 1.25rem;
+  line-height: 1.2;
+}
+
+.field::placeholder {
+  color: var(--color-den-faint);
+}
+
+.field:focus {
+  border-color: var(--color-den-ink);
+  outline: none;
+  box-shadow: 0 0 12px color-mix(in srgb, var(--color-den-ink) 40%, transparent);
+}
+
+/* one choice in the room's picker, lit up once it's picked */
+.look {
+  border: 2px solid transparent;
+  transition: border-color 0.15s;
+}
+
+.look:hover:not(:disabled) {
+  border-color: var(--color-den-line);
+}
+
+.look[aria-pressed="true"] {
+  border-color: var(--color-den-ink);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--color-den-ink) 45%, transparent);
+}
+
+/* ---------- the arc meter ---------- */
+
+/* how many needles are lit. registered so it can animate as a number */
+@property --level {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+.meter {
+  --level: 7;
+  display: block;
+  width: 100%;
+  overflow: visible;
+  animation: powerOn 1.6s ease-in-out;
+}
+
+.meter[data-playing="true"] {
+  animation: swing 2.3s ease-in-out infinite alternate;
+}
+
+@keyframes powerOn {
+  0% { --level: 0; }
+  50% { --level: 21; }
+  100% { --level: 7; }
+}
+
+@keyframes swing {
+  0% { --level: 8; }
+  15% { --level: 15; }
+  28% { --level: 11; }
+  45% { --level: 19; }
+  60% { --level: 13; }
+  78% { --level: 17; }
+  90% { --level: 10; }
+  100% { --level: 16; }
+}
+
+.wiring {
+  fill: none;
+  stroke: rgb(90 220 180 / 0.11);
+}
+
+.scale {
+  fill: #6da2ff;
+  stroke: #6da2ff;
+  stroke-width: 2.5;
+  filter: drop-shadow(0 0 5px #2563ff);
+}
+
+.scale circle {
+  stroke: none;
+}
+
+.scale text {
+  font-family: var(--font-den-wide), sans-serif;
+  font-size: 13px;
+  stroke: none;
+}
+
+.needles {
+  stroke: #dcfff3;
+  stroke-width: 5;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 7px #35e0ac);
+}
+
+.needles g {
+  opacity: clamp(0.13, var(--level) - var(--at), 1);
+}
+
+.innerArc {
+  fill: none;
+  stroke: #dcfff3;
+  stroke-width: 4;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 7px #35e0ac);
+}
+
+.title.title {
+  position: relative;
+  color: #e4fff6;
+  font-family: var(--font-den-wide), sans-serif;
+  font-size: clamp(1.25rem, 4.6vw, 2.5rem);
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.25;
+  text-shadow: 0 0 6px #35e0ac, 0 0 22px #1fb98a;
+  text-transform: uppercase;
+}
+
+/* ---------- the spectrum ---------- */
+
+.column {
+  position: relative;
+  width: 100%;
+  height: 8.5rem;
+  background: rgb(120 255 210 / 0.08);
+  mask-image: repeating-linear-gradient(0deg, #000 0 4px, transparent 4px 7px);
+}
+
+.columnLit {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg, #c9f7ff 72%, var(--color-den-accent) 72%);
+  clip-path: inset(82% 0 0);
+}
+
+[data-playing="true"] .columnLit {
+  animation: bounce 1s steps(10) infinite alternate;
+}
+
+@keyframes bounce {
+  0% { clip-path: inset(78% 0 0); }
+  35% { clip-path: inset(36% 0 0); }
+  60% { clip-path: inset(58% 0 0); }
+  100% { clip-path: inset(6% 0 0); }
+}
+
+/* ---------- words and links ---------- */
+
+.indicator {
+  opacity: 0.16;
+}
+
+.indicator[data-on="true"] {
+  opacity: 1;
+}
+
+.indicator[data-on="true"][data-red="true"] {
+  color: var(--color-den-accent);
+}
+
+.link {
+  transition: color 0.15s;
+}
+
+.link:hover {
+  color: #fff;
+}
+
+/* the slanted outlines labels sat in. filled when it's the one selected */
+.tag {
+  position: relative;
+  z-index: 0;
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  padding: 0.4rem 1.5rem;
+  font-family: var(--font-den-wide), sans-serif;
+  font-size: 0.75rem;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.tag::before {
+  content: "";
+  position: absolute;
+  inset: 3px 6px;
+  z-index: -1;
+  border: 2px solid currentColor;
+  box-shadow: 0 0 9px color-mix(in srgb, currentColor 45%, transparent), inset 0 0 9px color-mix(in srgb, currentColor 25%, transparent);
+  transform: skewX(-20deg);
+}
+
+.tag:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.tag:hover:not(:disabled),
+.tag[aria-pressed="true"] {
+  color: #04100b;
+  text-shadow: none;
+}
+
+.tag:hover:not(:disabled)::before,
+.tag[aria-pressed="true"]::before {
+  border-color: var(--tag, var(--color-den-ink));
+  background: var(--tag, var(--color-den-ink));
+  box-shadow: 0 0 16px color-mix(in srgb, var(--tag, var(--color-den-ink)) 60%, transparent);
+}
+
+.tagRed {
+  --tag: var(--color-den-accent);
+  color: var(--color-den-accent);
+}
+
+/* a section's name, set into a line that turns down at both ends */
+.bracket {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.bracket::before,
+.bracket::after {
+  content: "";
+  height: 10px;
+  margin-top: 8px;
+  border-top: 2px solid var(--color-den-ink);
+  opacity: 0.75;
+}
+
+.bracket::before {
+  width: 2rem;
+  border-left: 2px solid var(--color-den-ink);
+}
+
+.bracket::after {
+  flex: 1;
+  border-right: 2px solid var(--color-den-ink);
+}
+
+.bracket .label {
+  font-family: var(--font-den-wide), sans-serif;
+  font-size: 0.9375rem;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+}
+
+/* ---------- segment digits ---------- */
+
+.segments {
+  display: block;
+  overflow: visible;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 1.5;
+  filter: drop-shadow(0 0 4px color-mix(in srgb, currentColor 60%, transparent));
+}
+
+.segments line {
+  opacity: 0.07;
+}
+
+.segments line[data-lit="true"] {
+  opacity: 1;
+}
+
+.segmentDot {
+  stroke-width: 2.2;
+}
+
+/* ---------- the tuner dial ---------- */
+
+.dial {
+  position: relative;
+  height: 3.25rem;
+  background:
+    repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 80px) 0 0 / 100% 16px no-repeat,
+    repeating-linear-gradient(90deg, color-mix(in srgb, currentColor 55%, transparent) 0 2px, transparent 2px 16px) 0 0 / 100% 8px no-repeat;
+  color: var(--color-den-muted);
+}
+
+/* the amber equalizer zone */
+.amber {
+  --color-den-raised: #0c0802;
+  --color-den-ink: #ffca5f;
+  --color-den-muted: #cf9f4b;
+  --color-den-faint: #a37a35;
+  --color-den-line: rgb(255 202 95 / 0.18);
+  --color-den-accent: #ff4a30;
+  --color-den-accent-soft: #ff7a5c;
+  color: var(--color-den-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .meter,
+  .meter[data-playing="true"],
+  [data-playing="true"] .columnLit {
+    animation: none;
+  }
+}

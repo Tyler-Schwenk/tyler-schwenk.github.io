@@ -19,8 +19,10 @@ import { useChatNickname, useDjChat } from "@/components/opium-den/useDjChat";
 import { useNow } from "@/lib/useNow";
 import { useRoomLook } from "@/components/opium-den/useRoomLook";
 import { usePoll } from "@/lib/usePoll";
+import { formatDuration } from "@/app/admin/format";
 import { useCoverPlayerBar, useDenPlayer, useDenRoom, useOpenRoom, type DenRoom } from "./DenPlayerProvider";
 import EqBars from "./EqBars";
+import styles from "./hifi.module.css";
 import LiveChat from "./LiveChat";
 import LiveRoomList from "./LiveRoomList";
 import LiveStatus from "./LiveStatus";
@@ -28,6 +30,7 @@ import LiveTrace, { LiveRoomStage, type LiveSeek } from "./LiveTrace";
 import MinimizeButton from "./MinimizeButton";
 import RoomEntry from "./RoomEntry";
 import RoomPeople, { useLiveBubbles } from "./RoomPeople";
+import SegmentText from "./SegmentText";
 import SetArt from "./SetArt";
 import { CastButton, GoLiveButton, PlayerNotice, VolumeControl } from "./PlayerControls";
 import { PauseIcon, PlayIcon, SpinnerIcon } from "./playerIcons";
@@ -39,7 +42,7 @@ const STAGE_TICK_MS = 1000;
 const MS_PER_S = 1000;
 
 /**
- * the round signal-red play button for a room's stream.
+ * the play button for a room's stream, just its icon on phones.
  *
  * @param {object} props
  * @param {AudioPlayer} props.player - the site's shared player.
@@ -56,9 +59,10 @@ function StreamButton({ player, room, stream }: { player: AudioPlayer; room: Den
       type="button"
       onClick={() => (playing ? player.pause() : room.listenLive(stream))}
       aria-label={playing ? "Pause the live stream" : "Play the live stream"}
-      className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-den-accent text-white transition hover:scale-105 hover:brightness-110 active:scale-95 sm:h-14 sm:w-14"
+      className={`${styles.tag} ${styles.tagRed} shrink-0`}
     >
-      {loading ? <SpinnerIcon className="h-6 w-6" /> : playing ? <PauseIcon className="h-6 w-6" /> : <PlayIcon className="h-6 w-6" />}
+      {loading ? <SpinnerIcon className="h-4 w-4" /> : playing ? <PauseIcon className="h-4 w-4" /> : <PlayIcon className="h-4 w-4" />}
+      <span className="hidden sm:inline">{playing ? "Pause" : "Listen"}</span>
     </button>
   );
 }
@@ -152,20 +156,21 @@ export default function LiveRoom() {
         {liveLoaded && <MinimizeButton fallbackPath={LIVE_SECTION_PATH} />}
       </div>
 
-      <header
-        className={`flex shrink-0 items-center gap-3 border bg-den-raised p-3 sm:gap-4 sm:p-4 ${
-          live ? "border-den-ink shadow-[inset_3px_0_0_var(--color-den-accent)]" : "border-den-line"
-        }`}
-      >
+      <header className="flex shrink-0 items-center gap-3 pb-1 sm:gap-5">
         <div className="relative shrink-0">
           <SetArt src={djLiveThumbUrl(stream)} dim={!live} className="h-12 w-12 sm:h-14 sm:w-14" />
           {streaming && <EqBars active={!player.loading} className="absolute bottom-1 right-1 h-2.5 w-2.5 text-den-accent" />}
         </div>
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-xl font-extrabold tracking-[-0.04em] sm:text-3xl">{roomName === null && others.length > 1 ? "Live rooms" : "Live room"}</h1>
+          <h1 className={`${styles.heading} truncate text-lg sm:text-2xl`}>{roomName === null && others.length > 1 ? "Live rooms" : "Live room"}</h1>
           <LiveStatus streams={roomName === null ? others : stream ? [stream] : []} className="mt-1 text-[11px]" />
           {error && !status && <p className="mt-0.5 font-den-mono text-[11px] text-den-muted">{error}</p>}
         </div>
+        {startMs !== null && (
+          <span className="hidden sm:block">
+            <SegmentText text={formatDuration((nowMs - startMs) / MS_PER_S)} className="h-10" />
+          </span>
+        )}
         {live && liveLoaded && player.rewound && <GoLiveButton player={player} />}
         {live && liveLoaded && <CastButton player={player} className="p-1" />}
         {live && liveLoaded && <VolumeControl player={player} className="hidden md:flex" />}
@@ -190,7 +195,7 @@ export default function LiveRoom() {
         <>
           {others.length > 0 && <LiveRoomList title="Also live" streams={others} className="mt-3 shrink-0 sm:mt-4" />}
           {live && startMs !== null && seek && (
-            <div className="mt-3 shrink-0 border border-den-ink sm:mt-4">
+            <div className="mt-3 shrink-0 sm:mt-4">
               <LiveRoomStage room={roomName} startMs={startMs} nowMs={nowMs} seek={seek}>
                 {room.people && <RoomPeople people={room.people} bubbles={bubbles} nickname={nickname} />}
               </LiveRoomStage>
@@ -217,7 +222,7 @@ export default function LiveRoom() {
 function NoRoomPicked({ streams }: { streams: DjLiveStream[] }) {
   if (streams.length > 0) return <LiveRoomList title="Pick a room" streams={streams} className="mt-3 sm:mt-4" />;
   return (
-    <div className="mt-3 border border-den-ink sm:mt-4">
+    <div className="mt-3 sm:mt-4">
       <LiveTrace room={null} startMs={null} nowMs={0} />
     </div>
   );

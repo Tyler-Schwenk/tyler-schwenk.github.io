@@ -4,16 +4,17 @@ import Link from "next/link";
 import { formatDuration } from "@/app/admin/format";
 import { djLiveStartedMs, djLiveThumbUrl, LIVE_ROOM_PATH, liveRoomPath, type DjLiveStream } from "@/app/opium-den/djApi";
 import { useNow } from "@/lib/useNow";
+import DisplaySection from "./DisplaySection";
 import DjLinks from "./DjLinks";
 import LiveTrace, { LIVE_PEN_AT } from "./LiveTrace";
+import styles from "./hifi.module.css";
+import SegmentText from "./SegmentText";
 import SetArt from "./SetArt";
 import { PauseIcon, PlayIcon, SpinnerIcon } from "./playerIcons";
 
 const CLOCK_TICK_MS = 1000;
 const MS_PER_S = 1000;
 const PERCENT = 100;
-// the pill buttons in the monitor's header
-const PILL_CLASS = "inline-flex items-center justify-center gap-1.5 rounded-full border px-4 py-2 text-sm font-medium transition";
 
 /**
  * a moment as a short clock time, like "8:04 PM".
@@ -85,10 +86,19 @@ export default function LiveHero({
   const cover = djLiveThumbUrl(stream);
 
   return (
-    <section className="border border-den-ink bg-den-raised">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-den-line px-3 py-3 sm:px-4">
+    <DisplaySection
+      name="Tuner"
+      action={
+        !live && (
+          <Link href={LIVE_ROOM_PATH} className={styles.tag}>
+            The room &rarr;
+          </Link>
+        )
+      }
+    >
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
         <div className="flex min-w-0 items-center gap-3">
-          {live && cover && <SetArt src={cover} className="h-9 w-9" />}
+          {live && cover && <SetArt src={cover} className="h-12 w-12" />}
           <p className="flex flex-wrap items-center gap-x-4 gap-y-1 font-den-mono text-[11px] uppercase">
             {stream ? (
               <>
@@ -102,11 +112,6 @@ export default function LiveHero({
                   </span>
                 )}
                 {startMs !== null && <span>started {clockTime(startMs)}</span>}
-                {startMs !== null && (
-                  <span>
-                    elapsed <b className="font-medium">{formatDuration((nowMs - startMs) / MS_PER_S)}</b>
-                  </span>
-                )}
                 {stream.listeners > 0 && <span>{stream.listeners} listening</span>}
               </>
             ) : (
@@ -121,36 +126,30 @@ export default function LiveHero({
           </p>
         </div>
 
-        <div className="flex w-full gap-2 sm:w-auto">
-          {stream ? (
-            <>
-              <button
-                type="button"
-                onClick={onToggle}
-                aria-label={playing ? "Pause the live stream" : "Play the live stream"}
-                className={`${PILL_CLASS} flex-1 border-den-accent bg-den-accent text-white hover:brightness-110 active:scale-95 sm:flex-none`}
-              >
-                {loading ? <SpinnerIcon className="h-4 w-4" /> : playing ? <PauseIcon className="h-4 w-4" /> : <PlayIcon className="h-4 w-4" />}
-                {playing ? "Pause" : "Listen"}
-              </button>
-              <Link
-                href={liveRoomPath(stream.room)}
-                className={`${PILL_CLASS} flex-1 border-den-ink bg-den-ink text-den-bg hover:bg-den-ink/85 sm:flex-none`}
-              >
-                Enter the room &rarr;
-              </Link>
-            </>
-          ) : (
-            <Link href={LIVE_ROOM_PATH} className={`${PILL_CLASS} flex-1 border-den-ink hover:bg-den-ink hover:text-den-bg sm:flex-none`}>
-              The room &rarr;
-            </Link>
-          )}
-        </div>
+        {startMs !== null && (
+          <SegmentText text={formatDuration((nowMs - startMs) / MS_PER_S)} className="h-10 sm:h-12" />
+        )}
         {error && <p className="w-full font-den-mono text-[11px] text-den-muted">{error}</p>}
       </div>
 
       <LiveTrace room={stream?.room ?? null} startMs={startMs} nowMs={nowMs} />
       {live && startMs !== null && <TimeAxis startMs={startMs} nowMs={nowMs} />}
-    </section>
+      {stream && (
+        <div className="-ml-1.5 mt-5 flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={onToggle}
+            aria-label={playing ? "Pause the live stream" : "Play the live stream"}
+            className={`${styles.tag} ${styles.tagRed} flex-1 sm:flex-none`}
+          >
+            {loading ? <SpinnerIcon className="h-4 w-4" /> : playing ? <PauseIcon className="h-4 w-4" /> : <PlayIcon className="h-4 w-4" />}
+            {playing ? "Pause" : "Listen"}
+          </button>
+          <Link href={liveRoomPath(stream.room)} className={`${styles.tag} flex-1 sm:flex-none`}>
+            Enter the room &rarr;
+          </Link>
+        </div>
+      )}
+    </DisplaySection>
   );
 }

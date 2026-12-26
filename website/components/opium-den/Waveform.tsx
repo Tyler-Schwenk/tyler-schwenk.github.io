@@ -139,7 +139,7 @@ export function WaveBars({
       viewBox={`0 0 ${bars.length} ${PERCENT}`}
       preserveAspectRatio="none"
       aria-hidden="true"
-      className={className}
+      className={`den-wave ${className}`}
       style={style}
     >
       {bars.map((peak, i) => {

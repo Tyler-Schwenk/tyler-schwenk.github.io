@@ -1,17 +1,17 @@
 "use client";
 
-import type { ReactNode } from "react";
 import { djLiveTrackId, djSetTrack, type DjLiveStream } from "@/app/opium-den/djApi";
 import { useDjSetTraces } from "@/components/opium-den/useDjSetTraces";
 import { useDjStream } from "@/components/opium-den/useDjStream";
 import AlertSignup from "./AlertSignup";
 import { useDenPlayer, useDenRoom } from "./DenPlayerProvider";
+import DisplayHero from "./DisplayHero";
 import GuestDjsSection from "./GuestDjsSection";
 import LiveHero from "./LiveHero";
 import SetList from "./SetList";
 
 /**
- * the live section's booth: the page's intro, a live monitor for each dj on air (each the
+ * the live section's booth: the page's title and meters, a live monitor for each dj on air (each the
  * way into their own live room; one off-air monitor when nobody's on), the djs (each
  * linking to their page, with the way in for new ones), then every past set with the
  * section's stats, filterable by dj. off air the monitor itself
@@ -21,11 +21,9 @@ import SetList from "./SetList";
  * in the live room can listen live, so listen takes you there first if you're not in. see
  * website/docs/OPIUM_DEN.md.
  *
- * @param {object} props
- * @param {ReactNode} props.intro - the page's title and blurb, rendered on the server.
  * @returns {JSX.Element} the booth.
  */
-export default function DjBooth({ intro }: { intro: ReactNode }) {
+export default function DjBooth() {
   const { status, sets, error } = useDjStream();
   const traces = useDjSetTraces(sets);
   const player = useDenPlayer();
@@ -37,13 +35,13 @@ export default function DjBooth({ intro }: { intro: ReactNode }) {
 
   return (
     <>
-      <div className="mb-9 mt-10 sm:mt-12">{intro}</div>
+      <DisplayHero live={streams.length > 0} playing={player.playing} />
 
-      {streams.length === 0 ? (
-        <LiveHero stream={null} error={statusError} playing={false} loading={false} onToggle={() => undefined} />
-      ) : (
-        <div className="space-y-3">
-          {streams.map((stream) => (
+      <div id="live" className="scroll-mt-8">
+        {streams.length === 0 ? (
+          <LiveHero stream={null} error={statusError} playing={false} loading={false} onToggle={() => undefined} />
+        ) : (
+          streams.map((stream) => (
             <LiveHero
               key={stream.room}
               stream={stream}
@@ -52,10 +50,10 @@ export default function DjBooth({ intro }: { intro: ReactNode }) {
               loading={isCurrent(stream) && player.loading}
               onToggle={() => (isCurrent(stream) && player.playing ? player.pause() : room.listenLive(stream))}
             />
-          ))}
-        </div>
-      )}
-      {streams.length > 0 && <AlertSignup djId={streams[0].dj?.id ?? null} className="mt-3" />}
+          ))
+        )}
+      </div>
+      {streams.length > 0 && <AlertSignup djId={streams[0].dj?.id ?? null} className="mt-4" />}
 
       <GuestDjsSection />
 

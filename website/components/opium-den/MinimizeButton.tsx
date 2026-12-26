@@ -1,6 +1,7 @@
 "use client";
 
 import { useMinimizePlayer } from "./DenPlayerProvider";
+import styles from "./hifi.module.css";
 import { ChevronIcon } from "./playerIcons";
 
 /**
@@ -21,7 +22,7 @@ export default function MinimizeButton({ fallbackPath, className = "" }: { fallb
       onClick={minimize}
       aria-label="Minimize the player"
       title="Minimize"
-      className={`inline-flex items-center gap-1.5 rounded-full border border-den-ink px-3 py-1.5 font-den-mono text-[11px] uppercase transition-colors hover:bg-den-ink hover:text-den-bg ${className}`}
+      className={`${styles.tag} ${className}`}
     >
       <ChevronIcon direction="down" className="h-3.5 w-3.5" />
       Minimize

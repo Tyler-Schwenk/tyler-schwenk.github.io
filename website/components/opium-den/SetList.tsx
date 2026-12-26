@@ -7,6 +7,9 @@ import { djSetPagePath, djSetThumbUrl, djSetTitle, djSetTrackId, djsOn, isDjOn, 
 import type { DjSetTrace } from "@/components/opium-den/useDjSetTraces";
 import DjLinks from "./DjLinks";
 import EqBars from "./EqBars";
+import DisplaySection from "./DisplaySection";
+import styles from "./hifi.module.css";
+import SegmentText from "./SegmentText";
 import SetArt from "./SetArt";
 import SetTrace from "./SetTrace";
 import { PauseIcon, PlayIcon, SpinnerIcon } from "./playerIcons";
@@ -17,7 +20,7 @@ const META_COLUMN = "md:grid-cols-[20rem_minmax(0,1fr)]";
 // the longest set's share of its row, leaving room for its length label past its end.
 // narrower on phones, where the label takes a bigger share
 const TRACE_SCALE = "[--den-trace-scale:78%] md:[--den-trace-scale:88%]";
-// past about this many characters (or with a line break) a description won't fit its two lines, so it gets a "more"
+// past about this many characters (or with a line break) a description won't fit its three lines, so it gets a "more"
 const DESCRIPTION_CLAMP_CHARS = 110;
 const S_PER_H = 3600;
 
@@ -59,11 +62,9 @@ function FilterPill({ active, onClick, label, count }: { active: boolean; onClic
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`rounded-full border px-3 py-1.5 font-den-mono text-[11px] uppercase transition-colors ${
-        active ? "border-den-ink bg-den-ink text-den-bg" : "border-den-line text-den-muted hover:border-den-ink hover:text-den-ink"
-      }`}
+      className={styles.tag}
     >
-      {label} <span className={active ? "text-den-bg/60" : "text-den-faint"}>{count}</span>
+      {label} <span className="opacity-60">{count}</span>
     </button>
   );
 }
@@ -118,11 +119,13 @@ function Stats({ sets, traces }: { sets: DjSet[]; traces: Record<number, DjSetTr
     ["chat msgs", messages],
   ];
   return (
-    <dl className="grid max-w-md grid-cols-3 border-l border-t border-den-line border-t-den-ink">
+    <dl className="grid max-w-md grid-cols-3">
       {cells.map(([label, value]) => (
-        <div key={label} className="border-b border-r border-den-line px-3.5 py-3">
-          <dd className="text-3xl font-semibold leading-none tracking-[-0.04em] tabular-nums">{value ?? "–"}</dd>
-          <dt className="mt-1.5 font-den-mono text-[11px] uppercase text-den-muted">{label}</dt>
+        <div key={label} className="pr-3">
+          <dd>
+            <SegmentText text={String(value ?? "-")} className="h-10" />
+          </dd>
+          <dt className="mt-3 font-den-mono text-[11px] uppercase text-den-muted">{label}</dt>
         </div>
       ))}
     </dl>
@@ -251,7 +254,7 @@ function SetRow({
         <div className="min-w-0">
           <Link
             href={djSetPagePath(set.id)}
-            className={`block text-[1.1875rem] font-semibold leading-tight tracking-tight transition-colors ${
+            className={`block font-den-mono !text-2xl !leading-none transition-colors ${
               current ? "text-den-accent-soft" : "hover:text-den-accent-soft"
             }`}
           >
@@ -267,7 +270,7 @@ function SetRow({
           </p>
           {set.description && (
             <>
-              <p className={`mt-1.5 text-[13px] leading-snug text-den-muted ${open ? "whitespace-pre-line" : "line-clamp-2"}`}>
+              <p className={`mt-1.5 font-den-mono text-den-muted ${open ? "whitespace-pre-line" : "line-clamp-3"}`}>
                 {set.description}
               </p>
               {clipped && (
@@ -351,14 +354,13 @@ export default function SetList({
   const shown = selected === null ? sets : sets.filter((set) => isDjOn(set, selected));
 
   return (
-    <section className={`mt-20 ${TRACE_SCALE}`}>
-      <h2 className="text-[2.5rem] font-extrabold leading-none tracking-[-0.045em] sm:text-[2.75rem]">{heading}</h2>
+    <DisplaySection id="sets" name={heading} className={`${styles.amber} ${TRACE_SCALE}`}>
       {options.length > 1 && (
-        <div className="mt-5">
+        <div className="-ml-1.5 mb-7">
           <DjFilter options={options} total={sets.length} selected={selected} onSelect={setPicked} />
         </div>
       )}
-      <div className="mt-5">
+      <div>
         <Stats sets={shown} traces={traces} />
       </div>
       {/* the ruler lines up over the traces, past the meta column */}
@@ -392,6 +394,6 @@ export default function SetList({
           })}
         </ol>
       )}
-    </section>
+    </DisplaySection>
   );
 }

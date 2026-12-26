@@ -6,6 +6,8 @@ import { fetchDjChat, fetchDjLiveTrace, type DjChatMessage, type DjLiveTrace } f
 import { useRoomPoll } from "@/components/opium-den/useRoomPoll";
 import { useScrub } from "@/lib/useScrub";
 import AlertSignup from "./AlertSignup";
+import styles from "./hifi.module.css";
+import SegmentText from "./SegmentText";
 import { RangeOverlay } from "./SliderBar";
 import { BAR_PITCH_PX, resamplePeaks, useElementWidth, useHoverFraction, WaveBars } from "./Waveform";
 
@@ -123,7 +125,7 @@ function Flag({ placed, lane, phone }: { placed: PlacedMessage; lane: string; ph
       style={{ left: `${left * PERCENT}%` }}
     >
       <span className="block bg-den-raised font-den-mono text-[10px] uppercase text-den-muted">{placed.message.nickname}</span>
-      <span className="block bg-den-raised text-[13px] leading-tight text-den-ink">{placed.message.content}</span>
+      <span className="block bg-den-raised font-den-mono text-den-ink">{placed.message.content}</span>
     </div>
   );
 }
@@ -230,7 +232,7 @@ function TracingPaper({
         <Flag key={flag.message.id} placed={flag} lane={FLAG_LANES[i]} phone={i < FLAG_PHONE_COUNT} />
       ))}
       {seek && <TraceSeek seek={seek} elapsedS={elapsedS} />}
-      <span className="absolute inset-y-0 w-px bg-den-accent" style={{ left: `${PEN_AT * PERCENT}%` }} aria-hidden="true">
+      <span className="den-pen absolute inset-y-0 w-px bg-den-accent" style={{ left: `${PEN_AT * PERCENT}%` }} aria-hidden="true">
         <span
           className={`absolute left-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-den-accent ring-[5px] ring-den-accent/20 ${midline}`}
         />
@@ -258,12 +260,16 @@ export default function LiveTrace({ room, startMs, nowMs }: { room: string | nul
   if (room !== null && startMs !== null) return <TracingPaper room={room} startMs={startMs} nowMs={nowMs} />;
   return (
     // grows rather than clips when the signup opens into its form
-    <div className="den-grid flex min-h-52 flex-col items-center justify-center px-4 py-8 text-center sm:min-h-60">
-      <p className="text-3xl font-extrabold tracking-[-0.04em] sm:text-4xl">Off air right now.</p>
-      <p className="mt-2 max-w-md text-balance text-sm text-den-muted">
+    <div className="relative overflow-hidden px-4 pb-10 pt-0 text-center">
+      <div className={`${styles.dial} -mx-4`} aria-hidden="true" />
+      <span className="den-pen absolute inset-y-0 left-[16%] hidden sm:block" aria-hidden="true" />
+      <p className="mt-2 flex justify-center">
+        <SegmentText text="Off air" className="h-12 sm:h-16" />
+      </p>
+      <p className="mt-5 text-balance font-den-mono text-den-muted">
         Leave your email and you&apos;ll hear the moment the decks are on.
       </p>
-      <div className="mt-5 flex w-full max-w-md justify-center text-left">
+      <div className="mx-auto mt-5 flex w-full max-w-md justify-center text-left">
         <AlertSignup prominent className="w-full sm:w-auto" />
       </div>
     </div>

@@ -190,7 +190,7 @@ function Person({
           <p
             key={bubble.id}
             style={{ marginBottom: liftPx + BUBBLE_GAP_PX }}
-            className={`den-pop absolute bottom-full w-max max-w-[9rem] rounded-2xl border border-den-ink bg-den-bg px-2.5 py-1 text-[12px] leading-snug text-den-ink shadow-[2px_2px_0_var(--color-den-ink)] sm:max-w-[12rem] sm:text-[13px] ${bubbleSide}`}
+            className={`den-pop absolute bottom-full w-max max-w-[9rem] border border-den-ink bg-den-bg px-2.5 py-1 font-den-mono text-den-ink shadow-[0_0_10px_var(--color-den-line)] sm:max-w-[12rem] ${bubbleSide}`}
           >
             <span className="line-clamp-3 break-words">{bubble.content}</span>
             <span

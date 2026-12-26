@@ -8,11 +8,8 @@ import type { DjChat } from "@/components/opium-den/useDjChat";
 import { useStickToBottom } from "@/lib/useStickToBottom";
 import AlertSignup from "./AlertSignup";
 import ChatLine from "./ChatLine";
+import styles from "./hifi.module.css";
 import { BellIcon, SendIcon } from "./playerIcons";
-
-// 16px text on phones: ios zooms the whole page into any input smaller than that
-const MESSAGE_INPUT_CLASS =
-  "min-w-0 flex-1 rounded-full border border-den-ink bg-den-bg px-4 py-2 text-base text-den-ink placeholder:text-den-faint focus:border-den-accent focus:outline-none sm:text-sm";
 
 /**
  * when a message was sent, in the reader's local time.
@@ -79,13 +76,13 @@ function Composer({
           placeholder="say something"
           maxLength={DJ_CHAT_MESSAGE_MAX_LENGTH}
           aria-label="Chat message"
-          className={MESSAGE_INPUT_CLASS}
+          className={`${styles.field} flex-1 px-3 py-2`}
         />
         <button
           type="submit"
           disabled={!draft.trim() || sending}
           aria-label="Send"
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-den-accent text-white transition hover:brightness-110 disabled:opacity-40"
+          className={`${styles.tag} ${styles.tagRed} shrink-0`}
         >
           <SendIcon className="h-4 w-4" />
         </button>
@@ -136,9 +133,11 @@ export default function LiveChat({
   const empty = messages !== null && messages.length === 0;
 
   return (
-    <section className="flex h-full min-h-0 flex-col border border-den-ink bg-den-raised">
-      <header className="flex items-center justify-between border-b border-den-line px-4 py-2.5 font-den-mono text-[11px] uppercase">
-        <h2 className="font-medium">Chat</h2>
+    <section className="flex h-full min-h-0 flex-col">
+      <header className="flex items-center gap-4 font-den-mono text-[11px] uppercase">
+        <div className={styles.bracket}>
+          <h2 className={styles.label}>Chat</h2>
+        </div>
         {live ? (
           <button
             type="button"
@@ -154,7 +153,7 @@ export default function LiveChat({
         )}
       </header>
       {live && alertsOpen && (
-        <div className="border-b border-den-line p-3">
+        <div className="px-1 py-3">
           <AlertSignup startOpen djId={djId} />
         </div>
       )}
@@ -164,7 +163,7 @@ export default function LiveChat({
         onScroll={onListScroll}
         aria-live="polite"
         aria-label="Chat messages"
-        className="min-h-0 flex-1 space-y-1.5 overflow-y-auto overscroll-contain px-4 py-3"
+        className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain px-1 py-3"
       >
         {messages?.map((message) => (
           <ChatLine key={message.id} message={message} own={message.nickname === nickname} hint={sentAt(message.created_at)} />
@@ -183,7 +182,7 @@ export default function LiveChat({
       </ol>
 
       {/* off air there's nothing to type into, so the box's spot offers an email for next time */}
-      <div className="border-t border-den-line p-3">
+      <div className="px-1 pt-3">
         {live ? (
           <Composer nickname={nickname} onChangeIdentity={onChangeIdentity} onSend={send} />
         ) : (

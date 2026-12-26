@@ -578,6 +578,68 @@ body:has(.den-page) {
   --color-den-accent-soft: #ee6b6f;
 }
 
+/*
+ * the live section (/opium-den/live): an 80s hi-fi's fluorescent display. the den's colours
+ * become green on black glass, with orange-red for anything playing or live. the meters and
+ * labels are components/opium-den/hifi.module.css. while you're there the player bar matches.
+ */
+.den-hifi,
+body:has(.den-hifi) .den-invert {
+  --color-den-bg: #030605;
+  --color-den-raised: #04100b;
+  --color-den-ink: #86ffce;
+  --color-den-muted: #56bd8c;
+  --color-den-faint: #3f8f6a;
+  --color-den-line: rgb(116 255 187 / 0.17);
+  --color-den-accent: #ff5a3a;
+  --color-den-accent-soft: #ff8a68;
+  /* the vcr font, loaded for the gallery */
+  --font-neo-mono: var(--font-gallery-text);
+  color-scheme: dark;
+}
+
+.den-hifi,
+body:has(.den-hifi) .den-font {
+  font-family: var(--font-inter), system-ui, sans-serif;
+}
+
+html:has(.den-hifi),
+body:has(.den-hifi) {
+  background: #030605;
+}
+
+/* vt323 runs small: at 16px it's as wide as the den's mono at 11 */
+.den-hifi .font-den-mono,
+body:has(.den-hifi) .den-invert .font-den-mono {
+  font-size: 1rem;
+  line-height: 1.15;
+}
+
+.den-hifi :is(h1, h2) {
+  font-family: var(--font-den-dot), monospace;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  text-shadow: 0 0 14px color-mix(in srgb, currentColor 50%, transparent);
+}
+
+/* phosphor bleeds a little */
+.den-hifi {
+  text-shadow: 0 0 8px color-mix(in srgb, currentColor 45%, transparent);
+}
+
+/* where the live trace is up to: a tuner dial's lit needle */
+.den-hifi .den-pen {
+  width: 5px;
+  margin-left: -2px;
+  background: linear-gradient(90deg, #ff5a1f, #ffc48a 50%, #ff5a1f);
+  box-shadow: 0 0 14px 2px rgb(255 90 31 / 0.75);
+}
+
+/* waveforms cut into segments, like a level meter */
+.den-hifi .den-wave {
+  mask-image: repeating-linear-gradient(#000 0 3px, transparent 3px 4px);
+}
+
 /* the live monitor's on air dot: a hard blink, like a recorder's lamp */
 @keyframes den-rec-blink {
   50% { opacity: 0.2; }

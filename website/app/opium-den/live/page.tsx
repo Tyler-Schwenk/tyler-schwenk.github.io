@@ -23,7 +23,7 @@ export default function LiveSectionPage() {
   return (
     <main>
       <div className="mx-auto w-full max-w-6xl px-4 pb-16 pt-24 sm:px-8 sm:pt-28">
-        <div className="flex justify-between border-b border-den-ink pb-2.5 font-den-mono text-[11px] uppercase">
+        <div className="flex justify-between pb-4 font-den-mono text-[11px] uppercase">
           <Link href="/opium-den" className="transition-colors hover:text-den-accent-soft">
             &larr; Opium Den
           </Link>
@@ -33,23 +33,9 @@ export default function LiveSectionPage() {
           </div>
         </div>
 
-        <DjBooth
-          intro={
-            <>
-              <h1 className="text-[3.25rem] font-extrabold leading-[0.88] tracking-[-0.055em] sm:text-7xl lg:text-[6.5rem]">
-                Live from
-                <br />
-                the den<span className="text-den-accent">.</span>
-              </h1>
-              <p className="mt-5 max-w-xl text-base leading-relaxed text-den-muted sm:text-[17px]">
-                Whenever one of us is on the decks, in the den or wherever we&apos;re playing, it streams here live, with
-                a chat to hang out in. Every session gets recorded, so they&apos;re all below to listen back to.
-              </p>
-            </>
-          }
-        />
+        <DjBooth />
 
-        <footer className="mt-16 border-t border-den-ink pt-4">
+        <footer className="mt-12">
           <Link href="/opium-den" className="font-den-mono text-[11px] uppercase text-den-muted transition-colors hover:text-den-accent-soft">
             Back to the den
           </Link>

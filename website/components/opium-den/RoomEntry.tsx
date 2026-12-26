@@ -10,13 +10,14 @@ import {
 } from "@/app/opium-den/djApi";
 import { chatOwnerKey } from "@/components/opium-den/useDjChat";
 import { useRoomPoll } from "@/components/opium-den/useRoomPoll";
+import styles from "./hifi.module.css";
 import RoomAvatar from "./RoomAvatar";
 import { characterFor, ROOM_CHARACTER_COUNT } from "./roomCharacters";
 
 // quick enough that a character someone else just took greys out while you're choosing
 const ROOM_POLL_INTERVAL_MS = 5000;
 const TILE_CLASS =
-  "flex h-24 flex-col items-center justify-end gap-1 border bg-den-bg px-1 pb-1.5 pt-2 transition disabled:cursor-not-allowed disabled:opacity-35 sm:h-28";
+  "flex h-28 flex-col items-center justify-end gap-1 px-1 pb-1.5 pt-2 transition disabled:cursor-not-allowed disabled:opacity-35";
 const ALL_CHARACTERS = Array.from({ length: ROOM_CHARACTER_COUNT }, (_, avatar) => avatar);
 
 /**
@@ -70,10 +71,10 @@ function LookTile({
       disabled={takenBy !== null}
       aria-pressed={selected}
       title={takenBy ? `${label}: ${takenBy} is it` : label}
-      className={`${TILE_CLASS} ${selected ? "border-den-accent ring-2 ring-den-accent" : "border-den-line hover:border-den-ink"}`}
+      className={`${TILE_CLASS} ${styles.look}`}
     >
       <RoomAvatar avatar={avatar} photoId={photoId} still={!selected} className={photoId === null ? "h-12 sm:h-14" : "h-12 w-12 sm:h-14 sm:w-14"} />
-      <span className="line-clamp-2 w-full text-center font-den-mono text-[10px] uppercase leading-tight text-den-muted">
+      <span className={`line-clamp-2 w-full text-center font-den-mono text-[10px] uppercase leading-tight ${selected ? "text-den-ink" : "text-den-muted"}`}>
         {takenBy ? "taken" : label}
       </span>
     </button>
@@ -91,8 +92,8 @@ function LookTile({
  */
 function UploadTile({ uploading, onFile }: { uploading: boolean; onFile: (event: ChangeEvent<HTMLInputElement>) => void }) {
   return (
-    <label className={`${TILE_CLASS} cursor-pointer border-dashed border-den-ink hover:bg-den-raised`}>
-      <span className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-dashed border-den-ink text-xl sm:h-14 sm:w-14">
+    <label className={`${TILE_CLASS} ${styles.look} relative cursor-pointer`}>
+      <span className="flex h-12 w-12 items-center justify-center border-2 border-dashed border-den-muted font-den-mono !text-3xl sm:h-14 sm:w-14">
         +
       </span>
       <span className="font-den-mono text-[10px] uppercase leading-tight text-den-muted">{uploading ? "uploading..." : "your own"}</span>
@@ -170,12 +171,12 @@ export default function RoomEntry({
   };
 
   return (
-    <form onSubmit={submit} className="den-grid mt-3 min-h-0 flex-1 overflow-y-auto border border-den-ink px-4 py-6 sm:mt-4 sm:py-8">
+    <form onSubmit={submit} className="relative mt-3 min-h-0 flex-1 overflow-y-auto border-t-2 border-den-line px-1 py-6 sm:mt-4 sm:py-8">
       <div className="mx-auto w-full max-w-xl">
-        <label htmlFor="den-room-name" className="block text-3xl font-extrabold tracking-[-0.04em] sm:text-4xl">
+        <label htmlFor="den-room-name" className={`${styles.heading} block text-xl sm:text-3xl`}>
           Who&apos;s coming in?
         </label>
-        <p className="mt-2 text-balance text-sm text-den-muted">
+        <p className="mt-3 text-balance font-den-mono text-den-muted">
           Pick a name and who you&apos;ll be on the stage. Your name goes over your head and next to everything you say in the chat.
         </p>
         <input
@@ -186,12 +187,11 @@ export default function RoomEntry({
           placeholder="your name"
           autoComplete="nickname"
           maxLength={DJ_CHAT_NICKNAME_MAX_LENGTH}
-          // 16px on phones: ios zooms the page into anything smaller
-          className="mt-4 w-full rounded-full border border-den-ink bg-den-bg px-4 py-2 text-base text-den-ink placeholder:text-den-faint focus:border-den-accent focus:outline-none sm:text-sm"
+          className={`${styles.field} mt-5 w-full px-4 py-2.5`}
         />
 
-        <fieldset className="mt-5">
-          <legend className="font-den-mono text-[11px] uppercase">Who you&apos;ll be</legend>
+        <fieldset className="mt-7">
+          <legend className={styles.label}>Who you&apos;ll be</legend>
           <div className="mt-2 grid grid-cols-4 gap-2 sm:grid-cols-7">
             {ALL_CHARACTERS.map((avatar) => (
               <LookTile
@@ -225,7 +225,7 @@ export default function RoomEntry({
           <button
             type="submit"
             disabled={!name.trim() || !picked || uploading}
-            className="rounded-full bg-den-ink px-6 py-2.5 text-sm font-semibold text-den-bg transition hover:bg-den-accent disabled:opacity-40"
+            className={styles.tag}
           >
             {onCancel ? "Save" : "Come in →"}
           </button>
