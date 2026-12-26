@@ -255,6 +255,13 @@ export default function Waveform({
           className={`absolute inset-0 h-full w-full ${loading ? "animate-pulse" : ""}`}
         />
 
+        {scrub.value > 0 && (
+          <span
+            className="den-pen pointer-events-none absolute inset-y-0 w-px bg-den-accent"
+            style={{ left: `${playedFraction * PERCENT}%` }}
+            aria-hidden="true"
+          />
+        )}
         {hoverFraction !== null && (
           <div
             className="pointer-events-none absolute inset-y-0 w-px bg-den-accent"

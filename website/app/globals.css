@@ -627,12 +627,25 @@ body:has(.den-hifi) .den-invert .font-den-mono {
   text-shadow: 0 0 8px color-mix(in srgb, currentColor 45%, transparent);
 }
 
-/* where the live trace is up to: a tuner dial's lit needle */
-.den-hifi .den-pen {
+/* where playback (or the live trace) is up to: a tuner dial's lit needle */
+.den-hifi .den-pen,
+.den-hifi .den-needle,
+body:has(.den-hifi) .den-invert .den-needle {
   width: 5px;
-  margin-left: -2px;
   background: linear-gradient(90deg, #ff5a1f, #ffc48a 50%, #ff5a1f);
   box-shadow: 0 0 14px 2px rgb(255 90 31 / 0.75);
+}
+
+.den-hifi .den-pen {
+  margin-left: -2px;
+}
+
+/* the same needle as a seek slider's knob, always lit */
+.den-hifi .den-needle,
+body:has(.den-hifi) .den-invert .den-needle {
+  height: 18px;
+  border-radius: 0;
+  opacity: 1;
 }
 
 /* waveforms cut into segments, like a level meter */

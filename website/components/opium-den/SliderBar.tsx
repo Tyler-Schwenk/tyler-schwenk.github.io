@@ -78,6 +78,7 @@ export function RangeOverlay({
  * @param {string} props.label - accessible name, like "seek" or "volume".
  * @param {string} [props.valueText] - spoken value, like "3:12 of 58:40".
  * @param {number} [props.step] - input step.
+ * @param {boolean} [props.needle] - in the live section, its knob is the tuner's needle, always showing.
  * @param {string} [props.className] - layout classes for the wrapper.
  * @returns {JSX.Element} the slider.
  */
@@ -89,6 +90,7 @@ export default function SliderBar({
   label,
   valueText,
   step = 1,
+  needle = false,
   className = "",
 }: {
   value: number;
@@ -98,6 +100,7 @@ export default function SliderBar({
   label: string;
   valueText?: string;
   step?: number;
+  needle?: boolean;
   className?: string;
 }) {
   const fillPct = max > 0 ? Math.min(100, (value / max) * 100) : 0;
@@ -107,7 +110,9 @@ export default function SliderBar({
       <div className="relative h-1 w-full rounded-full bg-den-ink/15 transition-[height] group-hover:h-1.5">
         <div className="absolute inset-y-0 left-0 rounded-full bg-den-accent" style={{ width: `${fillPct}%` }} />
         <div
-          className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-den-ink opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
+          className={`absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-den-ink opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 ${
+            needle ? "den-needle" : ""
+          }`}
           style={{ left: `${fillPct}%` }}
         />
       </div>

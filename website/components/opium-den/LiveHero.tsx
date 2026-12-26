@@ -56,8 +56,8 @@ function TimeAxis({ startMs, nowMs }: { startMs: number; nowMs: number }) {
  * with the set's cover once one's uploaded (or the dj's photo), a red listen button to
  * play it right here and a way into the room. under it, chart paper with the set so far
  * traced out, its sound with the room's chat on it (LiveTrace), and a time axis. off air
- * (one monitor, with no stream) the readout says so, the paper asks people to sign up
- * for live alerts, and there's a link to the live room page.
+ * (one monitor, with no stream) there's no readout: the paper says so and asks people to
+ * sign up for live alerts, and there's a link to the live room page.
  *
  * @param {object} props
  * @param {DjLiveStream | null} props.stream - the live stream, null off air (or before the first answer).
@@ -96,41 +96,30 @@ export default function LiveHero({
         )
       }
     >
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
-        <div className="flex min-w-0 items-center gap-3">
-          {live && cover && <SetArt src={cover} className="h-12 w-12" />}
-          <p className="flex flex-wrap items-center gap-x-4 gap-y-1 font-den-mono text-[11px] uppercase">
-            {stream ? (
-              <>
-                <span className="inline-flex items-center gap-2 font-medium text-den-accent-soft">
-                  <span className="den-rec-blink h-2 w-2 rounded-full bg-den-accent" aria-hidden="true" />
-                  On air
+      {stream && (
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-3">
+            {cover && <SetArt src={cover} className="h-12 w-12" />}
+            <p className="flex flex-wrap items-center gap-x-4 gap-y-1 font-den-mono text-[11px] uppercase">
+              <span className="inline-flex items-center gap-2 font-medium text-den-accent-soft">
+                <span className="den-rec-blink h-2 w-2 rounded-full bg-den-accent" aria-hidden="true" />
+                On air
+              </span>
+              {stream.dj && (
+                <span>
+                  dj <DjLinks credits={stream} className="font-medium" />
                 </span>
-                {stream.dj && (
-                  <span>
-                    dj <DjLinks credits={stream} className="font-medium" />
-                  </span>
-                )}
-                {startMs !== null && <span>started {clockTime(startMs)}</span>}
-                {stream.listeners > 0 && <span>{stream.listeners} listening</span>}
-              </>
-            ) : (
-              <>
-                <span className="inline-flex items-center gap-2 text-den-muted">
-                  <span className="h-2 w-2 rounded-full bg-den-faint" aria-hidden="true" />
-                  Off air
-                </span>
-                <span className="normal-case text-den-muted">streams here whenever i&apos;m practicing on the decks</span>
-              </>
-            )}
-          </p>
+              )}
+              {startMs !== null && <span>started {clockTime(startMs)}</span>}
+              {stream.listeners > 0 && <span>{stream.listeners} listening</span>}
+            </p>
+          </div>
+          {startMs !== null && (
+            <SegmentText text={formatDuration((nowMs - startMs) / MS_PER_S)} className="h-10 sm:h-12" />
+          )}
         </div>
-
-        {startMs !== null && (
-          <SegmentText text={formatDuration((nowMs - startMs) / MS_PER_S)} className="h-10 sm:h-12" />
-        )}
-        {error && <p className="w-full font-den-mono text-[11px] text-den-muted">{error}</p>}
-      </div>
+      )}
+      {error && <p className="mb-4 font-den-mono text-[11px] text-den-muted">{error}</p>}
 
       <LiveTrace room={stream?.room ?? null} startMs={startMs} nowMs={nowMs} />
       {live && startMs !== null && <TimeAxis startMs={startMs} nowMs={nowMs} />}

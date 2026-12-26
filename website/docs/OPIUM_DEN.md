@@ -90,8 +90,10 @@ live, so the same classes work. While you're there the player bar matches. The r
 - `.tag`: the slanted outlines that stand in for buttons, filled on hover or when selected
   (`.tagRed` for playing). `.field` is a text box.
 - `.amber`: recolours a section amber. The past sets use it.
-- `.den-pen`: the glowing orange needle at "now" on a live trace. `.den-wave` cuts waveforms into
-  segments.
+- `.den-pen`: the tuner's glowing orange needle, at "now" on a live trace and wherever playback is
+  on a set's waveform (the list, the set page) or a rewound live trace. `.den-needle` is the same
+  as a seek slider's knob (`SliderBar`'s `needle`) and on the phone player bar's progress line.
+- `.den-wave` cuts waveforms into segments.
 
 ## The den
 
@@ -134,7 +136,7 @@ linking to their page. Top right of its heading, the booth's way in: "Log in / S
 "Your booth" when the browser's logged in as a DJ or the admin.
 
 - **Header**: an "Opium Den" back link, then `DisplayHero`: "Live from the den" under the arc
-  meter, links down to Live, DJs and Sets, and a line on what it is.
+  meter, and links down to Live, DJs and Sets.
 - **Live monitors** (`LiveHero`, one per DJ on air, stacked, from `status.streams`; one
   off-air monitor when nobody is): each the way into its room.
   A header reads out the stream in mono: "On air" with a blinking dot, when it started,
@@ -151,7 +153,7 @@ linking to their page. Top right of its heading, the booth's way in: "Log in / S
   in its own lane (one on phones). The room's chat is polled every 15 s. Both are only
   fetched while live. Without a trace yet (the first seconds of a set, or a Pi that hasn't
   got the endpoint) it's just the baseline. A time axis runs under it: the start, halfway,
-  and "now". Off air the readout says when it streams and there's a link to the room, and
+  and "now". Off air there's no readout, just a link to the room, and
   the paper says "Off air right now." with a big **Get notified when we go live** button (a bell, `BellIcon`, in front)
   (`AlertSignup prominent`) that opens the live alerts signup in place, since that's the
   main thing to do then.

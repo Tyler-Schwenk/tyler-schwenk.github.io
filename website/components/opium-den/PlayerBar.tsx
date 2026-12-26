@@ -75,8 +75,13 @@ export default function PlayerBar({ player }: { player: AudioPlayer }) {
     // .den-invert: ink on black, the den's colours flipped, wherever on the site it shows
     <div className="den-font den-invert fixed inset-x-0 bottom-0 z-[9998] border-t border-den-line bg-den-bg pb-[env(safe-area-inset-bottom)] text-den-ink">
       {/* phone-only progress line along the top edge */}
-      <div className="h-0.5 bg-den-ink/10 md:hidden" aria-hidden="true">
+      <div className="relative h-0.5 bg-den-ink/10 md:hidden" aria-hidden="true">
         <div className="h-full bg-den-accent" style={{ width: `${progressPercent(player, nowMs)}%` }} />
+        {/* only shows in the live section */}
+        <span
+          className="den-needle absolute top-1/2 -translate-x-1/2 -translate-y-1/2 opacity-0"
+          style={{ left: `${progressPercent(player, nowMs)}%` }}
+        />
       </div>
 
       <div className="relative mx-auto flex max-w-6xl items-center gap-3 px-4 py-2.5 md:grid md:grid-cols-[1fr_minmax(0,2fr)_1fr] md:gap-6 md:py-3">

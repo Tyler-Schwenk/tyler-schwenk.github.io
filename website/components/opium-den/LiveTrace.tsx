@@ -149,7 +149,7 @@ function TraceSeek({ seek, elapsedS }: { seek: LiveSeek; elapsedS: number }) {
   return (
     <div className="absolute inset-y-0 left-0" style={{ width: `${PEN_AT * PERCENT}%` }}>
       {playhead !== null && (
-        <span className="pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2 bg-den-accent" style={{ left: `${playhead * PERCENT}%` }} aria-hidden="true" />
+        <span className="den-pen pointer-events-none absolute inset-y-0 w-0.5 bg-den-accent" style={{ left: `${playhead * PERCENT}%` }} aria-hidden="true" />
       )}
       {hover.fraction !== null && (
         <span className="pointer-events-none absolute inset-y-0 w-px bg-den-accent/60" style={{ left: `${hover.fraction * PERCENT}%` }} aria-hidden="true">
@@ -208,6 +208,7 @@ function TracingPaper({
   const flags = stage ? [] : placed.slice(-FLAG_LANES.length).reverse();
   const midline = stage ? MIDLINE_ROOM : MIDLINE_MONITOR;
   const elapsedS = (nowMs - startMs) / MS_PER_S;
+  const rewound = seek !== undefined && seek.positionS !== null;
 
   return (
     <div className={`den-grid relative overflow-hidden ${stage ? "h-48 sm:h-56" : "h-52 sm:h-60"}`}>
@@ -232,7 +233,12 @@ function TracingPaper({
         <Flag key={flag.message.id} placed={flag} lane={FLAG_LANES[i]} phone={i < FLAG_PHONE_COUNT} />
       ))}
       {seek && <TraceSeek seek={seek} elapsedS={elapsedS} />}
-      <span className="den-pen absolute inset-y-0 w-px bg-den-accent" style={{ left: `${PEN_AT * PERCENT}%` }} aria-hidden="true">
+      {/* steps back while you're rewound, so the lit needle is where you are */}
+      <span
+        className={`den-pen absolute inset-y-0 w-px bg-den-accent ${rewound ? "opacity-35" : ""}`}
+        style={{ left: `${PEN_AT * PERCENT}%` }}
+        aria-hidden="true"
+      >
         <span
           className={`absolute left-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-den-accent ring-[5px] ring-den-accent/20 ${midline}`}
         />

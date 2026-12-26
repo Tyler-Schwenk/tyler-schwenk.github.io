@@ -126,10 +126,6 @@ export default function DisplayHero({ live, playing }: { live: boolean; playing:
           </a>
         ))}
       </nav>
-      <p className="mx-auto mt-3 max-w-2xl text-balance text-center font-den-mono text-den-muted">
-        Whenever one of us is on the decks, in the den or wherever we&apos;re playing, it streams here live, with a chat to
-        hang out in. Every session gets recorded, so they&apos;re all below to listen back to.
-      </p>
     </header>
   );
 }

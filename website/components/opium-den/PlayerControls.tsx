@@ -140,6 +140,7 @@ function LiveProgress({ player }: { player: AudioPlayer }) {
         max={edge}
         onChange={scrub.move}
         onRelease={scrub.release}
+        needle
         label="Seek"
         valueText={player.rewound ? `${behind} behind live` : "live"}
         className="flex-1"
@@ -174,6 +175,7 @@ export function PlayerProgress({ player }: { player: AudioPlayer }) {
         max={player.durationS}
         onChange={scrub.move}
         onRelease={scrub.release}
+        needle
         label="Seek"
         valueText={`${elapsed} of ${total}`}
         className="flex-1"
