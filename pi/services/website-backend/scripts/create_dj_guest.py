@@ -300,7 +300,7 @@ def set_admin_dj(handle: str, name: str | None) -> None:
             )
             db.add(dj)
             db.flush()
-            print(f"made the admin's dj profile: {dj.name} at /opium-den/live/dj?name={handle}, streaming to {settings.DJ_STREAM_MOUNT}")
+            print(f"made the admin's dj profile: {dj.name} at opiumden.live/dj?name={handle}, streaming to {settings.DJ_STREAM_MOUNT}")
         elif name is not None:
             dj.name = name
         claimed = claim_unattributed_sets(db, dj)

@@ -2,37 +2,35 @@
 
 ## Overview
 
-The opium den is the music section. Its parts share one layout and look:
+The opium den is the music section. Its front page and library are on
+tyler-schwenk.com; the live section is its own site, opiumden.live (`DEN_SITE.md`):
 
 - `/opium-den`: the den itself. What the project is, links over to the live section and the
   library, and a list of outside radio and sets worth listening to.
 - `/opium-den/library`: our own music library, behind a login. See
   `website/docs/MUSIC_LIBRARY.md`.
-- **The live section**, everything DJ, under `/opium-den/live`:
-  - `/opium-den/live`: the section's front page. A live monitor for each DJ on air (the
+- **The live section**, everything DJ, on `opiumden.live`:
+  - `opiumden.live`: the section's front page. A live monitor for each DJ on air (the
     way into their room, with the live alerts signup), the DJs, and every past set.
-  - `/opium-den/live/room?room=<room>`: a live room, a live stream's full view. The
+  - `opiumden.live/room?room=<room>`: a live room, a live stream's full view. The
     stream, how long it's been on, who's listening, and a chat. Several DJs can be on at
     once, each in their own room (`room` is their mount: `live` for Tyler, their handle for
     anyone else). Without `?room=` it's the only room on air, or a list to pick from.
-  - `/opium-den/live/set?id=<set id>`: a past set's full view, with its waveform and its
+  - `opiumden.live/set?id=<set id>`: a past set's full view, with its waveform and its
     chat replaying as it plays.
-  - `/opium-den/live/alerts`: signing up for an email when we go live (any DJ), and where
+  - `opiumden.live/alerts`: signing up for an email when we go live (any DJ), and where
     those emails' unsubscribe links land.
-  - `/opium-den/live/dj?name=<handle>`: a DJ's page: their photo, bio, links and sets.
-  - `/opium-den/live/booth`: the DJ booth, where DJs log in (Tyler with the admin login).
+  - `opiumden.live/dj?name=<handle>`: a DJ's page: their photo, bio, links and sets.
+  - `opiumden.live/booth`: the DJ booth, where DJs log in (Tyler with the admin login).
     `?join` opens it on making an account, and `/guide` is the setup guide.
-  - `/opium-den/live/guest` (with `/guide` and `/join`) and `/guest-dj` are where the booth
-    used to be. They forward to the booth (`MovedPage`), keeping `?join` and `#step-n`.
-  - `/opium-den/live/admin`: Tyler's DJ admin (sets, alerts, DJs, chat, room
+  - `opiumden.live/admin`: Tyler's DJ admin (sets, alerts, DJs, chat, room
     pictures), on the admin login. The live section's top bar links to it only while the
     browser's signed in as the admin. See `website/docs/ADMIN.md#dj-admin`.
-- `/opium-den/set?id=` is where set pages used to be. It forwards to the same set under
-  `/opium-den/live/set`, since links to it were already shared.
+- The old addresses (`/opium-den/live/*`, `/opium-den/set`, `/guest-dj`) forward to opiumden.live.
 
-`app/opium-den/layout.tsx` wraps them all: the home button and the den's look
-(`.den-page`). The player isn't in it: it's site-wide, in the root layout (see Player
-below). The pages are server components for their metadata; the live monitor, set list, room
+`app/opium-den/layout.tsx` wraps the two on the main site: the home button and the den's look
+(`.den-page`). `den/app/layout.tsx` does the same for opiumden.live. The player's in each site's
+root layout (see Player below). The pages are server components for their metadata; the live monitor, set list, room
 and set replay are the client parts.
 
 ## Look
@@ -73,8 +71,8 @@ mirrored about the middle like a seismograph trace.
 
 ### The live section's look
 
-Everything under `/opium-den/live` is an 80s hi-fi's fluorescent display instead: lit shapes on
-black glass, nothing physical. `app/opium-den/live/layout.tsx` puts `.den-hifi` (`globals.css`)
+Everything on `opiumden.live` is an 80s hi-fi's fluorescent display instead: lit shapes on
+black glass, nothing physical. `den/app/layout.tsx` puts `.den-hifi` (`globals.css`)
 around it, which flips the den's tokens to green on black with orange-red for anything playing or
 live, so the same classes work. While you're there the player bar matches. The rest is in
 `components/opium-den/hifi.module.css`:
@@ -104,7 +102,7 @@ tab's visible). Then the link to the library (`LibraryLink`) and the Listen link
 
 ## Live Section
 
-`/opium-den/live`. When Tyler's practicing on the decks, whatever's playing streams live,
+`opiumden.live`. When Tyler's practicing on the decks, whatever's playing streams live,
 and every session is recorded and shows up here as a past set once it ends. The pipeline
 (rekordbox, butt, icecast, recording) is in `pi/docs/services/dj-stream.md`.
 
@@ -215,7 +213,7 @@ room ("Enter the room" while live, "The room" off air).
 
 ## Live Room
 
-`/opium-den/live/room?room=<room>`, laid out like a stream page: a live stream's full view.
+`opiumden.live/room?room=<room>`, laid out like a stream page: a live stream's full view.
 It's a link of its own, so it can be sent around when someone goes live, and it's where
 the live alert emails point (the sender's room).
 
@@ -348,14 +346,14 @@ wait.
 
 The pages:
 
-- **The setup guide** (`/opium-den/live/booth/guide`): a static page walking a new DJ
+- **The setup guide** (`opiumden.live/booth/guide`): a static page walking a new DJ
   through Tailscale, getting their master into butt (Windows with rekordbox, Mac with
   BlackHole, other software), butt's settings, checking it works, what they can do while on,
   and troubleshooting. It's generic: their own stream password and Tailscale invite are in
   their booth, which it points to. The server address and port come from `DJ_STREAM_SERVER`
   in `djApi.ts`. The instructions are `DjSetupSteps.tsx`, shared with the booth's checklist.
   Its steps carry `#step-n` ids to link to.
-- **The booth** (`/opium-den/live/booth`, `GuestBooth`), the one link to send a DJ.
+- **The booth** (`opiumden.live/booth`, `GuestBooth`), the one link to send a DJ.
   Signed in as the admin (the `/admin` login, `adminToken`), it's Tyler's own booth: his
   DJ profile is the admin account's, so there's no second login. It's the same booth as
   everyone's, with a "DJ admin" link, no password form (his is the admin's), no Setup tab,
@@ -445,7 +443,7 @@ The pages:
   so it carries their login and the backend decides what they can touch
   (`pi/docs/api.md#dj-stream`). Kept out of search engines. The player bar stays on, like
   the rest of the den.
-- **A DJ's page** (`/opium-den/live/dj?name=<handle>`, `DjProfile`): their photo, name,
+- **A DJ's page** (`opiumden.live/dj?name=<handle>`, `DjProfile`): their photo, name,
   bio and links, then their sets, the ones they were added to too, as the live section's to-scale list ("Sets", without the
   DJ's name on each unless several played it), playing through the shared player. It reads the handle on the client
   and polls once a minute, so new DJs and sets need no rebuild.
@@ -467,7 +465,7 @@ backend, the emails and the mail setup are in `pi/docs/services/dj-stream.md#liv
   the live monitor off air), or open (`startOpen`: the live room off air, the alerts page,
   and while live under the room chat's "Get notified", a bell in the chat's header that
   opens and closes it).
-- **`/opium-den/live/alerts`** (`AlertsLanding`): one static page that reads its query on
+- **`opiumden.live/alerts`** (`AlertsLanding`): one static page that reads its query on
   the client. `?unsubscribe=<token>` unsubscribes ("You're off the list", with the signup
   link in case they change their mind). It runs as the page opens, as a POST, not from
   the link itself, so mail scanners that open links can't trigger it. A bad link says so
@@ -477,7 +475,7 @@ backend, the emails and the mail setup are in `pi/docs/services/dj-stream.md#liv
 
 ## Set Page
 
-`/opium-den/live/set?id=<set id>` (`SetReplay`), one past set replayed with its chat, like
+`opiumden.live/set?id=<set id>` (`SetReplay`), one past set replayed with its chat, like
 a SoundCloud track page: the set's full view. One static page that reads `?id=` on the
 client, so new sets need no rebuild. Laid out like the live room: one screen tall, less the
 player bar when it's showing.
@@ -542,11 +540,12 @@ Every set and the stream play through one player for the whole site, in two form
 along the bottom of every other page.
 
 - **One player for everything** (`useAudioPlayer`, provided by `DenPlayerProvider` in the
-  root layout `app/layout.tsx`, and read with `useDenPlayer`): a single audio element, so
+  root layout, and read with `useDenPlayer`): a single audio element, so
   playing a set stops the stream and vice versa. It isn't in the page and the root layout
   never unmounts, so it keeps going as you move around the whole site (all internal links
   are `next/link`, so nothing reloads the page), with the tab in the background, or the
-  phone locked. A full page reload stops it.
+  phone locked. A full page reload stops it, and so does crossing between tyler-schwenk.com and
+  opiumden.live, which each have their own.
 - **Songs play as a queue** (`playQueue`): the music library hands over a list and it moves on
   by itself when one ends, from inside the `ended` event, or a locked phone wouldn't let the
   next one start. The bar gets next and previous buttons, and the lock screen gets them in
@@ -651,28 +650,26 @@ title matches but the mix or edit doesn't.
 | File | Purpose |
 |------|---------|
 | `website/scripts/check_playlists.py` | The playlist tracker (see above) |
-| `website/app/layout.tsx` | The root layout; mounts `DenPlayerProvider` around the whole site |
+| `website/app/layout.tsx` | The main site's root layout; mounts `DenPlayerProvider` around the whole site |
+| `website/den/app/layout.tsx` | opiumden.live's root layout: its own `DenPlayerProvider`, the home button, `.den-hifi` |
 | `website/app/opium-den/layout.tsx` | The frame for every den page: home button, `.den-page` |
 | `website/app/opium-den/page.tsx` | The den, its metadata, and the Listen links (`LISTEN_LINKS`) |
-| `website/app/opium-den/live/page.tsx` | The live section's page and metadata |
-| `website/app/opium-den/live/room/page.tsx` | The live room's page and metadata |
-| `website/app/opium-den/live/set/page.tsx` | The set page and its metadata |
-| `website/app/opium-den/live/alerts/page.tsx` | The live alerts page and its metadata |
-| `website/app/opium-den/live/dj/page.tsx` | A DJ's page and its metadata |
-| `website/app/opium-den/live/booth/page.tsx` | The DJ booth's page |
-| `website/app/opium-den/live/guest/page.tsx`, `guest/guide/page.tsx`, `guest/join/page.tsx` | Forward the booth's, guide's and join's old addresses to `/opium-den/live/booth` (kept out of search engines) |
+| `website/den/app/page.tsx` | The live section's page and metadata |
+| `website/den/app/room/page.tsx` | The live room's page and metadata |
+| `website/den/app/set/page.tsx` | The set page and its metadata |
+| `website/den/app/alerts/page.tsx` | The live alerts page and its metadata |
+| `website/den/app/dj/page.tsx` | A DJ's page and its metadata |
+| `website/den/app/booth/page.tsx` | The DJ booth's page |
 | `website/components/opium-den/MovedPage.tsx` | The forward for an old address: replaces the url with the new one, keeping the query and hash |
-| `website/app/opium-den/live/booth/guide/page.tsx` | The DJ setup guide (all static) |
-| `website/app/opium-den/live/admin/page.tsx` | The DJ admin's page (kept out of search engines) |
+| `website/den/app/booth/guide/page.tsx` | The DJ setup guide (all static) |
+| `website/den/app/admin/page.tsx` | The DJ admin's page (kept out of search engines) |
 | `website/components/opium-den/DjAdmin.tsx` | The DJ admin: the admin login, then the DJ cards (`DjSetsTab`), all in the den's look |
 | `website/components/opium-den/DjAdminLink.tsx` | The live section's "DJ admin" link, shown only to a browser signed in as the admin |
-| `website/app/guest-dj/page.tsx`, `layout.tsx` | Forwards the booth's old address |
-| `website/app/opium-den/set/page.tsx` | Forwards old `/opium-den/set?id=` links to the set page |
+| `website/app/opium-den/live/[[...page]]/page.tsx`, `opium-den/set/page.tsx`, `guest-dj/page.tsx` | Forward the old addresses to opiumden.live |
 | `website/components/opium-den/DenPlayerProvider.tsx` | The site's shared player (`useDenPlayer`), the player bar, `useCoverPlayerBar` and `useMinimizePlayer` for full views, and your place in the live room (`useDenRoom`, `listenLive`, `useOpenRoom`) |
 | `website/components/opium-den/LiveSectionLink.tsx` | The den's link over to the live section, with the live status |
 | `website/components/opium-den/DjBooth.tsx` | The live section: the stats, and wires the live monitor and set list to the shared player |
 | `website/components/opium-den/LiveHero.tsx` | A live monitor on the section (one per DJ on air), the way into their room: the on air readout, buttons and time axis |
-| `website/app/opium-den/live/layout.tsx` | Puts the hi-fi display look (`.den-hifi`) around the live section |
 | `website/components/opium-den/DisplayHero.tsx` | The live section's title, arc meter and spectrum |
 | `website/components/opium-den/DisplaySection.tsx` | One section of the display, named in a bracket line |
 | `website/components/opium-den/SegmentText.tsx` | Text on a 14 segment display |

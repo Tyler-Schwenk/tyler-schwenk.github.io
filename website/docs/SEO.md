@@ -3,6 +3,8 @@
 ## Overview
 The site uses Next.js App Router metadata to provide modern SEO defaults, social previews, and crawler directives. These settings are defined at the root layout level and apply to all routes unless overridden.
 
+opiumden.live has its own metadata, sitemap and robots: `DEN_SITE.md`.
+
 ## Global Metadata
 Site URL and name live in `lib/siteMetadata.ts` (`SITE_URL` is `https://tyler-schwenk.com`) and are shared by the root layout, sitemap, and robots.
 
@@ -53,6 +55,6 @@ Event detail pages (`/events/[slug]`) use `generateMetadata` to preview the even
 ### Preview images
 - **Section cards**: `public/images/og/<name>.jpg`, 1200x630. Each is the section's 8-bit icon (full-size original, padding trimmed) centered on a dark vignette. `ogCard(name, alt)` points at one.
 - **Flies**: `public/images/og/flies.jpg` is 1200x800 pixel art, so `/flies` passes its size directly.
-- **Default**: `DEFAULT_PREVIEW_IMAGE`, the frog site icon (`/images/favicon/android-chrome-512x512.png`). Used by the homepage, the opium den, and any route without its own metadata (gallery trip/people pages, admin, display).
+- **Default**: `DEFAULT_PREVIEW_IMAGE`, the frog site icon (`/images/favicon/android-chrome-512x512.png`). Used by the homepage, `/opium-den`, and any route without its own metadata (gallery trip/people pages, admin, display).
 
 Keep cards as JPEGs under ~300KB; some messaging apps skip previews with big images. Link preview apps cache aggressively, so a changed preview may take a while to show for a url that was already shared.

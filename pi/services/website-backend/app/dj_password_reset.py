@@ -22,8 +22,8 @@ RESET_TOKEN_SCOPE = "dj-password-reset"
 RESET_TOKEN_LIFETIME_MIN = 60
 # 16 hex characters of the hash's sha256: enough to tell one password from the next
 PASSWORD_FINGERPRINT_LENGTH = 16
-# where the link lands: the booth (website/app/opium-den/live/booth), which reads ?reset=
-RESET_PAGE_PATH = "/opium-den/live/booth"
+# where the link lands: the booth (website/den/app/booth), which reads ?reset=
+RESET_PAGE_PATH = "/booth"
 RESET_QUERY_PARAM = "reset"
 
 
@@ -81,9 +81,9 @@ def reset_url(guest: DjGuest) -> str:
         guest: The dj.
 
     Returns:
-        str: Like "https://tyler-schwenk.com/opium-den/live/booth?reset=<token>".
+        str: Like "https://opiumden.live/booth?reset=<token>".
     """
-    return f"{settings.SITE_URL}{RESET_PAGE_PATH}?{RESET_QUERY_PARAM}={make_reset_token(guest)}"
+    return f"{settings.DEN_SITE_URL}{RESET_PAGE_PATH}?{RESET_QUERY_PARAM}={make_reset_token(guest)}"
 
 
 def guest_for_reset_token(db: Session, token: str) -> DjGuest | None:

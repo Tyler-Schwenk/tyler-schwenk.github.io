@@ -1,18 +1,16 @@
 import { Suspense } from "react";
 import DjProfile from "@/components/opium-den/DjProfile";
-import { DEFAULT_PREVIEW_IMAGE, pageMetadata } from "@/lib/siteMetadata";
+import { denPageMetadata } from "@/den/denMetadata";
 
-export const metadata = pageMetadata({
+export const metadata = denPageMetadata({
   title: "DJ",
   description: "A DJ in the Opium Den: who they are, where to find them, and every set they've played here",
-  path: "/opium-den/live/dj",
-  image: DEFAULT_PREVIEW_IMAGE,
+  path: "/dj",
 });
 
 /**
  * a guest dj's public page, picked by ?name=<handle>. a static page that reads the query
- * on the client, so new djs need no rebuild. the frame comes from
- * app/opium-den/layout.tsx, the player from the root layout.
+ * on the client, so new djs need no rebuild.
  *
  * @returns {JSX.Element} the dj's page.
  */

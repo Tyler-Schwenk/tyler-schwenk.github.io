@@ -22,7 +22,7 @@ class DjGuestPublic(BaseModel):
     """
     A guest dj as the site shows them, on their live stream and their sets. Tyler's own
     stream and sets have no dj (null), since it's his den. handle is what their profile
-    page is found by (/opium-den/live/dj?name=<handle>), and also their icecast mount.
+    page is found by (opiumden.live/dj?name=<handle>), and also their icecast mount.
     """
     id: int
     name: str

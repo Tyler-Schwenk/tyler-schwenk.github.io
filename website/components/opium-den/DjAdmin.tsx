@@ -10,10 +10,10 @@ import { BOOTH_PATH, LIVE_SECTION_PATH } from "@/app/opium-den/djApi";
 import { useAdminAuth } from "@/lib/useAdminAuth";
 
 /**
- * tyler's dj admin (/opium-den/live/admin): the set on air, live alerts, djs, the
+ * tyler's dj admin (opiumden.live/admin): the set on air, live alerts, djs, the
  * room's chat and pictures, and every recorded set, as the admin page's cards drawn in
- * the den's look (UiLookProvider). it's on the admin's own login (the same one as
- * /admin), so signed in there means signed in here; anyone else gets the login form, and
+ * the den's look (UiLookProvider). it's on the admin's own login (the same email
+ * and password as /admin, signed in separately on this site); anyone else gets the login form, and
  * the backend turns away anything but the admin's token anyway. see
  * website/docs/OPIUM_DEN.md.
  *

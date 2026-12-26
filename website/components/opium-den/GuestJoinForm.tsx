@@ -14,7 +14,7 @@ import {
 } from "@/app/opium-den/djApi";
 import { errorMessage } from "@/app/admin/adminApi";
 import { ApiError, HTTP_CONFLICT } from "@/lib/http";
-import { SITE_URL } from "@/lib/siteMetadata";
+import { DEN_SITE_URL } from "@/lib/siteMetadata";
 import {
   CharCount,
   DEN_INPUT_CLASS,
@@ -210,7 +210,7 @@ export default function GuestJoinForm({
         />
         {handle && !errors.handle && (
           <p className="mt-1 truncate font-den-mono text-[11px] text-den-faint">
-            {SITE_URL.replace(/^https?:\/\//, "")}
+            {DEN_SITE_URL.replace(/^https?:\/\//, "")}
             {djProfilePath(handle)}
           </p>
         )}

@@ -42,7 +42,7 @@ import { Badge, Button, Card, FlashMessage, Muted, Toolbar, useFlash, useInputCl
  * dj's set can be made private: then only its djs and the admin see it. Other djs who
  * played one (a b2b off one pair of decks) can be added to it, live or after.
  *
- * The on air card and the set list are shared with the dj booth (/opium-den/live/booth), which
+ * The on air card and the set list are shared with the dj booth (opiumden.live/booth), which
  * shows them for just that guest's sets. Both go through useAdminFetch, so they send
  * whichever login the page provides.
  */

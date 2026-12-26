@@ -14,7 +14,7 @@ While a set records, its live meter (app/dj_live_meter.py) measures its loudness
 site's live trace, and its live room (app/dj_room.py) holds who's in.
 
 A stream's room name is its mount without the slash ("live", "tracepoint"): the site's
-live room for it is /opium-den/live/room?room=<name>, and its chat, visits and set carry it.
+live room for it is opiumden.live/room?room=<name>, and its chat, visits and set carry it.
 
 There's one watcher per process (`watcher`), started from main.py's lifespan. The server
 runs a single uvicorn worker, so that's one recorder per mount. See

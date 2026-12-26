@@ -39,11 +39,9 @@ type DenPlayerContextValue = {
 
 const DenPlayerContext = createContext<DenPlayerContextValue | null>(null);
 
-// pages with no room for the bar: the kiosk screens and the admin page's own bottom nav
-const BAR_HIDDEN_PATH_PREFIXES = ["/display", "/admin"];
-
 /**
- * the opium den's one audio player, for the whole site. it lives in the root layout, so
+ * the opium den's one audio player, for the whole site. it lives in the root layout (the
+ * main site and opiumden.live each have their own), so
  * a set or the stream keeps playing wherever you go, with keyboard shortcuts on the den's
  * pages (usePlayerShortcuts). renders the minimized player (the
  * bar along the bottom) whenever something's loaded, except while that track's own full
@@ -59,14 +57,24 @@ const BAR_HIDDEN_PATH_PREFIXES = ["/display", "/admin"];
  *
  * @param {object} props
  * @param {ReactNode} props.children - the site.
+ * @param {string[]} [props.barHiddenOn] - path prefixes of pages with no room for the bar.
+ * @param {string} [props.shortcutsOn] - path prefix of the pages the keyboard shortcuts work on. everywhere by default.
  * @returns {JSX.Element} the site with the player available, plus the bar.
  */
-export default function DenPlayerProvider({ children }: { children: ReactNode }) {
+export default function DenPlayerProvider({
+  children,
+  barHiddenOn = [],
+  shortcutsOn = "/",
+}: {
+  children: ReactNode;
+  barHiddenOn?: string[];
+  shortcutsOn?: string;
+}) {
   const player = useAudioPlayer();
-  usePlayerShortcuts(player);
+  usePlayerShortcuts(player, shortcutsOn);
   const [coveredTrackId, setCoveredTrackId] = useState<string | null>(null);
   const pathname = usePathname() ?? "";
-  const hiddenHere = BAR_HIDDEN_PATH_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+  const hiddenHere = barHiddenOn.some((prefix) => pathname.startsWith(prefix));
   const covered = player.track !== null && player.track.id === coveredTrackId;
   const router = useRouter();
   const { play } = player;

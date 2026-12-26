@@ -82,7 +82,7 @@ One row per file in `app/routers/`. Every router is included in `app/main.py`.
 | `bluetooth` | `/bluetooth` | pairs phones with the big speakers through the bt speaker service | admin page | admin |
 | `presence` | `/presence` | who's home, pushed by the presence agent | admin page, presence agent | admin, and `X-Presence-Token` |
 | `fly_kills` | `/fly-kills` | the house fly kill counter | `/flies` | none (rate limited) |
-| `dj` | `/dj` | on-air status, live relay, recorded sets, set covers | `/opium-den/live`, admin, DJ booth, site-wide player | reads public, edits admin or DJ |
+| `dj` | `/dj` | on-air status, live relay, recorded sets, set covers | `opiumden.live`, admin, DJ booth, site-wide player | reads public, edits admin or DJ |
 | `dj_guests` | `/dj/guests` | DJ sign-ups, approval, login, profile, links, photo, passwords, public pages, icecast's stream password check | DJ booth, join page, DJ pages, admin, icecast | signup, public pages and stream check public; profile DJ; approving admin |
 | `dj_chat` | `/dj/chat` | live room chat | live room | read and send public, delete admin |
 | `dj_room` | `/dj/room` | who's in the live room, room pictures | live room, admin | public, picture list and delete admin |
@@ -153,7 +153,7 @@ ignored. Code: `app/rate_limit.py`.
 
 Allowed origins come from `CORS_ORIGINS` in the backend's `.env` (comma separated; in
 production the tyler-schwenk.com domains, the GitHub Pages domain, and the localhost dev
-ports). Methods `GET POST PUT DELETE PATCH`, any headers, credentials allowed. A browser
+ports), plus `DEN_SITE_URL` (`https://opiumden.live`) from `config.py`. Methods `GET POST PUT DELETE PATCH`, any headers, credentials allowed. A browser
 request from another origin fails CORS; add the origin to `.env` and restart the container.
 
 ## Uploads
@@ -693,7 +693,7 @@ live, to `dj_alert_subscribers`. Setup: `pi/docs/services/dj-stream.md#live-aler
 - What an alert's about: the sender's own live set if they're on air, or for the admin when
   he isn't, the earliest set on air; with nobody on, the sender's own DJ profile. It goes to
   everyone on for all DJs plus that set's DJ's followers (the audience count is the same set),
-  and its "Join the room" link is that set's live room (`/opium-den/live/room?room=<room>`;
+  and its "Join the room" link is that set's live room (`opiumden.live/room?room=<room>`;
   the plain room page with nobody on).
 - Nothing sends automatically. `POST /dj/alerts/send` (admin or DJ) emails those
   subscribers. A DJ can only send while their own set is recording and once per set
@@ -707,7 +707,7 @@ live, to `dj_alert_subscribers`. Setup: `pi/docs/services/dj-stream.md#live-aler
   (`SEND_INTERVAL_S`), and the request waits for all of them.
 - If the set it's about is recording, the subject and body first become its title and description (a blank
   subject leaves the title alone), whatever happens to the emails afterwards.
-- The unsubscribe link goes to `/opium-den/live/alerts?unsubscribe=<token>` and that page makes
+- The unsubscribe link goes to `opiumden.live/alerts?unsubscribe=<token>` and that page makes
   the `POST /dj/alerts/unsubscribe?token=` call, so a mail scanner opening the link doesn't
   unsubscribe anyone. The POST is `204` whether or not the token matched.
 - Statuses: `409` with nobody signed up or a DJ who isn't on air or already sent one,

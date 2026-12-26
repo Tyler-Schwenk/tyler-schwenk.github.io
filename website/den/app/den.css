@@ -1,0 +1,5 @@
+@import "../../app/globals.css";
+
+/* tailwind only looks for classes in this app's folder, and most of its pages are the main site's components */
+@source "../../app";
+@source "../../components";

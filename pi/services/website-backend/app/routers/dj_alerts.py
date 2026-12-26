@@ -7,12 +7,12 @@ an alert goes to everyone on for all, plus whoever follows the dj it's about (th
 sender's own live set's, or the earliest one on air when the admin isn't on, or before
 anyone is, the sender's own dj profile), and links to that set's live room. The admin can see everyone on the DJ admin page
 and take off anyone who shouldn't be there. Alerts never go out on their own: the admin writes one on the DJ admin page and sends it, or a dj
-does from their booth (/opium-den/live/booth), once per set and only while they're on air. DJs never
+does from their booth (opiumden.live/booth), once per set and only while they're on air. DJs never
 see who's on the list. Sending one while a set's recording also makes its subject and
 message that set's title and description, since they're usually the same thing (editable
 later like any set). Every email is html styled like the den with a plain text fallback
 (app/dj_alert_email.py), and carries an unsubscribe link (to the site's
-/opium-den/live/alerts page) and one-click unsubscribe headers for mail apps.
+opiumden.live/alerts page) and one-click unsubscribe headers for mail apps.
 """
 
 import logging
@@ -56,8 +56,8 @@ SIGNUP_RATE_LIMIT = "5/minute;20/hour"
 # random bytes in each subscriber's unsubscribe token (43 url-safe characters)
 TOKEN_BYTES = 32
 
-ALERTS_PAGE_PATH = "/opium-den/live/alerts"
-LIVE_ROOM_PATH = "/opium-den/live/room"
+ALERTS_PAGE_PATH = "/alerts"
+LIVE_ROOM_PATH = "/room"
 # which room the room page opens, like ?room=tracepoint
 LIVE_ROOM_PARAM = "room"
 # the default subject when nobody with a dj profile is on air
@@ -79,9 +79,9 @@ def unsubscribe_page_url(token: str) -> str:
         token: The subscriber's token.
 
     Returns:
-        str: Like https://tyler-schwenk.com/opium-den/live/alerts?unsubscribe=abc.
+        str: Like https://opiumden.live/alerts?unsubscribe=abc.
     """
-    return f"{settings.SITE_URL}{ALERTS_PAGE_PATH}?unsubscribe={token}"
+    return f"{settings.DEN_SITE_URL}{ALERTS_PAGE_PATH}?unsubscribe={token}"
 
 
 def unsubscribe_headers(token: str) -> dict[str, str]:
@@ -108,9 +108,9 @@ def live_room_url(room: str | None) -> str:
             shows whoever's live by the time they click).
 
     Returns:
-        str: Like https://tyler-schwenk.com/opium-den/live/room?room=tracepoint.
+        str: Like https://opiumden.live/room?room=tracepoint.
     """
-    url = f"{settings.SITE_URL}{LIVE_ROOM_PATH}"
+    url = f"{settings.DEN_SITE_URL}{LIVE_ROOM_PATH}"
     return f"{url}?{urlencode({LIVE_ROOM_PARAM: room})}" if room is not None else url
 
 

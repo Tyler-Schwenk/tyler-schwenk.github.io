@@ -1,3 +1,4 @@
+import { DEN_SITE_URL } from "@/lib/siteMetadata";
 import worldMeta from "./world.generated.json";
 
 /**
@@ -209,7 +210,7 @@ export const WORLD_OBJECTS: WorldObject[] = [
     // the den's broadcast tower, up on the near hill's crest left of the cave (draw_hill at
     // (560, 150), its top around y 87 here), clear of the house roof below it. above the
     // horizon on desktop, so its scale is pinned
-    id: "live-room", label: "LIVE FROM THE OPIUM DEN", href: "/opium-den/live",
+    id: "live-room", label: "LIVE FROM THE OPIUM DEN", href: DEN_SITE_URL, external: true,
     iconSrc: "/images/8bit/radio-tower-idle.png", liveIconSrc: "/images/8bit/radio-tower-live.png",
     size: 0.55, liveTag: true,
     desktop: { x: 536, y: 92, scale: 0.6 }, mobile: { x: 252, y: 166 },

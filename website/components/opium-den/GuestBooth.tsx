@@ -373,7 +373,7 @@ function Booth({ onLogout, asAdmin }: { onLogout: () => void; asAdmin: boolean }
 }
 
 /**
- * the dj booth (/opium-den/live/booth): the way in (log in or make an account;
+ * the dj booth (opiumden.live/booth): the way in (log in or make an account;
  * GuestEntry), then their booth. signed in as the admin (the
  * /admin login), it's tyler's own booth, his dj profile being the admin account's. tyler
  * approves requests from the DJ admin page. the on air card, alerts and set list are the

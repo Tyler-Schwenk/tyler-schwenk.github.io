@@ -75,6 +75,9 @@ pnpm-debug.log*
 out/
 *.tsbuildinfo
 next-env.d.ts
+# copied from website/public by den/copyShared.mjs
+website/den/public/images/8bit/
+website/den/public/video/
 
 # ============================================================
 # BUILD / DIST FILES

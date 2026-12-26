@@ -20,11 +20,11 @@ from app.models import DjGuest
 
 logger = logging.getLogger(__name__)
 
-# the site's dj booth (website/app/opium-den/live/booth)
-GUEST_AREA_PATH = "/opium-den/live/booth"
+# the site's dj booth (website/den/app/booth)
+GUEST_AREA_PATH = "/booth"
 GUEST_GUIDE_PATH = f"{GUEST_AREA_PATH}/guide"
-# tyler's dj admin in the den (website/app/opium-den/live/admin)
-DJ_ADMIN_PATH = "/opium-den/live/admin"
+# tyler's dj admin in the den (website/den/app/admin)
+DJ_ADMIN_PATH = "/admin"
 
 REQUEST_SUBJECT = "{name} wants to dj in the den"
 REQUEST_TEXT = """{name} ({handle}) made an account to dj in the den.
@@ -98,7 +98,7 @@ def request_notice(guest: DjGuest) -> OutgoingEmail | None:
         handle=guest.mount,
         email=guest.email or "none given",
         note=guest.signup_note or "none",
-        admin_url=f"{settings.SITE_URL}{DJ_ADMIN_PATH}",
+        admin_url=f"{settings.DEN_SITE_URL}{DJ_ADMIN_PATH}",
     )
     return OutgoingEmail(to=settings.DJ_GUEST_REQUEST_EMAIL, subject=REQUEST_SUBJECT.format(name=guest.name), body=body)
 
@@ -124,8 +124,8 @@ def approved_notice(guest: DjGuest) -> OutgoingEmail | None:
     body = APPROVED_TEXT.format(
         name=guest.name,
         handle=guest.username,
-        booth_url=f"{settings.SITE_URL}{GUEST_AREA_PATH}",
-        guide_url=f"{settings.SITE_URL}{GUEST_GUIDE_PATH}",
+        booth_url=f"{settings.DEN_SITE_URL}{GUEST_AREA_PATH}",
+        guide_url=f"{settings.DEN_SITE_URL}{GUEST_GUIDE_PATH}",
         tailscale=tailscale,
     )
     return OutgoingEmail(to=guest.email, subject=APPROVED_SUBJECT, body=body)

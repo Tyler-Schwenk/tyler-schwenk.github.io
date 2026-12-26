@@ -1,0 +1,50 @@
+# opiumden.live
+
+The live section (everything DJ, `OPIUM_DEN.md`) is its own site at `https://opiumden.live`. The
+den's front page and the music library stay on tyler-schwenk.com under `/opium-den`.
+
+## The app
+
+`website/den/` is a second Next app next to the main one, sharing its `node_modules`,
+`components/`, `lib/` and `app/**/*Api.ts` through the same `@/` alias. It has only what's its own:
+
+| File | Purpose |
+|---|---|
+| `den/app/` | The routes, the root layout (fonts, metadata, player, frog, hi-fi look), sitemap and robots |
+| `den/app/den.css` | The main `globals.css`, plus telling Tailwind to look for classes in the shared folders |
+| `den/denMetadata.ts` | `denPageMetadata()`, `pageMetadata()` with the den's name and preview card |
+| `den/public/` | `CNAME`, favicon and preview card (`images/og/den.jpg`) |
+| `den/copyShared.mjs` | Copies the frog and the dancers from `website/public` before a build or dev (gitignored) |
+
+An image a shared component uses has to be in `den/public` too: add it to `copyShared.mjs`.
+
+From `website/`: `npm run dev:den` and `npm run build:den` (to `den/out`). Lint, type-check and
+tests cover both apps.
+
+`DEN_SITE_URL` in `lib/siteMetadata.ts` is its address for the main site's links. The paths in
+`djApi.ts` (`LIVE_ROOM_PATH` and so on) are paths on opiumden.live, so on the main site put
+`DEN_SITE_URL` in front of them.
+
+## Old addresses
+
+`/opium-den/live/*`, `/opium-den/set` and `/guest-dj` on tyler-schwenk.com forward to the same page
+on opiumden.live, query and hash kept (`app/opium-den/live/[[...page]]/page.tsx`, `MovedPage`).
+It's a static export, so it's done in the browser, with a canonical url pointing search engines at
+the new page.
+
+Browsers keep storage per site, so logins, the chat name and the look picked on one site aren't on the
+other: the DJ admin on opiumden.live needs its own login.
+
+## Hosting
+
+GitHub Pages, from the repo `Tyler-Schwenk/opiumden.live`, since a repo only gets one Pages site.
+Nothing's edited there: the `deploy-den` job in `.github/workflows/deploy.yml` builds the den and
+force pushes it on every push to main, with the deploy key in this repo's `DEN_DEPLOY_KEY` secret
+(its public half is a write deploy key on the other repo).
+
+DNS is at Porkbun: an `ALIAS` on `opiumden.live` and a `CNAME` on `www`, both to
+`tyler-schwenk.github.io`. No wildcard record: with one, anybody could serve a subdomain from their own
+Pages site.
+
+The backend allows the site through CORS and links to it in emails from `DEN_SITE_URL` in its
+`config.py`.

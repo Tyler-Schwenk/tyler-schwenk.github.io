@@ -579,7 +579,7 @@ body:has(.den-page) {
 }
 
 /*
- * the live section (/opium-den/live): an 80s hi-fi's fluorescent display. the den's colours
+ * the live section (opiumden.live, website/den): an 80s hi-fi's fluorescent display. the den's colours
  * become green on black glass, with orange-red for anything playing or live. the meters and
  * labels are components/opium-den/hifi.module.css. while you're there the player bar matches.
  */

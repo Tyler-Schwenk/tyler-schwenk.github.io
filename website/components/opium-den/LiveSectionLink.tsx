@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import { fetchDjStatus, LIVE_SECTION_PATH } from "@/app/opium-den/djApi";
+import { fetchDjStatus } from "@/app/opium-den/djApi";
+import { DEN_SITE_URL } from "@/lib/siteMetadata";
 import { usePoll } from "@/lib/usePoll";
 import LiveStatus from "./LiveStatus";
 
@@ -9,7 +9,7 @@ import LiveStatus from "./LiveStatus";
 const STATUS_POLL_INTERVAL_MS = 15000;
 
 /**
- * the den's way over to the live section, where everyone's dj sets live: one panel with the live
+ * the den's way over to the live section on opiumden.live, where everyone's dj sets live: one panel with the live
  * status, with a red edge while the stream's on. the whole panel's the link.
  *
  * @returns {JSX.Element} the link.
@@ -19,8 +19,8 @@ export default function LiveSectionLink() {
   const live = Boolean(status?.live);
 
   return (
-    <Link
-      href={LIVE_SECTION_PATH}
+    <a
+      href={DEN_SITE_URL}
       className={`group mt-14 flex items-center gap-4 border border-den-ink bg-den-raised p-4 transition-colors hover:bg-den-bg ${
         live ? "shadow-[inset_3px_0_0_var(--color-den-accent)]" : ""
       }`}
@@ -36,6 +36,6 @@ export default function LiveSectionLink() {
       <span className="shrink-0 text-xl text-den-accent transition-transform group-hover:translate-x-1" aria-hidden="true">
         &rarr;
       </span>
-    </Link>
+    </a>
   );
 }

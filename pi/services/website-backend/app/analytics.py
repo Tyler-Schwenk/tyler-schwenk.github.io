@@ -17,8 +17,15 @@ from app.schemas import AnalyticsCount, AnalyticsDay, AnalyticsPerson, Analytics
 # headless browsers and crawlers that run js; the beacon needs js so most bots never send one
 BOT_USER_AGENT_PATTERN = re.compile(r"bot|crawl|spider|slurp|headless|lighthouse|preview", re.IGNORECASE)
 MOBILE_USER_AGENT_PATTERN = re.compile(r"mobi|android|iphone|ipad", re.IGNORECASE)
-# links from the site itself aren't referrers
-OWN_HOSTS = {"tyler-schwenk.com", "www.tyler-schwenk.com", "tyler-schwenk.github.io", "localhost"}
+# links from our own sites aren't referrers
+OWN_HOSTS = {
+    "tyler-schwenk.com",
+    "www.tyler-schwenk.com",
+    "opiumden.live",
+    "www.opiumden.live",
+    "tyler-schwenk.github.io",
+    "localhost",
+}
 # cloudflare's codes for unknown and tor
 UNKNOWN_COUNTRIES = {"XX", "T1"}
 # how many rows each list on the tab gets

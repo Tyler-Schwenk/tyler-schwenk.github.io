@@ -1,18 +1,16 @@
 import { Suspense } from "react";
 import SetReplay from "@/components/opium-den/SetReplay";
-import { DEFAULT_PREVIEW_IMAGE, pageMetadata } from "@/lib/siteMetadata";
+import { denPageMetadata } from "@/den/denMetadata";
 
-export const metadata = pageMetadata({
+export const metadata = denPageMetadata({
   title: "Past set",
   description: "A recorded DJ set from the Opium Den, with its chat replaying as it plays",
-  path: "/opium-den/live/set",
-  image: DEFAULT_PREVIEW_IMAGE,
+  path: "/set",
 });
 
 /**
  * one recorded set replayed with its chat, picked by ?id=: the set's full view. a static
- * page that reads the query on the client, so new sets need no rebuild. the frame comes
- * from app/opium-den/layout.tsx, the player from the root layout.
+ * page that reads the query on the client, so new sets need no rebuild.
  *
  * @returns {JSX.Element} the set page.
  */

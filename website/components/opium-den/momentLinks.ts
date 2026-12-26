@@ -41,7 +41,7 @@ export function formatMoment(seconds: number): string {
 /**
  * a link to a moment in a set, to share.
  *
- * @param {string} origin - the site, like "https://tyler-schwenk.com".
+ * @param {string} origin - the site, like "https://opiumden.live".
  * @param {string} pagePath - the set page's path with its ?id=, from djSetPagePath.
  * @param {number} seconds - the moment; under a second is just the set.
  * @returns {string} the full link.

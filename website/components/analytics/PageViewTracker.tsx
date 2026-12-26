@@ -14,7 +14,8 @@ import { isTokenExpired } from "@/lib/useAdminAuth";
 const LOGIN_TOKEN_KEYS = [ADMIN_TOKEN_STORAGE_KEY, KITCHEN_TOKEN_STORAGE_KEY, KILN_TOKEN_KEY, GUEST_TOKEN_STORAGE_KEY];
 const VISITOR_ID_STORAGE_KEY = "site-visitor-id";
 // the admin page is tyler's, and the kiosk's /display runs all day on displaytop
-const UNTRACKED_PATH_PREFIXES = ["/admin", "/display"];
+// the old live section pages only forward to opiumden.live, which counts the view itself
+const UNTRACKED_PATH_PREFIXES = ["/admin", "/display", "/opium-den/live"];
 // the id for this page load, for when storage is blocked
 let sessionVisitorId = "";
 
@@ -56,8 +57,10 @@ function loginToken(): string | null {
 /**
  * sends a page view on every page load and client-side navigation. renders nothing.
  * only in production builds, so working on the site locally doesn't count as traffic.
+ *
+ * @param {string} [props.pathPrefix] - goes in front of the path, to tell opiumden.live's pages from the main site's.
  */
-export default function PageViewTracker() {
+export default function PageViewTracker({ pathPrefix = "" }: { pathPrefix?: string }) {
   const pathname = usePathname();
   // the referrer only means something on the first page of a visit
   const sentFirst = useRef(false);
@@ -68,10 +71,10 @@ export default function PageViewTracker() {
     const referrer = sentFirst.current ? null : document.referrer || null;
     sentFirst.current = true;
     sendPageView(
-      { visitor_id: visitorId(), path: pathname, referrer, nickname: readChatNickname() || null },
+      { visitor_id: visitorId(), path: `${pathPrefix}${pathname}`, referrer, nickname: readChatNickname() || null },
       loginToken()
     );
-  }, [pathname]);
+  }, [pathname, pathPrefix]);
 
   return null;
 }

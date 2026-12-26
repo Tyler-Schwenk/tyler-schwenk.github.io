@@ -5,7 +5,7 @@ import { errorDetail, fetchJson, HTTP_TOO_MANY_REQUESTS, sendRequest, submitRequ
 /**
  * types, fetchers and urls for the backend's /dj endpoints: the live stream, the
  * recorded sets (with their replayed chat, waveforms and cover images), guest djs and the
- * live room's chat, plus the live section's site paths (see
+ * live room's chat, plus the live section's paths on its own site, opiumden.live (see
  * pi/docs/api.md#dj-stream).
  */
 
@@ -231,11 +231,11 @@ export function djLiveTrackId(room: string): string {
   return `live-${room}`;
 }
 
-/** the live section: the live row, alerts signup and every past set. */
-export const LIVE_SECTION_PATH = "/opium-den/live";
+/** the live section's front page. it and every path below are on opiumden.live (DEN_SITE_URL), not the main site. */
+export const LIVE_SECTION_PATH = "/";
 
 /** the live room page: a stream's own page, with its chat. ?room= picks which. */
-export const LIVE_ROOM_PATH = `${LIVE_SECTION_PATH}/room`;
+export const LIVE_ROOM_PATH = "/room";
 
 /** the live room page's query param naming the room. */
 export const LIVE_ROOM_PARAM = "room";
@@ -244,7 +244,7 @@ export const LIVE_ROOM_PARAM = "room";
  * the site link to a live room.
  *
  * @param {string} room - the room's name.
- * @returns {string} like "/opium-den/live/room?room=tracepoint".
+ * @returns {string} like "/room?room=tracepoint".
  */
 export function liveRoomPath(room: string): string {
   return `${LIVE_ROOM_PATH}?${LIVE_ROOM_PARAM}=${encodeURIComponent(room)}`;
@@ -263,16 +263,16 @@ export function findLiveStream(status: DjStreamStatus | null, room: string | nul
 }
 
 /** tyler's dj admin: sets, alerts, guest djs, chat and room pictures. only works signed in as the admin. */
-export const DJ_ADMIN_PATH = `${LIVE_SECTION_PATH}/admin`;
+export const DJ_ADMIN_PATH = "/admin";
 
 /** the page that replays one recorded set with its chat, picked by ?id=. */
-export const SET_PAGE_PATH = `${LIVE_SECTION_PATH}/set`;
+export const SET_PAGE_PATH = "/set";
 
 /**
  * the site link to a set's replay page.
  *
  * @param {number} setId - the set's id.
- * @returns {string} like "/opium-den/live/set?id=3".
+ * @returns {string} like "/set?id=3".
  */
 export function djSetPagePath(setId: number): string {
   return `${SET_PAGE_PATH}?id=${setId}`;
@@ -383,9 +383,9 @@ export function djSetImageUrl(setId: number, imageId: number, thumbnail = false,
 /**
  * the dj booth: one page for logging in or making an account (then your booth), and the
  * setup guide. `?join` opens it on making an account. tyler gets his booth through the
- * admin login. it used to be /opium-den/live/guest, which forwards here.
+ * admin login.
  */
-export const BOOTH_PATH = `${LIVE_SECTION_PATH}/booth`;
+export const BOOTH_PATH = "/booth";
 export const BOOTH_JOIN_PARAM = "join";
 export const BOOTH_JOIN_PATH = `${BOOTH_PATH}?${BOOTH_JOIN_PARAM}`;
 /** a password reset email's link lands on the booth with its token here (app/dj_password_reset.py's RESET_QUERY_PARAM). */
@@ -393,13 +393,13 @@ export const BOOTH_RESET_PARAM = "reset";
 export const BOOTH_GUIDE_PATH = `${BOOTH_PATH}/guide`;
 
 /** a dj's public page, found by ?name=<handle>. */
-export const DJ_PROFILE_PATH = `${LIVE_SECTION_PATH}/dj`;
+export const DJ_PROFILE_PATH = "/dj";
 
 /**
  * a dj's public page.
  *
  * @param {string} handle - their handle, like "tracepoint".
- * @returns {string} like "/opium-den/live/dj?name=tracepoint".
+ * @returns {string} like "/dj?name=tracepoint".
  */
 export function djProfilePath(handle: string): string {
   return `${DJ_PROFILE_PATH}?name=${encodeURIComponent(handle)}`;
@@ -975,7 +975,7 @@ export function leaveDjRoom(room: string, ownerKey: string): void {
 export const DJ_ALERTS_PATH = "/dj/alerts";
 
 /** the site page that unsubscribes from an email's link, and signs people up otherwise. */
-export const ALERTS_PAGE_PATH = `${LIVE_SECTION_PATH}/alerts`;
+export const ALERTS_PAGE_PATH = "/alerts";
 
 // match the backend (MAX_DJ_ALERT_*_LENGTH, MAX_EMAIL_LENGTH in schemas.py)
 export const DJ_ALERT_EMAIL_MAX_LENGTH = 254;

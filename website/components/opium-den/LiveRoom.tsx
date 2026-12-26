@@ -82,7 +82,7 @@ function pickRoom(asked: string | null, streams: DjLiveStream[]): string | null 
 /**
  * the opium den's live room, a live stream's full view, built around the people in it
  * and the chat. several djs can be on at once, each in their own room; ?room= says which
- * (/opium-den/live/room?room=tracepoint). without it, the page is the only room on air, a
+ * (opiumden.live/room?room=tracepoint). without it, the page is the only room on air, a
  * list to pick from when several are, or off air with the alerts signup when none are.
  * a room is a compact header (the set's cover, "live room", who's on, how long and who's
  * listening, the play button, volume on desktop, a red edge while on air), the other

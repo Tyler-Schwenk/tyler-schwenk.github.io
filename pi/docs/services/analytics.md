@@ -6,7 +6,7 @@ page sends a small beacon to the backend, and the admin page's Analytics tab
 
 ## How a view gets counted
 
-`website/components/analytics/PageViewTracker.tsx` sits in the root layout. On each page load
+`website/components/analytics/PageViewTracker.tsx` sits in the root layout of both sites. On each page load
 and client-side navigation it sends `POST /analytics/views` with:
 
 | Field | What it is |
@@ -25,7 +25,12 @@ The backend adds `country` from cloudflare's `CF-IPCountry` header and `is_mobil
 user agent, and drops user agents that look like bots. The beacon needs javascript, so most
 crawlers never send one anyway.
 
-Not tracked: `/admin` (Tyler's) and `/display` (the kiosk runs it all day). Nothing is sent
+opiumden.live's paths are sent with `/opium-den/live` in front (`/room` is `/opium-den/live/room`), where
+those pages used to be, so their numbers carry on from before the move. The old addresses themselves
+only forward, so they aren't counted. A browser is a new visitor on the other site, since
+localStorage isn't shared.
+
+Not tracked: `/admin` on both sites (Tyler's) and `/display` (the kiosk runs it all day). Nothing is sent
 from `next dev`, so working on the site locally doesn't count.
 
 Rows live in the `page_views` table (`app/models/analytics.py`), one per view, kept forever.

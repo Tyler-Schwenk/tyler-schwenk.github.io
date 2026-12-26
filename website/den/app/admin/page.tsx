@@ -8,8 +8,7 @@ export const metadata: Metadata = {
 
 /**
  * tyler's dj admin, in the den: sets, alerts, guest djs, chat and room pictures, for the
- * admin login only. the frame comes from app/opium-den/layout.tsx, the player from the
- * root layout.
+ * admin login only.
  *
  * @returns {JSX.Element} the page.
  */

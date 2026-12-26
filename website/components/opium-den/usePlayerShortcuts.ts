@@ -4,8 +4,6 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { SKIP_BACK_S, SKIP_FORWARD_S, type AudioPlayer } from "./useAudioPlayer";
 
-// only on the den's own pages: elsewhere the keys belong to the page (the gallery's arrows, the console)
-const SHORTCUT_PATH_PREFIX = "/opium-den";
 // focus on any of these means the key is for them (typing, a slider's arrows, a button's space)
 const INTERACTIVE_SELECTOR = "input, textarea, select, button, a, [contenteditable], [role='slider']";
 // an open dialog (a cover shown full screen) gets the keys to itself
@@ -56,11 +54,12 @@ function shortcutFor(key: string, player: AudioPlayer): (() => void) | null {
  * keys meant for a text box, a focused control or an open dialog are left alone.
  *
  * @param {AudioPlayer} player - the shared player.
+ * @param {string} pathPrefix - the pages they work on. elsewhere the keys belong to the page (the gallery's arrows, the console).
  *
  * Side effects: listens for keydown on the window.
  */
-export function usePlayerShortcuts(player: AudioPlayer): void {
-  const onDenPage = (usePathname() ?? "").startsWith(SHORTCUT_PATH_PREFIX);
+export function usePlayerShortcuts(player: AudioPlayer, pathPrefix: string): void {
+  const onDenPage = (usePathname() ?? "").startsWith(pathPrefix);
   const loaded = player.track !== null;
   // the player changes every few hundred ms while playing; the listener reads the latest without re-subscribing
   const playerRef = useRef(player);

@@ -1,3 +1,5 @@
+import { DEN_SITE_URL } from "@/lib/siteMetadata";
+
 /** one thing on the /everything list. no href when there's nothing public to link to */
 export type EverythingEntry = {
   title: string;
@@ -38,7 +40,7 @@ export const EVERYTHING_CATEGORIES: EverythingCategory[] = [
       { title: "The Library", description: "books on my shelf you can borrow, and everything I've read by year.", href: "/library" },
       { title: "Round Table", description: "anonymous reddit-style forum. post, comment, vote, no login.", href: "/public-square" },
       { title: "The Opium Den", description: "a self-hosted music library to stream.", href: "/opium-den" },
-      { title: "Live from the Opium Den", description: "live dj stream with chat, a booth for guest djs, and every past set recorded.", href: "/opium-den/live" },
+      { title: "Live from the Opium Den", description: "live dj stream with chat, a booth for guest djs, and every past set recorded.", href: DEN_SITE_URL },
       { title: "Inspiration/Misc", description: "things that inspire me, and some older projects.", href: "/projects/others" },
       { title: "Frog button", description: "the frog in the corner goes home. hold it for a qr code of the page you're on." },
       { title: "Analytics", description: "the site counts its own visitors. no third-party tracker, no cookies, no ips stored." },
@@ -55,7 +57,7 @@ export const EVERYTHING_CATEGORIES: EverythingCategory[] = [
     entries: [
       { title: "Website backend", description: "fastapi and one sqlite file. galleries, recipes, the forum, rides, the kiln, dj sets and the rest of the site's live data." },
       { title: "Cloudflare Tunnel", description: "puts the backend on the internet at api.tyler-schwenk.com without opening any ports." },
-      { title: "DJ stream", description: "rekordbox on the dj laptop streams to icecast on the pi. starts itself when there's sound, and records every set.", href: "/opium-den/live" },
+      { title: "DJ stream", description: "rekordbox on the dj laptop streams to icecast on the pi. starts itself when there's sound, and records every set.", href: DEN_SITE_URL },
       { title: "Pac-Tyler updater", description: "picks up new gps rides every hour and recalculates street coverage.", href: "/pac-tyler" },
       { title: "Beszel", description: "system monitoring dashboard." },
       { title: "Monitor agent", description: "every house machine reports its own stats every 30 seconds.", href: "/monitor" },
@@ -100,7 +102,7 @@ export const EVERYTHING_CATEGORIES: EverythingCategory[] = [
       { title: "Kiln logger", description: "a type k thermocouple through a max31856 amp into a raspberry pi 3b+ (castpi), sending every reading to fart-pi. read-only sd card, so it can lose power any time and just picks back up.", href: "/kiln" },
       { title: "Mallard counter display", description: "a little oled screen on a pi that shows the current mallard count." },
       { title: "Garden timelapse", description: "a camera watching the garden all season. a script pulls the footage off its memory card and stitches it into one video.", href: "/garden" },
-      { title: "DJ setup", description: "a ddj-400 and rekordbox, streaming straight to the pi whenever there's sound.", href: "/opium-den/live" },
+      { title: "DJ setup", description: "a ddj-400 and rekordbox, streaming straight to the pi whenever there's sound.", href: DEN_SITE_URL },
       { title: "Keg bike", description: "a bike that carries a keg in the middle, built by julian, joel and dax. it got lighter as we rode it around fiesta island.", href: "/biking" },
       { title: "The Milk Man", description: "milk crate cargo commuter turned bullhorn aero machine, with my first custom frame bag.", href: "/biking" },
     ],

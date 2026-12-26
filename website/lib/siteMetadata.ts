@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 
 export const SITE_URL = "https://tyler-schwenk.com";
 export const SITE_NAME = "Tyler Schwenk";
+/** the opium den's live section, its own site (website/den). */
+export const DEN_SITE_URL = "https://opiumden.live";
 
 // generated 1200x630 link preview cards, one per section (see website/docs/SEO.md)
 const OG_CARD_DIR = "/images/og";

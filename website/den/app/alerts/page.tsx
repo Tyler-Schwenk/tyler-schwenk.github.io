@@ -1,18 +1,16 @@
 import { Suspense } from "react";
 import AlertsLanding from "@/components/opium-den/AlertsLanding";
-import { DEFAULT_PREVIEW_IMAGE, pageMetadata } from "@/lib/siteMetadata";
+import { denPageMetadata } from "@/den/denMetadata";
 
-export const metadata = pageMetadata({
+export const metadata = denPageMetadata({
   title: "Live alerts",
   description: "Get an email when there's a live DJ set in the Opium Den",
-  path: "/opium-den/live/alerts",
-  image: DEFAULT_PREVIEW_IMAGE,
+  path: "/alerts",
 });
 
 /**
  * the live alerts page: unsubscribes from an email's link (?unsubscribe=), and is the
- * signup otherwise. the frame comes from
- * app/opium-den/layout.tsx, the player from the root layout.
+ * signup otherwise.
  *
  * @returns {JSX.Element} the alerts page.
  */

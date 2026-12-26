@@ -1,7 +1,7 @@
 # DJ Stream
 
 Whatever's playing out of rekordbox on the DJ laptop streams live to the Opium Den's live
-section (`tyler-schwenk.com/opium-den/live`), and every session gets recorded and listed
+section (`opiumden.live`), and every session gets recorded and listed
 there as a past set. Streaming starts by itself when there's sound and stops after a stretch of
 silence, so practicing is all it takes to go live. The den is where it's live from, and
 everyone who plays is a DJ there, Tyler included: anyone else makes an account on the site,
@@ -29,11 +29,11 @@ rekordbox (DDJ-400 master, also sent to the laptop's own output by PC MASTER OUT
        - keeps each set's cover image -> PUT/GET /dj/sets/{id}/image
        - keeps the live alerts list, and emails it when the admin (or a dj) sends one -> /dj/alerts
        - djs: sign-ups, approval, logins, profiles, photos, stream passwords -> /dj/guests
-  -> the live section (/opium-den/live): past sets, and a way into each live room
-     (/opium-den/live/room?room=<room>), which has the stream, a character for everyone in the
-     room (POST /dj/room) and a chat (GET/POST /dj/chat). each past set has its own page (/opium-den/live/set?id=)
-     with its waveform and its chat replaying, each dj their own (/opium-den/live/dj?name=),
-     and djs have their booth (/opium-den/live/booth)
+  -> the live section (opiumden.live): past sets, and a way into each live room
+     (opiumden.live/room?room=<room>), which has the stream, a character for everyone in the
+     room (POST /dj/room) and a chat (GET/POST /dj/chat). each past set has its own page (opiumden.live/set?id=)
+     with its waveform and its chat replaying, each dj their own (opiumden.live/dj?name=),
+     and djs have their booth (opiumden.live/booth)
 ```
 
 Icecast never goes through the Cloudflare tunnel. Listeners only ever reach the backend's
@@ -70,10 +70,10 @@ problem, the fallback is moving icecast to a small VPS and having the laptop sen
 | `pi/services/website-backend/app/dj_guest_email.py` | The DJ emails: a new request (to Tyler), approved, and a password reset link (to them) |
 | `pi/services/website-backend/app/dj_password_reset.py` | Password reset links: signed, one hour, spent once the password changes |
 | `pi/services/website-backend/scripts/create_dj_guest.py` | Makes a DJ by hand, resets its password, sets its stream password, turns it off or on |
-| `website/components/opium-den/GuestBooth.tsx` | The DJ booth (`/opium-den/live/booth`): login, setup checklist, on air or not, alerts, profile, their sets |
+| `website/components/opium-den/GuestBooth.tsx` | The DJ booth (`opiumden.live/booth`): login, setup checklist, on air or not, alerts, profile, their sets |
 | `website/components/opium-den/GuestEntry.tsx` | The DJ page before login: log in or make an account |
-| `website/app/opium-den/live/booth/guide` | The setup guide DJs follow |
-| `website/components/opium-den/DjProfile.tsx` | A DJ's public page (`/opium-den/live/dj?name=`) |
+| `website/den/app/booth/guide` | The setup guide DJs follow |
+| `website/components/opium-den/DjProfile.tsx` | A DJ's public page (`opiumden.live/dj?name=`) |
 | `website/app/admin/DjGuestsPanel.tsx` | Approving requests and managing DJs, on the DJ admin page |
 
 ## Recording
@@ -138,9 +138,9 @@ is `live`, Tommy's `tracepoint`. A room is its stream, its recording and live tr
 listeners, the people on its stage and its chat, all separate from any other room. On the
 site:
 
-- **The live section** (`/opium-den/live`) shows a monitor for each DJ on air (one off-air
+- **The live section** (`opiumden.live`) shows a monitor for each DJ on air (one off-air
   monitor when nobody is), each with its own listen button and way into its room.
-- **A room's page** is `/opium-den/live/room?room=<room>`. Without `?room=` it's the only
+- **A room's page** is `opiumden.live/room?room=<room>`. Without `?room=` it's the only
   room on air, a list to pick from when several are, or off air. Inside a room, any others
   live are listed under "Also live".
 - **Listening** to one room's stream puts you in that room. Someone's in one room at a time
@@ -158,7 +158,7 @@ site:
 
 Every set has a DJ, and the site says who: their name on the stream, the set list, the set
 page and the player, their photo where a set has no cover, and their own page
-(`/opium-den/live/dj?name=<handle>`) with their bio, links and every set they've played.
+(`opiumden.live/dj?name=<handle>`) with their bio, links and every set they've played.
 Friends stream from their own laptop and place; Tommy (Tracepoint) was the first.
 
 ### Tyler's own DJ profile
@@ -166,7 +166,7 @@ Friends stream from their own laptop and place; Tommy (Tracepoint) was the first
 Tyler is a DJ like everyone else, with a booth and a page, but on his admin login:
 
 - **It's linked to the admin account** (`dj_guests.user_id`, added by the `m0007`
-  migration). The admin login opens his booth at `/opium-den/live/booth`, the same booth
+  migration). The admin login opens his booth at `opiumden.live/booth`, the same booth
   everyone gets: name, bio, photo, links, his sets (private too), the live set's cover and
   alert, plus a link to the DJ admin. No separate DJ login or password card.
 - **He streams to `/live`**, as before, with icecast's own password from
@@ -185,7 +185,7 @@ docker exec -it website-backend-api python scripts/create_dj_guest.py --admin --
 
 ### How someone becomes one
 
-1. **They make an account.** There's one link to send a DJ: `/opium-den/live/booth`, also
+1. **They make an account.** There's one link to send a DJ: `opiumden.live/booth`, also
    linked from the live section's DJs bit. It's log in or make an account (`?join` opens on
    making one; a login that doesn't work offers making one with that handle). It takes a DJ
    name, a handle (their login, their page's address and their stream's mount), email,
@@ -194,7 +194,7 @@ docker exec -it website-backend-api python scripts/create_dj_guest.py --admin --
    They're logged straight in, but until they're approved the login only opens their own
    profile and setup ticks: no invite, no stream password, nothing public, and their photo
    only loads with a key their booth has.
-2. **Tyler approves.** DJ admin page (`/opium-den/live/admin`), DJs: Approve. They're on, their
+2. **Tyler approves.** DJ admin page (`opiumden.live/admin`), DJs: Approve. They're on, their
    stream password is made, and they get an email with their booth, the setup guide and the
    Tailscale invite. Turning one down deletes the account, and its login stops working.
 3. **The Tailscale invite is the same for everyone**: one reusable fart-pi share link, set
@@ -210,7 +210,7 @@ docker exec -it website-backend-api python scripts/create_dj_guest.py --admin --
    password). Only the invite and the settings need approval. It ticks the settings itself
    once icecast lets their butt in (`first_connected_at`), since that proves Tailscale and the
    settings work; what it can't see they tick by hand (`setup_done`). Both columns came with
-   the `m0010` migration. The guide (`/opium-den/live/booth/guide`) has the same
+   the `m0010` migration. The guide (`opiumden.live/booth/guide`) has the same
    instructions plus fixes. It's Tyler's laptop setup below in other words, with Mac steps too.
 5. **They play something.** Their booth flips to "You're on air", the live section says
    they're on the decks, and once they stop for a minute the set's on their page.
@@ -233,7 +233,7 @@ Nothing about a DJ touches `dj-stream/.env` or needs a container rebuilt.
 - **Several at once**: someone else being on doesn't stop a DJ going live: they get their
   own room next to the other one (Live rooms above). Their booth says who else is on. If
   butt drops and reconnects between two polls, that's two sets in the same room.
-- **Their booth** (`/opium-den/live/booth`), in tabs: Setup (the checklist, with the Tailscale
+- **Their booth** (`opiumden.live/booth`), in tabs: Setup (the checklist, with the Tailscale
   invite, butt settings, and show or renew the stream password), Go live (on air or not, and
   who else is; the live set's cover and alert), their sets to title, describe, cover, trim, make private or
   delete, their page (name, bio, photo, links), and their account (email, login password).
@@ -260,7 +260,7 @@ Nothing about a DJ touches `dj-stream/.env` or needs a container rebuilt.
 
 ### Looking after DJs
 
-All from the DJ admin page (`/opium-den/live/admin`), DJs:
+All from the DJ admin page (`opiumden.live/admin`), DJs:
 
 - **Forgotten login password**: they reset it themselves: "Forgot your password?" on the
   booth's log in (or "Email me a reset link" under Account) emails a link that works once,
@@ -304,7 +304,7 @@ DJ admin page, or by a DJ from their page while they're on air (DJs above).
 
 - **Signing up**: in the live room (off air the box sits where the message box goes; while
   live it's "Get notified" in the chat's header), the "Get an email when we go live" link
-  under the live section's live row, or `/opium-den/live/alerts` on its own, which is a
+  under the live section's live row, or `opiumden.live/alerts` on its own, which is a
   link worth sending people. Each asks "email me when": any DJ goes live (the default), or
   only one DJ (whoever's on air is listed first). There's no confirmation email: they're on
   the list straight away, and nothing's sent until the next alert. Anyone who shouldn't
@@ -360,7 +360,7 @@ something like `den@tyler-schwenk.com` instead of a personal address.
    ```
 5. `cd ~/tyler-schwenk.github.io/pi/services/website-backend && docker compose up -d`
    (recreates the container with the new settings).
-6. Sign yourself up at `tyler-schwenk.com/opium-den/live/alerts` and send a test from
+6. Sign yourself up at `opiumden.live/alerts` and send a test from
    the admin tab. Check it lands in the inbox and not spam.
 
 To use Gmail instead: `SMTP_HOST=smtp.gmail.com`, `SMTP_USERNAME` your address,
@@ -417,7 +417,7 @@ Play something and watch for:
 1. butt's meter moving (it's capturing the master)
 2. butt connecting by itself after ~5 s (status shows connected)
 3. `curl http://192.168.1.116:8000/dj/status` showing `"live": true` within a few seconds
-4. the live section (`/opium-den/live`) showing "live now" and playing
+4. the live section (`opiumden.live`) showing "live now" and playing
 5. after stopping for 60 s, butt disconnecting and a new set in the list (if it ran 2+ min)
 
 If butt's meter doesn't move, or capturing the output only works with the laptop speakers

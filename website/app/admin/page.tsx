@@ -19,7 +19,7 @@ import { Button } from "./ui";
 /**
  * The admin page (/admin): one login, then tabs for the display kiosk's
  * remote, the entrance song, who's home, galleries, uploads, RSVPs, Public Square
- * moderation and the site's analytics. The DJ admin lives in the den instead (/opium-den/live/admin), on the same
+ * moderation and the site's analytics. The DJ admin lives at opiumden.live/admin instead, on the same
  * login. Built for a phone first: tabs sit in a bar along the bottom on small screens and move
  * up into the header on a laptop. The open tab lives in the url hash
  * (/admin#galleries), so a tab can be bookmarked and the back button steps

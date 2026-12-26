@@ -24,7 +24,7 @@ import { Button, Card, Field, FlashMessage, Muted, Toolbar, useFlash, useInputCl
  * description (the backend does it), editable in the set list like any set.
  *
  * Two versions share the form: the admin's (the DJ admin page), with who's signed up and remove,
- * and a guest dj's (their booth, /opium-den/live/guest), which only gets the count, and can only send while
+ * and a guest dj's (their booth, opiumden.live/booth), which only gets the count, and can only send while
  * they're on air, once per set.
  */
 

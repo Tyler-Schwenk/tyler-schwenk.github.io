@@ -1,22 +1,17 @@
-"use client";
-
-import { useRouter } from "next/navigation";
-import { useEffect } from "react";
 import { SET_PAGE_PATH } from "@/app/opium-den/djApi";
+import MovedPage from "@/components/opium-den/MovedPage";
+import { denPageMetadata } from "@/den/denMetadata";
+import { DEN_SITE_URL } from "@/lib/siteMetadata";
 
-/**
- * where set pages used to be, before the dj sets moved under /opium-den/live. links to
- * it were already shared, so it forwards to the same set's page there, query and all.
- * a static export can't redirect on the server, hence doing it on the client.
- *
- * @returns {JSX.Element} a one-line note while it forwards.
- */
+const NEW_URL = `${DEN_SITE_URL}${SET_PAGE_PATH}`;
+
+export const metadata = denPageMetadata({
+  title: "Past set",
+  description: "A recorded DJ set from the Opium Den, with its chat replaying as it plays",
+  path: NEW_URL,
+});
+
+/** where set pages were first, before /opium-den/live. */
 export default function OldSetPage() {
-  const router = useRouter();
-
-  useEffect(() => {
-    router.replace(`${SET_PAGE_PATH}${window.location.search}`);
-  }, [router]);
-
-  return <p className="px-5 pt-28 text-sm text-den-faint">taking you to the set...</p>;
+  return <MovedPage to={NEW_URL} />;
 }

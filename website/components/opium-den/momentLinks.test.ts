@@ -24,7 +24,7 @@ describe("moment links", () => {
 
 describe("momentUrl", () => {
   it("adds the moment to the set's link", () => {
-    expect(momentUrl("https://x.com", "/opium-den/live/set?id=3", 5025)).toBe("https://x.com/opium-den/live/set?id=3&t=1:23:45");
-    expect(momentUrl("https://x.com", "/opium-den/live/set?id=3", 0.4)).toBe("https://x.com/opium-den/live/set?id=3");
+    expect(momentUrl("https://x.com", "/set?id=3", 5025)).toBe("https://x.com/set?id=3&t=1:23:45");
+    expect(momentUrl("https://x.com", "/set?id=3", 0.4)).toBe("https://x.com/set?id=3");
   });
 });

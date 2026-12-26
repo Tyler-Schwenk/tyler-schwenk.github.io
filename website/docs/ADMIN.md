@@ -16,7 +16,7 @@
 | Public Square | `#square` | Moderation: newest posts, expand to read comments, hard-delete a post (with its comments and votes) or a comment |
 | Analytics | `#analytics` | Site traffic: visitors, page views, views per day, top pages, referrers, countries, devices, and the people the site knows by name (`pi/docs/services/analytics.md`) |
 
-The DJ admin isn't a tab: it lives in the den at `/opium-den/live/admin` (below).
+The DJ admin isn't a tab: it lives in the den at `opiumden.live/admin` (below).
 
 It's linked from the bottom of the home page ("ADMIN"). It's `noindex` and not in the
 sitemap. The open tab lives in the url hash, so `tyler-schwenk.com/admin#display` can be
@@ -75,7 +75,7 @@ Dark slate with an orange accent, matching the gallery pages.
 
 ## DJ admin
 
-`/opium-den/live/admin` (`website/app/opium-den/live/admin/page.tsx`,
+`opiumden.live/admin` (`website/den/app/admin/page.tsx`,
 `website/components/opium-den/DjAdmin.tsx`) is the DJ side of the admin, in the den's frame
 with these pages' cards drawn in the den's look (`UiLookProvider`): while the stream's live, an "On air now" card to give
 the set being recorded its cover image and add DJs playing on it. Live alerts: write an email and send it to everyone
@@ -107,8 +107,8 @@ set's card, which the DJ booth's "Your sets" shares:
 
 Cover and trim errors from any card show above the list; the on air card shows its own.
 
-It's on the same login as `/admin` (`ADMIN_TOKEN_STORAGE_KEY` in `adminApi.ts`), so signed
-in to one is signed in to both. Signed out it shows the login form (`LoginScreen` with
+It's on the same login as `/admin` (`ADMIN_TOKEN_STORAGE_KEY` in `adminApi.ts`):
+the same email and password work, but each site keeps its own: signing in on one doesn't sign you in on the other. Signed out it shows the login form (`LoginScreen` with
 `fullScreen={false}`). The live section's top bar links to it ("DJ admin") only while the
 browser's signed in as the admin (`DjAdminLink`). `noindex`, not in the sitemap. The cards
 are still the files below in `website/app/admin/`, shared with the DJ booth.
@@ -127,7 +127,7 @@ The DJ admin page's DJs card (`DjGuestsPanel`) is where DJs are let in and looke
 - A warning, once there's an approved DJ, while the shared Tailscale invite (`DJ_GUEST_TAILSCALE_INVITE_URL` in the
   backend's `.env`) isn't set, since DJs can't reach the stream without it.
 
-Their own side, the booth at `/opium-den/live/booth`, is in `website/docs/OPIUM_DEN.md#djs`;
+Their own side, the booth at `opiumden.live/booth`, is in `website/docs/OPIUM_DEN.md#djs`;
 the whole flow in `pi/docs/services/dj-stream.md#djs`.
 
 ### Auth

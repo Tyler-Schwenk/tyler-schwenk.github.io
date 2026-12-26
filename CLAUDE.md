@@ -1,6 +1,7 @@
 # tyler-schwenk.com monorepo
 
 - `website/`: Next.js static site. A push to main deploys it to GitHub Pages (`.github/workflows/deploy.yml`, builds from `website/`).
+- `website/den/`: a second Next.js app, opiumden.live (the opium den's live section), sharing `website/`'s components. The same push deploys it: `website/docs/DEN_SITE.md`.
 - `pi/`: FastAPI backend and Docker Compose services for the fart-pi home server. The Pi pulls this repo and runs them.
 - `input/`: gitignored source media, one folder per feature (`input/disco/`, `input/opium-den/`...): full-size art, raw video, copyrighted songs. New source files go here, not the repo root. Each feature's docs say what was cut from them.
 

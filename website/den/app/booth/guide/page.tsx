@@ -2,13 +2,12 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { BOOTH_GUIDE_PATH, BOOTH_JOIN_PATH, BOOTH_PATH, DJ_STREAM_SERVER, LIVE_SECTION_PATH } from "@/app/opium-den/djApi";
 import { ButtCommonSettings, InstallTailscale, SettingsTable, SoundIntoButt } from "@/components/opium-den/DjSetupSteps";
-import { DEFAULT_PREVIEW_IMAGE, pageMetadata } from "@/lib/siteMetadata";
+import { denPageMetadata } from "@/den/denMetadata";
 
-export const metadata = pageMetadata({
+export const metadata = denPageMetadata({
   title: "DJ setup guide",
   description: "How to stream a DJ set live into the Opium Den from your own laptop",
   path: BOOTH_GUIDE_PATH,
-  image: DEFAULT_PREVIEW_IMAGE,
 });
 
 const LINK_CLASS = "border-b border-den-accent text-den-ink transition-colors hover:text-den-accent-soft";

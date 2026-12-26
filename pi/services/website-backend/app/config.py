@@ -131,8 +131,9 @@ class Settings(BaseSettings):
     # the one reusable fart-pi share invite every approved guest dj gets (Tailscale admin
     # console, fart-pi, Share, reusable link). Empty means their booth says it's coming.
     DJ_GUEST_TAILSCALE_INVITE_URL: str = ""
-    # where links in emails point: the site's pages, and the api for one-click unsubscribe
-    SITE_URL: str = "https://tyler-schwenk.com"
+    # where links in emails point: the den's own site (website/den), and the api for
+    # one-click unsubscribe
+    DEN_SITE_URL: str = "https://opiumden.live"
     PUBLIC_API_URL: str = "https://api.tyler-schwenk.com"
 
     # Pac-Tyler data (written by pac-tyler-updater, mounted as a volume)
@@ -145,10 +146,9 @@ class Settings(BaseSettings):
 
     @property
     def cors_origins_list(self) -> list[str]:
-        """Parse CORS origins from comma-separated string."""
-        if not self.CORS_ORIGINS:
-            return []
-        return [origin.strip() for origin in self.CORS_ORIGINS.split(",")]
+        """CORS_ORIGINS split up, plus the den's site."""
+        origins = [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
+        return [*origins, self.DEN_SITE_URL]
 
 
 # Global settings instance

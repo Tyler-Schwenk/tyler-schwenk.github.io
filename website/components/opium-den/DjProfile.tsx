@@ -65,7 +65,7 @@ function ProfileHeader({ profile }: { profile: DjGuestProfile }) {
 }
 
 /**
- * a guest dj's public page (/opium-den/live/dj?name=<handle>): their photo, name, bio and
+ * a guest dj's public page (opiumden.live/dj?name=<handle>): their photo, name, bio and
  * links, then every set they've played, drawn to scale like the live section's list and
  * playing through the site's shared player. their name links here from their sets and
  * the live monitor. a static page reading the query on the client, so new djs need no

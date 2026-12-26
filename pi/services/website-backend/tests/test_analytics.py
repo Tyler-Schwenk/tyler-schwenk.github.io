@@ -92,6 +92,7 @@ def test_clean_path_and_referrer():
     assert clean_path("/") == "/"
     assert clean_path("/events/disco/") == "/events/disco"
     assert referrer_host("https://tyler-schwenk.com/kiln") is None
+    assert referrer_host("https://opiumden.live/") is None
     assert referrer_host("not a url") is None
 
 

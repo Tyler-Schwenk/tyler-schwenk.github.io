@@ -7,6 +7,8 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "dev:den": "node den/copyShared.mjs && next dev den",
+    "build:den": "node den/copyShared.mjs && next build den",
     "start": "next start",
     "lint": "eslint",
     "type-check": "tsc --noEmit",

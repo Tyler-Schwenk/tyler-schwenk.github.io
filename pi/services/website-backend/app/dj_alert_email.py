@@ -28,7 +28,7 @@ ALERT_TEXT = """{body}
 Join the room: {room_url}
 
 --
-You're getting this because you signed up for live alerts on tyler-schwenk.com.
+You're getting this because you signed up for live alerts on opiumden.live.
 Unsubscribe: {unsubscribe_url}"""
 
 ALERT_HTML = """<!doctype html>
@@ -46,7 +46,7 @@ ALERT_HTML = """<!doctype html>
 <tr><td style="padding-bottom:10px;border-bottom:1px solid {ink};font-family:{sans};font-size:32px;font-weight:800;line-height:1.1;letter-spacing:-1px;color:{ink};">{heading}</td></tr>
 <tr><td style="padding:24px 0 20px;font-family:{sans};font-size:16px;line-height:1.55;color:{ink};">{body}</td></tr>
 <tr><td style="padding-bottom:40px;font-family:{sans};font-size:16px;line-height:1.55;color:{ink};">Join the room <a href="{room_url}" style="color:{ink};font-weight:700;text-decoration:none;border-bottom:2px solid {accent};">here</a>.</td></tr>
-<tr><td style="padding-top:12px;border-top:1px solid {muted};font-family:{mono};font-size:11px;line-height:1.6;color:{muted};">You're getting this because you signed up for live alerts on tyler-schwenk.com. <a href="{unsubscribe_url}" style="color:{muted};text-decoration:underline;">Unsubscribe</a></td></tr>
+<tr><td style="padding-top:12px;border-top:1px solid {muted};font-family:{mono};font-size:11px;line-height:1.6;color:{muted};">You're getting this because you signed up for live alerts on opiumden.live. <a href="{unsubscribe_url}" style="color:{muted};text-decoration:underline;">Unsubscribe</a></td></tr>
 </table>
 </td></tr>
 </table>
