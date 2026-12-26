@@ -59,18 +59,21 @@ export function liveDetails(streams: DjLiveStream[]): string {
  *
  * @param {object} props
  * @param {DjLiveStream[]} props.streams - the live streams it's about, none off air (or before the first answer).
+ * @param {boolean} [props.offAirNote] - off air, say when it streams.
  * @param {string} [props.className] - spacing and size classes.
  * @returns {JSX.Element} the status line.
  */
 export default function LiveStatus({
   streams,
+  offAirNote = true,
   className = "text-xs",
 }: {
   streams: DjLiveStream[];
+  offAirNote?: boolean;
   className?: string;
 }) {
   const live = streams.length > 0;
-  const details = liveDetails(streams);
+  const details = live || offAirNote ? liveDetails(streams) : "";
   return (
     <p className={`flex items-start gap-2 font-den-mono text-den-muted ${className}`}>
       {live ? (

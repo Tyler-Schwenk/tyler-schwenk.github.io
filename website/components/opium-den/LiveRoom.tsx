@@ -163,7 +163,10 @@ export default function LiveRoom() {
         </div>
         <div className="min-w-0 flex-1">
           <h1 className={`${styles.heading} truncate text-lg sm:text-2xl`}>{roomName === null && others.length > 1 ? "Live rooms" : "Live room"}</h1>
-          <LiveStatus streams={roomName === null ? others : stream ? [stream] : []} className="mt-1 text-[11px]" />
+          {/* with no room picked and nobody on, the big "off air" below says it */}
+          {(roomName !== null || others.length > 0) && (
+            <LiveStatus streams={roomName === null ? others : stream ? [stream] : []} offAirNote={false} className="mt-1 text-[11px]" />
+          )}
           {error && !status && <p className="mt-0.5 font-den-mono text-[11px] text-den-muted">{error}</p>}
         </div>
         {startMs !== null && (

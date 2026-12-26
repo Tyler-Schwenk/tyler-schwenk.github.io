@@ -82,8 +82,8 @@ export default function SetTrace({
           className={`absolute inset-0 h-full w-full ${loading ? "animate-pulse" : ""}`}
         />
         {current && (
-          <span className="den-pen pointer-events-none absolute inset-y-0 w-px bg-den-accent" style={{ left: `${playedPct}%` }}>
-            <span className="absolute -bottom-4 left-2 font-den-mono text-[10px] tabular-nums text-den-accent-soft">
+          <span className="den-pen den-pen-thin pointer-events-none absolute inset-y-0 w-px bg-den-accent" style={{ left: `${playedPct}%` }}>
+            <span className="absolute -bottom-4 left-1 font-den-mono text-[10px] tabular-nums text-den-accent-soft">
               {formatDuration(scrub.value)}
             </span>
           </span>

@@ -272,10 +272,7 @@ export default function LiveTrace({ room, startMs, nowMs }: { room: string | nul
       <p className="mt-2 flex justify-center">
         <SegmentText text="Off air" className="h-12 sm:h-16" />
       </p>
-      <p className="mt-5 text-balance font-den-mono text-den-muted">
-        Leave your email and you&apos;ll hear the moment the decks are on.
-      </p>
-      <div className="mx-auto mt-5 flex w-full max-w-md justify-center text-left">
+      <div className="mx-auto mt-7 flex w-full max-w-md justify-center text-left">
         <AlertSignup prominent className="w-full sm:w-auto" />
       </div>
     </div>

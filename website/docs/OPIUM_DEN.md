@@ -91,8 +91,8 @@ live, so the same classes work. While you're there the player bar matches. The r
   (`.tagRed` for playing). `.field` is a text box.
 - `.amber`: recolours a section amber. The past sets use it.
 - `.den-pen`: the tuner's glowing orange needle, at "now" on a live trace and wherever playback is
-  on a set's waveform (the list, the set page) or a rewound live trace. `.den-needle` is the same
-  as a seek slider's knob (`SliderBar`'s `needle`) and on the phone player bar's progress line.
+  on a set's waveform (the list, thinner with `.den-pen-thin`, and the set page) or a rewound live
+  trace. `.den-needle` is the thin one as a seek slider's knob (`SliderBar`'s `needle`) and on the phone player bar's progress line.
 - `.den-wave` cuts waveforms into segments.
 
 ## The den
@@ -231,7 +231,7 @@ the live alert emails point (the sender's room).
   bar when a past set's playing, via the `--den-bar-clearance` variable `PlayerBar` sets on
   the body), so the page itself never scrolls and the message box sits at the bottom where
   a thumb is. On top, a compact header: the set's cover, "Live room", the status
-  line, the time on air in segment digits (not on phones), the red play button, "Go live" while you're listening from earlier on, and volume
+  line (not when the big "off air" is under it), the time on air in segment digits (not on phones), the red play button, "Go live" while you're listening from earlier on, and volume
   on desktop. Under it while live, the stage (below), then the chat panel filling the rest; off air it's just the chat. "Live from the den" at the top goes back to the section,
   and while the stream's loaded a **Minimize** button next to it shrinks the room back to the player bar.
 - **Coming in** (`RoomEntry`): while live, you pick a name and a look before you're in,

@@ -628,22 +628,30 @@ body:has(.den-hifi) .den-invert .font-den-mono {
 }
 
 /* where playback (or the live trace) is up to: a tuner dial's lit needle */
-.den-hifi .den-pen,
-.den-hifi .den-needle,
-body:has(.den-hifi) .den-invert .den-needle {
+.den-hifi .den-pen {
   width: 5px;
   background: linear-gradient(90deg, #ff5a1f, #ffc48a 50%, #ff5a1f);
   box-shadow: 0 0 14px 2px rgb(255 90 31 / 0.75);
+  margin-left: -2px;
 }
 
-.den-hifi .den-pen {
-  margin-left: -2px;
+/* thinner, for the small waveforms and seek sliders */
+.den-hifi .den-pen-thin,
+.den-hifi .den-needle,
+body:has(.den-hifi) .den-invert .den-needle {
+  width: 2px;
+  background: #ff7a45;
+  box-shadow: 0 0 6px 1px rgb(255 90 31 / 0.6);
+}
+
+.den-hifi .den-pen-thin {
+  margin-left: -1px;
 }
 
 /* the same needle as a seek slider's knob, always lit */
 .den-hifi .den-needle,
 body:has(.den-hifi) .den-invert .den-needle {
-  height: 18px;
+  height: 14px;
   border-radius: 0;
   opacity: 1;
 }

@@ -20,10 +20,6 @@ export default function Everything() {
       <main className="min-h-screen bg-[#fffef8] text-black font-serif px-5 pt-24 pb-16">
         <div className="max-w-2xl mx-auto">
           <h1 className="text-3xl font-bold mb-2">Everything</h1>
-          <p className="mb-8">
-            Everything I&apos;ve made with computers: this website, the home server, the house, and
-            whatever else. Click a heading to open it.
-          </p>
           {EVERYTHING_CATEGORIES.map((category) => (
             <details key={category.id} className="mb-6">
               <summary className="cursor-pointer text-xl font-bold">
