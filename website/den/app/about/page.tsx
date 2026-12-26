@@ -13,7 +13,7 @@ export const metadata = denPageMetadata({
 export default function AboutPage() {
   return (
     <main className="mx-auto w-full max-w-3xl px-4 pb-16 pt-8 sm:px-8 sm:pt-10">
-      <div className="flex justify-end pb-12 font-den-mono text-[11px] uppercase">
+      <div className="flex pb-12 font-den-mono text-[11px] uppercase">
         <Link href={LIVE_SECTION_PATH} className="transition-colors hover:text-den-accent-soft">
           &larr; Live from the den
         </Link>

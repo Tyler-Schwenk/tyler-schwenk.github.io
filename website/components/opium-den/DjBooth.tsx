@@ -7,7 +7,6 @@ import { useDjStream } from "@/components/opium-den/useDjStream";
 import AlertSignup from "./AlertSignup";
 import { useDenPlayer, useDenRoom } from "./DenPlayerProvider";
 import DisplayHero from "./DisplayHero";
-import GuestDjsSection from "./GuestDjsSection";
 import DisplaySection from "./DisplaySection";
 import LiveHero from "./LiveHero";
 import ReplayHero from "./ReplayHero";
@@ -16,8 +15,7 @@ import SetList from "./SetList";
 /**
  * the live section's booth: the page's title and meters, a live monitor for each dj on air (each the
  * way into their own live room; when nobody's on, a past set replaying as if it were on,
- * see ReplayHero), the artists (each linking to their page, with the way in for new
- * ones), then the archive of every past set, filterable by artist. the replay's monitor asks people to sign up for live
+ * see ReplayHero), then the archive of every past set, filterable by artist. the replay's monitor asks people to sign up for live
  * alerts; while live, the small signup link sits under it.
  * it plays through the site's shared player (DenPlayerProvider), so starting a set stops
  * the stream and vice versa, and the player bar follows you around the site. only people
@@ -68,8 +66,6 @@ export default function DjBooth() {
         ))}
       </div>
       {streams.length > 0 && <AlertSignup djId={streams[0].dj?.id ?? null} className="mt-4" />}
-
-      <GuestDjsSection />
 
       {sets && (
         <SetList

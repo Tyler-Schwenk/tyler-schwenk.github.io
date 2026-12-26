@@ -334,8 +334,8 @@ export default function SetReplay() {
 
   return (
     <main className="mx-auto flex h-[calc(100dvh-var(--den-bar-clearance,0px))] w-full max-w-4xl flex-col px-4 pb-4 sm:px-8 sm:pb-6">
-      {/* the menu button's row: it sits fixed top-left, so this just leaves it room */}
-      <div className="flex h-20 shrink-0 items-center justify-end gap-4 sm:h-24">
+      {/* the menu button's row: it sits fixed top-right, so this just leaves it room */}
+      <div className="flex h-20 shrink-0 items-center gap-4 pr-14 sm:h-24">
         <Link href={ARCHIVE_PATH} className="font-den-mono text-[11px] uppercase transition-colors hover:text-den-accent-soft">
           &larr; Archive
         </Link>

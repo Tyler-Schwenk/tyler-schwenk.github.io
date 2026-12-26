@@ -27,8 +27,8 @@ tests cover both apps.
 
 ## The menu
 
-`DenMenu`, the hamburger top left on every page: Live (the live room), Artists and Archive
-(sections of the front page, `ARTISTS_PATH` and `ARCHIVE_PATH`) and About (`/about`). It's a
+`DenMenu`, the hamburger top right on every page: Home, Live (the live room), Artists (`/artists`),
+Archive (a section of the front page, `ARCHIVE_PATH`) and About (`/about`). It's a
 native popover, so Esc or a tap outside shuts it. Nothing on the site links back to
 tyler-schwenk.com.
 

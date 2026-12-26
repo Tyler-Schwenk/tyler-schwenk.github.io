@@ -7,7 +7,7 @@ import {
   djGuestPhotoUrl,
   djSetTrack,
   fetchDjProfile,
-  LIVE_SECTION_PATH,
+  ARTISTS_PATH,
   type DjGuestProfile,
 } from "@/app/opium-den/djApi";
 import { usePoll } from "@/lib/usePoll";
@@ -83,8 +83,8 @@ export default function DjProfile() {
   return (
     <main className="mx-auto w-full max-w-6xl px-4 pb-16 pt-24 sm:px-8 sm:pt-28">
       <div className="flex justify-between border-b border-den-ink pb-2.5 font-den-mono text-[11px] uppercase">
-        <Link href={LIVE_SECTION_PATH} className="transition-colors hover:text-den-accent-soft">
-          &larr; Live from the den
+        <Link href={ARTISTS_PATH} className="transition-colors hover:text-den-accent-soft">
+          &larr; Artists
         </Link>
       </div>
 

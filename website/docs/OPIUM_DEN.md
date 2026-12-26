@@ -11,7 +11,7 @@ tyler-schwenk.com; the live section is its own site, opiumden.live (`DEN_SITE.md
   `website/docs/MUSIC_LIBRARY.md`.
 - **The live section**, everything DJ, on `opiumden.live`:
   - `opiumden.live`: the section's front page. A live monitor for each DJ on air (the
-    way into their room, with the live alerts signup), the artists, and the archive of
+    way into their room, with the live alerts signup), and the archive of
     every past set.
   - `opiumden.live/room?room=<room>`: a live room, a live stream's full view. The
     stream, how long it's been on, who's listening, and a chat. Several DJs can be on at
@@ -24,6 +24,7 @@ tyler-schwenk.com; the live section is its own site, opiumden.live (`DEN_SITE.md
   - `opiumden.live/dj?name=<handle>`: a DJ's page: their photo, bio, links and sets.
   - `opiumden.live/booth`: the DJ booth, where DJs log in (Tyler with the admin login).
     `?join` opens it on making an account, and `/guide` is the setup guide.
+  - `opiumden.live/artists`: everyone who plays here, and the way in for DJs.
   - `opiumden.live/about`: what the station is (`DEN_SITE.md`).
   - `opiumden.live/admin`: Tyler's DJ admin (sets, alerts, DJs, chat, room
     pictures), on the admin login. The live section's top bar links to it only while the
@@ -84,7 +85,7 @@ live, so the same classes work. While you're there the player bar matches. The r
   VT323 for the small running text (descriptions, chat, times, forms), always at 16px or up.
   `SegmentText` for the big readouts.
 - `SegmentText`: slanted 14 segment digits and letters, unlit segments faintly showing, for the
-  time on air, the stats, the DJs' numbers and "off air". Letters, digits and `- : .` only.
+  time on air, the stats and "off air". Letters, digits and `- : .` only.
 - `DisplayHero`: the front page's title under an arc level meter (`DenLogo`, also on the about page), with a spectrum either side on
   wide screens. They move while something plays, for show; nothing measures the sound.
 - `DisplaySection`: a section with its name set into a bracket line, and room for a link.
@@ -132,11 +133,11 @@ added from the booth. Everywhere above names them all, its own DJ first (`djByli
 in with its own DJ's photo. It's on every one of their pages, where it's named even
 though the other sets there aren't.
 
-Between the live monitors and the archive, "Artists" (`GuestDjsSection`, in `DjBooth`) lists every approved DJ who's on, Tyler too, each
-linking to their page. Top right of its heading, the booth's way in: "Log in / Sign up", or
+`/artists` (`ArtistsPage`) lists every approved DJ who's on, Tyler too, with their photo and bio (if
+they've written one), each linking to their page. Next to its heading, the booth's way in: "Log in / Sign up", or
 "Your booth" when the browser's logged in as a DJ or the admin.
 
-- **Header**: `DisplayHero`, "Live from the den" under the arc meter. The menu sits top left
+- **Header**: `DisplayHero`, "Live from the den" under the arc meter. The menu sits top right
   (`DEN_SITE.md`).
 - **Live monitors** (`LiveHero`, one per DJ on air, stacked, from `status.streams`; the
   replay below when nobody is): each the way into its room.
@@ -740,7 +741,7 @@ title matches but the mix or edit doesn't.
 | `website/components/opium-den/DjLink.tsx` | A DJ's name linking to their page, for bylines |
 | `website/components/opium-den/DjLinks.tsx` | Everyone on a set or stream, each name linked, "b2b" between |
 | `website/components/opium-den/DjProfile.tsx` | A DJ's page: header, links and their sets |
-| `website/components/opium-den/GuestDjsSection.tsx` | The live section's artist list and the way in for DJs |
+| `website/den/app/artists/page.tsx`, `website/components/opium-den/ArtistsPage.tsx` | The artists page: everyone's bio and the way in for DJs |
 | `website/components/opium-den/GuestEntry.tsx` | The booth logged out: log in or make an account tabs (in the url) |
 | `website/components/opium-den/GuestJoinForm.tsx` | Making an account, which logs them in |
 | `website/components/opium-den/GuestSetup.tsx` | The booth's "Setup": the checklist |

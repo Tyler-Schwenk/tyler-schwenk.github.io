@@ -14,7 +14,7 @@ export const metadata = denPageMetadata({
 
 /**
  * the live section: everything dj. the live monitor (the live room's way in, with
- * alerts), the artists (tyler too) with the way in for new ones, then the archive: every
+ * alerts), then the archive: every
  * recorded set drawn to scale, filterable by artist, each opening out to its waveform and chat. signed in as the admin, the top
  * bar also links to the dj admin. see website/docs/OPIUM_DEN.md.
  *
