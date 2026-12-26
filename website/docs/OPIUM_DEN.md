@@ -79,9 +79,10 @@ around it, which flips the den's tokens to green on black with orange-red for an
 live, so the same classes work. While you're there the player bar matches. The rest is in
 `components/opium-den/hifi.module.css`:
 
-- **Type**: Michroma (`--font-den-wide`) for titles and labels (`.heading`, `.label`), VT323 for
-  running text (what `font-den-mono` becomes here, always at 16px or up). Pages without the
-  full treatment yet (sets, the booth, alerts) have Doto dot matrix titles.
+- **Type**: three looks only. Michroma (`--font-den-wide`) for titles, buttons and labels:
+  `.heading`, `.label`, every h1 to h3, and any `font-den-mono` in caps (except the tiniest, 10px).
+  VT323 for the small running text (descriptions, chat, times, forms), always at 16px or up.
+  `SegmentText` for the big readouts.
 - `SegmentText`: slanted 14 segment digits and letters, unlit segments faintly showing, for the
   time on air, the stats, the DJs' numbers and "off air". Letters, digits and `- : .` only.
 - `DisplayHero`: the front page's title under an arc level meter, with a spectrum either side on
@@ -504,7 +505,9 @@ player bar when it's showing.
   on. Click or drag anywhere to play from there, even when the set isn't loaded yet
   (`play(track, startAtS)` holds the position until the file's metadata is in). Elapsed and
   total time sit in its bottom corners. An invisible range input lies over it
-  (`RangeOverlay`, shared with `SliderBar`), so keyboards and screen readers seek it too.
+  (`RangeOverlay`, shared with `SliderBar`), so keyboards and screen readers seek it too. On a
+  touchscreen a tap jumps there and a sideways drag scrubs, but scrolling the page from on top of
+  one does nothing (`useSliderTouch`). Every slider and waveform works this way.
   It's as many bars as fit the width (3px each), each the loudest of its slice. While it
   loads it's flat faint pulsing bars, and if it fails they stop pulsing, it says so and
   still seeks.

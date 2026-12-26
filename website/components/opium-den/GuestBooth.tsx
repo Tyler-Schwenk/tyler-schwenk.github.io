@@ -79,7 +79,7 @@ function BoothHeader({ children }: { children?: ReactNode }) {
           Setup guide &rarr;
         </Link>
       </div>
-      <h1 className="mt-10 text-[2.5rem] font-extrabold leading-none tracking-[-0.045em] sm:text-6xl">
+      <h1 className="mt-10 text-3xl leading-tight sm:text-5xl">
         DJ booth<span className="text-den-accent">.</span>
       </h1>
       {children}

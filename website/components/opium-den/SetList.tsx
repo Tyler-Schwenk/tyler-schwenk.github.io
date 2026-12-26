@@ -254,13 +254,13 @@ function SetRow({
         <div className="min-w-0">
           <Link
             href={djSetPagePath(set.id)}
-            className={`block font-den-mono !text-2xl !leading-none transition-colors ${
+            className={`${styles.heading} block break-words text-[0.875rem] leading-snug transition-colors ${
               current ? "text-den-accent-soft" : "hover:text-den-accent-soft"
             }`}
           >
             {title}
           </Link>
-          <p className="mt-1 font-den-mono text-[11px] uppercase text-den-muted">
+          <p className="mt-1 font-den-mono text-[11px] text-den-muted">
             {namesDjs && (
               <>
                 <DjLinks credits={set} /> ·{" "}

@@ -138,7 +138,7 @@ export function DenButton({ className = "", type = "submit", ...props }: ButtonH
   return (
     <button
       type={type}
-      className={`rounded-full bg-den-ink px-6 py-3 text-base font-semibold text-den-bg transition hover:bg-den-accent active:scale-95 disabled:opacity-40 ${className}`}
+      className={`den-button rounded-full bg-den-ink px-6 py-3 text-base font-semibold text-den-bg transition hover:bg-den-accent active:scale-95 disabled:opacity-40 ${className}`}
       {...props}
     />
   );

@@ -34,10 +34,10 @@ const BUTT_SERVER_SETTINGS: [string, ReactNode][] = [
  */
 function Step({ number, title, children }: { number: number; title: string; children: ReactNode }) {
   return (
-    <section id={`step-${number}`} className="mt-12 grid scroll-mt-28 gap-3 sm:grid-cols-[3rem_minmax(0,1fr)]">
+    <section id={`step-${number}`} className="mt-12 grid scroll-mt-28 gap-3 sm:grid-cols-[4rem_minmax(0,1fr)]">
       <p className="font-den-mono text-[11px] uppercase text-den-accent">step {number}</p>
       <div className="min-w-0">
-        <h2 className="text-2xl font-bold tracking-tight">{title}</h2>
+        <h2 className="text-lg sm:text-xl">{title}</h2>
         <div className="mt-3 flex flex-col gap-3 leading-relaxed text-den-muted [&_b]:font-semibold [&_b]:text-den-ink">
           {children}
         </div>
@@ -66,7 +66,7 @@ export default function GuidePage() {
         </Link>
       </div>
 
-      <h1 className="mt-10 text-[2.75rem] font-extrabold leading-[0.9] tracking-[-0.05em] sm:text-6xl">
+      <h1 className="mt-10 text-3xl leading-tight sm:text-5xl">
         DJ setup<span className="text-den-accent">.</span>
       </h1>
       <p className="mt-6 max-w-2xl text-base leading-relaxed text-den-muted sm:text-[17px]">
@@ -144,7 +144,7 @@ export default function GuidePage() {
       </Step>
 
       <section className="mt-14 border-t border-den-ink pt-6">
-        <h2 className="text-2xl font-bold tracking-tight">If it doesn&apos;t work</h2>
+        <h2 className="text-lg sm:text-xl">If it doesn&apos;t work</h2>
         <dl className="mt-4 flex flex-col gap-4 text-sm leading-relaxed">
           <div>
             <dt className="font-semibold">butt can&apos;t connect at all</dt>
