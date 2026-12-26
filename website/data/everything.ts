@@ -84,10 +84,9 @@ export const EVERYTHING_CATEGORIES: EverythingCategory[] = [
     description: "things the house does by itself, mostly through the big speakers.",
     entries: [
       { title: "Trash reminder", description: "every thursday evening, in matt's voice, and takes over the screens until someone says it's done." },
-      { title: "Entrance song", description: "plays an intro song with a countdown to the drop, so you can open the door right on it." },
+      { title: "Entrance song", description: "plays my intro song when I'm about to enter the house" },
       { title: "Mallard quacks", description: "every time someone counts a mallard, the house quacks and the screens tick the count up.", href: "/mallard" },
       { title: "Presence", description: "works out who's home via evil nefarious actions." },
-      { title: "House ghost", description: "a scary voice greets roommates by name when they get home." },
     ],
   },
   {
@@ -95,14 +94,14 @@ export const EVERYTHING_CATEGORIES: EverythingCategory[] = [
     title: "Hardware and builds",
     description: "the physical stuff: things I built, wired up or bolted to the house.",
     entries: [
-      { title: "Solar setup", description: "240 watts of panels on the roof charging a battery, built to learn what solar actually costs and where the power goes. it runs the corner console.", href: "/solar" },
+      { title: "Solar setup", description: "240 watts of panels on the roof charging a battery, built to learn what solar actually costs and where the power goes.", href: "/solar" },
       { title: "Corner console", description: "the living room console: the kiosk laptop open on top of a second monitor, running off the solar battery.", href: "/console" },
       { title: "Big speakers", description: "powered speakers wired into the kiosk laptop's headphone jack. every sound the house makes comes out of them." },
       { title: "fart-pi", description: "a raspberry pi 5 on ethernet with an external ssd for the photos, music and dj sets." },
       { title: "Kiln logger", description: "a type k thermocouple through a max31856 amp into a raspberry pi 3b+ (castpi), sending every reading to fart-pi. read-only sd card, so it can lose power any time and just picks back up.", href: "/kiln" },
       { title: "Mallard counter display", description: "a little oled screen on a pi that shows the current mallard count." },
       { title: "Garden timelapse", description: "a camera watching the garden all season. a script pulls the footage off its memory card and stitches it into one video.", href: "/garden" },
-      { title: "DJ setup", description: "a ddj-400 and rekordbox, streaming straight to the pi whenever there's sound.", href: DEN_SITE_URL },
+      { title: "DJ setup", description: "a ddj-400 and rekordbox, streaming via 'BUTT' to the pi whenever there's sound.", href: DEN_SITE_URL },
       { title: "Keg bike", description: "a bike that carries a keg in the middle, built by julian, joel and dax. it got lighter as we rode it around fiesta island.", href: "/biking" },
       { title: "The Milk Man", description: "milk crate cargo commuter turned bullhorn aero machine, with my first custom frame bag.", href: "/biking" },
     ],
@@ -113,8 +112,8 @@ export const EVERYTHING_CATEGORIES: EverythingCategory[] = [
     description: "machine learning for listening to frogs.",
     entries: [
       { title: "Ribbit Radar", description: "the first ml audio detection system I got working for the california red-legged frog.", href: "https://github.com/Tyler-Schwenk/RibbitRadar" },
-      { title: "BirdNET custom classifier suite", description: "automates the ml pipeline, from data prep through sweeps, training and evaluation.", href: "https://github.com/Tyler-Schwenk/BirdNET-CustomClassifierSuite" },
-      { title: "Reports for The Nature Conservancy", description: "documentation of the red-legged frog model and a field deployment guide.", href: "https://tnc-conservation-technology.gitbook.io/acoustic-frog-monitoring" },
+      { title: "BirdNET custom classifier suite", description: "automates the ml pipeline for training custom BirdNET based classifiers. Improves data prep, training, inference and evaluation.", href: "https://github.com/Tyler-Schwenk/BirdNET-CustomClassifierSuite" },
+      { title: "Reports for The Nature Conservancy", description: "documentation of frog ml model training, deployment on devices in the field, and monitoring.", href: "https://tnc-conservation-technology.gitbook.io/acoustic-frog-monitoring" },
       { title: "Instinct Environmental", description: "leading software development.", href: "https://instinctenvironmental.com/" },
       { title: "Professional services", description: "my technical consulting site.", href: "https://tylerschwenktechnical.github.io/" },
     ],
@@ -125,7 +124,7 @@ export const EVERYTHING_CATEGORIES: EverythingCategory[] = [
     description: "everything else.",
     entries: [
       { title: "Trade Routes", description: "Kyle and I spent a little under 3 years working on this app. We learned a lot but ultimately when it turned from development to marketing we quickly burned out.", href: "https://www.traderoutes.cards/app" },
-      { title: "Airbnb campaign finance report", description: "helped a Mariana (investigative journalist) trace airbnb's lobbyists through san diego campaign contributions.", href: "/airbnb-report.html" },
+      { title: "Airbnb campaign finance report", description: "helped Mariana (investigative journalist) trace airbnb's lobbyists through san diego campaign contributions.", href: "/airbnb-report.html" },
       { title: "RoboSub", description: "autonomous submarine from my college mechatronics club. I built the computer vision model.", href: "https://github.com/Mechatronics-SDSU/Mechatronics-2023" },
       { title: "Hamming code", description: "bit-error correcting circuit built from logic gates. This was one of my more fun projects in college.", href: "https://github.com/Tyler-Schwenk/Hamming-Code" },
       { title: "Bird scooter hack", description: "systems programming project with kyle.", href: "https://youtu.be/jTRwxNpFNjA" },
