@@ -600,7 +600,7 @@ body:has(.den-hifi) .den-invert {
 
 .den-hifi,
 body:has(.den-hifi) .den-font {
-  font-family: var(--font-inter), system-ui, sans-serif;
+  font-family: var(--font-neo-mono), monospace;
 }
 
 html:has(.den-hifi),
@@ -608,17 +608,39 @@ body:has(.den-hifi) {
   background: #030605;
 }
 
-/* vt323 runs small: at 16px it's as wide as the den's mono at 11 */
+/* vt323 runs small: at 16px it's as wide as the den's mono at 11, and needs 18 to match other text at 14 */
 .den-hifi .font-den-mono,
 body:has(.den-hifi) .den-invert .font-den-mono {
   font-size: 1rem;
   line-height: 1.15;
 }
 
+.den-hifi :is(.text-xs, .text-sm, .text-base):not(.font-den-mono, .den-button, label.font-semibold) {
+  font-size: 1.125rem;
+  line-height: 1.25;
+}
+
+/* titles, buttons and labels are in the wide lettering, vt323 is only for running text */
+.den-hifi :is(h1, h2, h3, .den-button, label.font-semibold),
+.den-hifi .font-den-mono.uppercase:not(.text-\[10px\]),
+body:has(.den-hifi) .den-invert .den-bar-title {
+  font-family: var(--font-den-wide), sans-serif;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.den-hifi .font-den-mono.uppercase:not(.text-\[10px\]) {
+  font-size: 0.6875rem;
+  line-height: 1.4;
+}
+
+.den-hifi :is(.den-button, label.font-semibold),
+body:has(.den-hifi) .den-invert .den-bar-title {
+  font-size: 0.75rem;
+}
+
 .den-hifi :is(h1, h2) {
-  font-family: var(--font-den-dot), monospace;
-  font-weight: 900;
-  letter-spacing: -0.02em;
   text-shadow: 0 0 14px color-mix(in srgb, currentColor 50%, transparent);
 }
 

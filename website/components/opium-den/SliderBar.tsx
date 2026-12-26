@@ -1,11 +1,72 @@
 "use client";
 
-import type { PointerEventHandler } from "react";
+import { useRef, type PointerEvent, type PointerEventHandler, type TouchEvent } from "react";
+
+// how far a finger moves before it's a drag or a scroll, not a tap
+const TAP_SLOP_PX = 10;
+// after a touch, phones send the page a pretend mouse click too. sliders ignore changes this soon after one
+const AFTER_TOUCH_MS = 1000;
+
+/** a finger on a slider: where it landed, and what it's turned out to be doing. */
+type Touch = { x: number; y: number; doing: "tap" | "drag" | "scroll" };
+
+/**
+ * a slider's touch handling: a tap jumps there, a sideways drag scrubs, and scrolling the
+ * page with a finger that landed on it does nothing. the browser's own range input jumps
+ * the moment it's touched, so while there's a finger down its changes are ignored.
+ */
+function useSliderTouch(max: number, step: number, onChange: (value: number) => void, onRelease?: () => void) {
+  const touch = useRef<Touch | null>(null);
+  const lastTouchMs = useRef(-Infinity);
+
+  const moveTo = (event: TouchEvent<HTMLInputElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    const fraction = Math.min(1, Math.max(0, (event.changedTouches[0].clientX - box.left) / box.width));
+    onChange(Math.round((fraction * max) / step) * step);
+  };
+
+  return {
+    ignoresChanges: () => touch.current !== null || performance.now() - lastTouchMs.current < AFTER_TOUCH_MS,
+    handlers: {
+      onTouchStart: (event: TouchEvent<HTMLInputElement>) => {
+        const { clientX, clientY } = event.touches[0];
+        // a second finger is a pinch
+        touch.current = { x: clientX, y: clientY, doing: event.touches.length > 1 ? "scroll" : "tap" };
+      },
+      onTouchMove: (event: TouchEvent<HTMLInputElement>) => {
+        const current = touch.current;
+        if (!current) return;
+        const acrossPx = Math.abs(event.touches[0].clientX - current.x);
+        const downPx = Math.abs(event.touches[0].clientY - current.y);
+        if (current.doing === "tap" && Math.max(acrossPx, downPx) > TAP_SLOP_PX) {
+          current.doing = acrossPx > downPx ? "drag" : "scroll";
+        }
+        if (current.doing === "drag") moveTo(event);
+      },
+      onTouchEnd: (event: TouchEvent<HTMLInputElement>) => {
+        const doing = touch.current?.doing;
+        touch.current = null;
+        lastTouchMs.current = performance.now();
+        if (max <= 0 || doing === undefined || doing === "scroll") return;
+        moveTo(event);
+        onRelease?.();
+      },
+      // the browser took over to scroll. a drag that got going still lands where it was
+      onTouchCancel: () => {
+        const dragged = touch.current?.doing === "drag";
+        touch.current = null;
+        lastTouchMs.current = performance.now();
+        if (dragged) onRelease?.();
+      },
+    },
+  };
+}
 
 /**
  * an invisible range input stretched over whatever draws a slider (a track, a waveform),
  * so clicking, dragging, keyboards and screen readers all get the native control while
- * the drawing underneath stays custom. the parent needs `relative`.
+ * the drawing underneath stays custom. fingers go through useSliderTouch. the parent
+ * needs `relative`.
  *
  * @param {object} props
  * @param {number} props.value - current value.
@@ -40,6 +101,11 @@ export function RangeOverlay({
   onPointerMove?: PointerEventHandler<HTMLInputElement>;
   onPointerLeave?: PointerEventHandler<HTMLInputElement>;
 }) {
+  const touch = useSliderTouch(max, step, onChange, onRelease);
+  const releaseMouse = (event: PointerEvent) => {
+    if (event.pointerType !== "touch") onRelease?.();
+  };
+
   return (
     <input
       type="range"
@@ -48,19 +114,20 @@ export function RangeOverlay({
       step={step}
       value={max > 0 ? value : 0}
       disabled={max <= 0}
-      onChange={(event) => onChange(Number(event.target.value))}
-      // a phone can end a drag with pointercancel or only touchend, so listen for all
-      // of them; letting go twice is harmless
-      onPointerUp={onRelease}
-      onPointerCancel={onRelease}
-      onTouchEnd={onRelease}
+      onChange={(event) => {
+        if (!touch.ignoresChanges()) onChange(Number(event.target.value));
+      }}
+      {...touch.handlers}
+      // letting go twice is harmless
+      onPointerUp={releaseMouse}
+      onPointerCancel={releaseMouse}
       onKeyUp={onRelease}
       onBlur={onRelease}
       onPointerMove={onPointerMove}
       onPointerLeave={onPointerLeave}
       aria-label={label}
       aria-valuetext={valueText}
-      className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-default"
+      className="absolute inset-0 h-full w-full cursor-pointer touch-pan-y touch-pinch-zoom opacity-0 disabled:cursor-default"
     />
   );
 }

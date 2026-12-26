@@ -44,7 +44,7 @@ export default function AlertsLanding() {
 
   return (
     <main className="mx-auto w-full max-w-xl px-4 pb-16 pt-24 sm:px-5 sm:pt-28">
-      <h1 className="border-b border-den-ink pb-2 text-[2.5rem] font-extrabold leading-none tracking-[-0.045em]">
+      <h1 className="border-b border-den-ink pb-2 text-2xl leading-tight sm:text-4xl">
         {heading}
         <span className="text-den-accent">.</span>
       </h1>

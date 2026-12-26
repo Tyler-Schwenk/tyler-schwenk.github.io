@@ -358,8 +358,8 @@ export default function SetReplay() {
           <header className="flex shrink-0 items-center gap-3 sm:gap-4">
             <SetCover set={set} playing={current && player.playing} loading={player.loading} />
             <div className="min-w-0 flex-1">
-              <h1 className="truncate text-xl font-extrabold tracking-[-0.04em] sm:text-3xl">{djSetTitle(set)}</h1>
-              <p className="mt-1 truncate font-den-mono text-[11px] uppercase text-den-muted">{djsOn(set).length > 0 && (
+              <h1 className="line-clamp-2 text-[0.9375rem] leading-snug sm:text-2xl">{djSetTitle(set)}</h1>
+              <p className="mt-1 truncate font-den-mono text-[11px] text-den-muted">{djsOn(set).length > 0 && (
                   <>
                     <DjLinks credits={set} /> ·{" "}
                   </>

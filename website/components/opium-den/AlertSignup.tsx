@@ -181,7 +181,7 @@ export default function AlertSignup({
         <button
           type="submit"
           disabled={!email.trim() || sending}
-          className="min-h-10 shrink-0 bg-den-ink px-4 text-sm font-medium text-den-bg transition hover:bg-den-accent disabled:opacity-40"
+          className="den-button min-h-10 shrink-0 bg-den-ink px-4 text-sm font-medium text-den-bg transition hover:bg-den-accent disabled:opacity-40"
         >
           {sending ? "Sending..." : "Sign up"}
         </button>

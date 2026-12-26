@@ -96,7 +96,7 @@ export default function PlayerBar({ player }: { player: AudioPlayer }) {
           <span className="min-w-0">
             <span className="flex items-center gap-2 text-sm font-medium">
               {player.playing && !player.loading && <EqBars active className="h-3 w-3 shrink-0 text-den-accent" />}
-              <span className="truncate transition-colors group-hover:text-den-accent-soft">{track.title}</span>
+              <span className="den-bar-title truncate transition-colors group-hover:text-den-accent-soft">{track.title}</span>
             </span>
             <span className="block truncate font-den-mono text-[11px] uppercase text-den-faint">{track.subtitle}</span>
           </span>
