@@ -7,15 +7,17 @@ import AlertSignup from "./AlertSignup";
 import { useDenPlayer, useDenRoom } from "./DenPlayerProvider";
 import DisplayHero from "./DisplayHero";
 import GuestDjsSection from "./GuestDjsSection";
+import DisplaySection from "./DisplaySection";
 import LiveHero from "./LiveHero";
+import ReplayHero from "./ReplayHero";
 import SetList from "./SetList";
 
 /**
  * the live section's booth: the page's title and meters, a live monitor for each dj on air (each the
- * way into their own live room; one off-air monitor when nobody's on), the djs (each
- * linking to their page, with the way in for new ones), then every past set with the
- * section's stats, filterable by dj. off air the monitor itself
- * asks people to sign up for live alerts; while live, the small signup link sits under it.
+ * way into their own live room; when nobody's on, a past set replaying as if it were on,
+ * see ReplayHero), the djs (each linking to their page, with the way in for new ones), then
+ * every past set, filterable by dj. the replay's monitor asks people to sign up for live
+ * alerts; while live, the small signup link sits under it.
  * it plays through the site's shared player (DenPlayerProvider), so starting a set stops
  * the stream and vice versa, and the player bar follows you around the site. only people
  * in the live room can listen live, so listen takes you there first if you're not in. see
@@ -31,6 +33,9 @@ export default function DjBooth() {
   const streams = status?.streams ?? [];
   // shown on the monitor only before the first answer: after that the monitors are the news
   const statusError = status ? null : error;
+  const showReplay = streams.length === 0 && sets !== null && sets.length > 0;
+  // the pi can't be reached, or there's nothing recorded to replay
+  const showOffAir = streams.length === 0 && !showReplay && (status !== null || error !== null);
   const isCurrent = (stream: DjLiveStream) => player.track?.id === djLiveTrackId(stream.room);
 
   return (
@@ -38,20 +43,23 @@ export default function DjBooth() {
       <DisplayHero live={streams.length > 0} playing={player.playing} />
 
       <div id="live" className="scroll-mt-8">
-        {streams.length === 0 ? (
-          <LiveHero stream={null} error={statusError} playing={false} loading={false} onToggle={() => undefined} />
-        ) : (
-          streams.map((stream) => (
-            <LiveHero
-              key={stream.room}
-              stream={stream}
-              error={null}
-              playing={isCurrent(stream) && player.playing}
-              loading={isCurrent(stream) && player.loading}
-              onToggle={() => (isCurrent(stream) && player.playing ? player.pause() : room.listenLive(stream))}
-            />
-          ))
+        {!status && !error && (
+          <DisplaySection name="Tuner">
+            <p className="min-h-60 font-den-mono text-xs text-den-muted">tuning in...</p>
+          </DisplaySection>
         )}
+        {showReplay && <ReplayHero sets={sets} traces={traces} />}
+        {showOffAir && <LiveHero stream={null} error={statusError} playing={false} loading={false} onToggle={() => undefined} />}
+        {streams.map((stream) => (
+          <LiveHero
+            key={stream.room}
+            stream={stream}
+            error={null}
+            playing={isCurrent(stream) && player.playing}
+            loading={isCurrent(stream) && player.loading}
+            onToggle={() => (isCurrent(stream) && player.playing ? player.pause() : room.listenLive(stream))}
+          />
+        ))}
       </div>
       {streams.length > 0 && <AlertSignup djId={streams[0].dj?.id ?? null} className="mt-4" />}
 

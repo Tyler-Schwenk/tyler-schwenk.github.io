@@ -136,8 +136,8 @@ linking to their page. Top right of its heading, the booth's way in: "Log in / S
 
 - **Header**: an "Opium Den" back link, then `DisplayHero`: "Live from the den" under the arc
   meter, and links down to Live, DJs and Sets.
-- **Live monitors** (`LiveHero`, one per DJ on air, stacked, from `status.streams`; one
-  off-air monitor when nobody is): each the way into its room.
+- **Live monitors** (`LiveHero`, one per DJ on air, stacked, from `status.streams`; the
+  replay below when nobody is): each the way into its room.
   A header reads out the stream in mono: "On air" with a blinking dot, when it started,
   how long it's been going (ticking every second, `useNow`), and how many are listening
   (only once someone is), with the set's cover once one's uploaded. Then a red **Listen**
@@ -152,12 +152,22 @@ linking to their page. Top right of its heading, the booth's way in: "Log in / S
   in its own lane (one on phones). The room's chat is polled every 15 s. Both are only
   fetched while live. Without a trace yet (the first seconds of a set, or a Pi that hasn't
   got the endpoint) it's just the baseline. A time axis runs under it: the start, halfway,
-  and "now". Off air there's no readout, just a link to the room, and
-  the paper says "Off air right now." with a big **Get notified when we go live** button (a bell, `BellIcon`, in front)
-  (`AlertSignup prominent`) that opens the live alerts signup in place, since that's the
-  main thing to do then.
+  and "now".
+- **The replay** (`ReplayHero`, `replayRotation.ts`): when nobody's on, the monitor has a
+  past set already partway through, so there's always something on. The public sets play back
+  to back around the clock like a radio station, reshuffled each time through them all. It's
+  worked out from the time alone (`replayAt`), with nothing on the backend, so everyone gets
+  the same set at the same moment. It's amber and says "Replay, not live" with the DJ, the
+  recording date and the title (linking to the set's page), and "On air" up top stays unlit.
+  **Listen** joins it where it's up to; the waveform is a seek bar, and while that set's
+  playing the monitor follows the player instead of the clock. When a set ends the monitor
+  moves on to the next, but the player stops: Listen again to join it. Under it, a link down
+  to the past sets and a big **Get notified when we go live** button (`AlertSignup
+  prominent`) that opens the live alerts signup in place. Until the first answer it says
+  "tuning in...". "Off air" (`LiveHero` with no stream) only shows when the backend can't be
+  reached or there are no sets.
 - **Live alerts link**: while live, a small "Get an email when we go live" under the monitor
-  opens the signup in place (see Live Alerts below). Off air the monitor has the big one
+  opens the signup in place (see Live Alerts below). Off air the replay has the big one
   instead.
 - **Past sets** (`SetList`, `SetTrace`): under the heading, once more than one DJ has a set,
   a row of tags to filter by DJ (`DjFilter`): "All" and each DJ who's played one, most sets
@@ -672,6 +682,8 @@ title matches but the mix or edit doesn't.
 | `website/components/opium-den/LiveSectionLink.tsx` | The den's link over to the live section, with the live status |
 | `website/components/opium-den/DjBooth.tsx` | The live section: wires the live monitor and set list to the shared player |
 | `website/components/opium-den/LiveHero.tsx` | A live monitor on the section (one per DJ on air), the way into their room: the on air readout, buttons and time axis |
+| `website/components/opium-den/ReplayHero.tsx` | The monitor while nobody's live: a past set partway through, marked as a replay |
+| `website/components/opium-den/replayRotation.ts` | Which set is on while nobody's live, and how far in, from the time |
 | `website/components/opium-den/DisplayHero.tsx` | The live section's title, arc meter and spectrum |
 | `website/components/opium-den/DisplaySection.tsx` | One section of the display, named in a bracket line |
 | `website/components/opium-den/SegmentText.tsx` | Text on a 14 segment display |
