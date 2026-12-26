@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Doto, Inter, Michroma, VT323 } from "next/font/google";
+import { Michroma, VT323 } from "next/font/google";
 import type { ReactNode } from "react";
 import "./den.css";
 import PageViewTracker from "@/components/analytics/PageViewTracker";
@@ -9,10 +9,8 @@ import { DEN_PREVIEW_IMAGE, DEN_SITE_NAME } from "@/den/denMetadata";
 import { DEN_SITE_URL, SITE_NAME, SITE_URL } from "@/lib/siteMetadata";
 
 // the variable names are the ones globals.css and hifi.module.css use, shared with the main site
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 const wide = Michroma({ weight: "400", subsets: ["latin"], variable: "--font-den-wide" });
 const vcr = VT323({ weight: "400", subsets: ["latin"], variable: "--font-gallery-text" });
-const dot = Doto({ weight: "900", subsets: ["latin"], variable: "--font-den-dot", preload: false });
 
 // where these pages' views were counted before they moved here, so their numbers carry on
 const ANALYTICS_PATH_PREFIX = "/opium-den/live";
@@ -44,7 +42,7 @@ export const metadata: Metadata = {
 export default function DenRootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className="scroll-smooth" data-scroll-behavior="smooth">
-      <body className={`${inter.variable} ${wide.variable} ${vcr.variable} ${dot.variable} antialiased`}>
+      <body className={`${wide.variable} ${vcr.variable} antialiased`}>
         <PageViewTracker pathPrefix={ANALYTICS_PATH_PREFIX} />
         <DenPlayerProvider>
           <Navigation />
