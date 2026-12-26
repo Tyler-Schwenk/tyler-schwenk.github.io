@@ -9,6 +9,7 @@ Where code goes in `website/`, so a feature's files can be found together.
 | `lib/` | Generic code any feature can use, and nothing feature-specific: `api.ts` (`API_BASE` and media URLs), `http.ts` (fetch and error helpers), `usePoll.ts`, `useNow`, `useLongPress`, `useScrub`, `useStickToBottom`, `useAdminAuth`, `seededRandom`, `abortableDelay`, `siteMetadata`, `pacTylerCoverage` |
 | `app/<feature>/` | The feature's route files, plus `<feature>Api.ts`: its backend types and calls |
 | `components/<feature>/` | The feature's components **and hooks** (`useDjChat`, `useKilnFiring`, and so on) |
+| `den/` | opiumden.live, a second app with only its own routes and layout; everything else it uses is in the folders above (`DEN_SITE.md`) |
 
 A new feature gets its calls in `app/<feature>/<feature>Api.ts` and everything else it renders or
 hooks up in `components/<feature>/`. If a hook or helper starts being used by a second feature

@@ -1,9 +1,10 @@
 # tyler-schwenk.github.io
 
-Code for [tyler-schwenk.com](https://tyler-schwenk.com) and the home server behind it.
+Code for [tyler-schwenk.com](https://tyler-schwenk.com), [opiumden.live](https://opiumden.live) and the home server behind it.
 
 ```
 website/   Next.js static site, hosted on GitHub Pages
+           website/den/ is opiumden.live, a second app sharing its components
 pi/        FastAPI backend and Docker Compose services for fart-pi (Pi 5)
 docs/      repo-wide notes: dev workflow, dependency upkeep
 scripts/   one-off tools (garden timelapse)
@@ -11,12 +12,13 @@ scripts/   one-off tools (garden timelapse)
 
 ## website
 
-Static export of a Next.js 16 app. Dynamic stuff (galleries, forum, admin, etc.) comes from `https://api.tyler-schwenk.com` at runtime. Pushing to `main` builds and deploys it.
+Static export of a Next.js 16 app. Dynamic stuff (galleries, forum, admin, etc.) comes from `https://api.tyler-schwenk.com` at runtime. Pushing to `main` builds and deploys it, and opiumden.live with it ([website/docs/DEN_SITE.md](website/docs/DEN_SITE.md)).
 
 ```bash
 cd website
 npm install
-npm run dev
+npm run dev      # tyler-schwenk.com
+npm run dev:den  # opiumden.live
 ```
 
 Checks: `npm run lint`, `npm run type-check`, `npm test`. Feature docs are in `website/docs/`.

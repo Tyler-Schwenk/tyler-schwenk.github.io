@@ -538,7 +538,7 @@ player bar when it's showing.
 
 ## Player
 
-Every set and the stream play through one player for the whole site, in two forms: the
+Every set and the stream on opiumden.live play through one player for that whole site (the main site has its own, for the library), in two forms: the
 **full view** (a set's page, or the live room for the stream) and the **minimized** bar
 along the bottom of every other page.
 
