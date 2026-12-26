@@ -368,10 +368,10 @@ function DjSetFooter({
     <div className="flex flex-wrap items-center gap-2 border-t border-den-line pt-3 text-xs text-den-muted">
       <span className="min-w-0 flex-1">
         {isPrivate === null
-          ? "Public: in the past sets."
+          ? "Public: in the archive."
           : isPrivate
             ? "Private: only its DJs and Tyler can see or play it."
-            : "Public: in the past sets and on its DJs' pages."}
+            : "Public: in the archive and on its DJs' pages."}
       </span>
       {isPrivate !== null && (
         <Button size="sm" onClick={flip} disabled={saving}>

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { LIVE_ROOM_PATH, LIVE_SECTION_PATH, unsubscribeFromDjAlerts } from "@/app/opium-den/djApi";
+import { ARCHIVE_PATH, LIVE_ROOM_PATH, unsubscribeFromDjAlerts } from "@/app/opium-den/djApi";
 import AlertSignup from "./AlertSignup";
 
 /** how the link's request went: still going, done (with what to say), or failed. */
@@ -64,8 +64,8 @@ export default function AlertsLanding() {
         <Link href={LIVE_ROOM_PATH} className="border-b border-den-accent transition-colors hover:text-den-accent-soft">
           Live room &rarr;
         </Link>
-        <Link href={LIVE_SECTION_PATH} className="border-b border-den-accent transition-colors hover:text-den-accent-soft">
-          Past sets &rarr;
+        <Link href={ARCHIVE_PATH} className="border-b border-den-accent transition-colors hover:text-den-accent-soft">
+          Archive &rarr;
         </Link>
       </p>
     </main>

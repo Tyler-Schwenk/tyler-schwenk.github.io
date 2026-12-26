@@ -234,6 +234,14 @@ export function djLiveTrackId(room: string): string {
 /** the live section's front page. it and every path below are on opiumden.live (DEN_SITE_URL), not the main site. */
 export const LIVE_SECTION_PATH = "/";
 
+/** the front page's sections, by their ids on it. */
+export const ARTISTS_SECTION_ID = "artists";
+export const ARCHIVE_SECTION_ID = "archive";
+export const ARTISTS_PATH = `${LIVE_SECTION_PATH}#${ARTISTS_SECTION_ID}`;
+export const ARCHIVE_PATH = `${LIVE_SECTION_PATH}#${ARCHIVE_SECTION_ID}`;
+
+export const ABOUT_PATH = "/about";
+
 /** the live room page: a stream's own page, with its chat. ?room= picks which. */
 export const LIVE_ROOM_PATH = "/room";
 

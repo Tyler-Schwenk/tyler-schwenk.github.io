@@ -33,7 +33,7 @@ function ProfileHeader({ profile }: { profile: DjGuestProfile }) {
     <header className="mt-10 grid gap-6 sm:mt-12 sm:grid-cols-[11rem_minmax(0,1fr)] sm:items-end sm:gap-8">
       <SetArt src={photo} alt={profile.name} className="aspect-square h-auto w-40 sm:w-44" />
       <div className="min-w-0">
-        <p className="font-den-mono text-[11px] uppercase text-den-muted">dj</p>
+        <p className="font-den-mono text-[11px] uppercase text-den-muted">artist</p>
         <h1 className={`${styles.heading} mt-2 break-words text-3xl leading-tight sm:text-5xl`}>
           {profile.name}
           <span className="text-den-accent">.</span>
@@ -88,7 +88,7 @@ export default function DjProfile() {
         </Link>
       </div>
 
-      {!handle && <p className="mt-10 text-den-muted">no dj picked. the link should end in ?name= and their handle.</p>}
+      {!handle && <p className="mt-10 text-den-muted">no artist picked. the link should end in ?name= and their handle.</p>}
       {handle && !profile && <p className="mt-10 text-den-muted">{error ?? "loading..."}</p>}
       {profile && (
         <>

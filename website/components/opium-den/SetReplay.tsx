@@ -11,7 +11,7 @@ import {
   djSetTitle,
   djSetTrack,
   djsOn,
-  LIVE_SECTION_PATH,
+  ARCHIVE_PATH,
   type DjSet,
   type DjSetChatMessage,
   type PlayerTrack,
@@ -334,21 +334,21 @@ export default function SetReplay() {
 
   return (
     <main className="mx-auto flex h-[calc(100dvh-var(--den-bar-clearance,0px))] w-full max-w-4xl flex-col px-4 pb-4 sm:px-8 sm:pb-6">
-      {/* the home button's row: it sits fixed top-left, so this just leaves it room */}
+      {/* the menu button's row: it sits fixed top-left, so this just leaves it room */}
       <div className="flex h-20 shrink-0 items-center justify-end gap-4 sm:h-24">
-        <Link href={LIVE_SECTION_PATH} className="font-den-mono text-[11px] uppercase transition-colors hover:text-den-accent-soft">
-          &larr; All sets
+        <Link href={ARCHIVE_PATH} className="font-den-mono text-[11px] uppercase transition-colors hover:text-den-accent-soft">
+          &larr; Archive
         </Link>
-        {current && <MinimizeButton fallbackPath={LIVE_SECTION_PATH} />}
+        {current && <MinimizeButton fallbackPath={ARCHIVE_PATH} />}
       </div>
 
       {problem && (
         <p className="border border-den-ink bg-den-raised p-4 text-sm text-den-muted">
           {problem}{" "}
-          <Link href={LIVE_SECTION_PATH} className="border-b border-den-accent text-den-ink hover:text-den-accent-soft">
-            all the past sets
+          <Link href={ARCHIVE_PATH} className="border-b border-den-accent text-den-ink hover:text-den-accent-soft">
+            the archive
           </Link>{" "}
-          are in the live section.
+          has every set.
         </p>
       )}
       {!problem && !set && <p className="font-den-mono text-xs text-den-muted">loading the set...</p>}

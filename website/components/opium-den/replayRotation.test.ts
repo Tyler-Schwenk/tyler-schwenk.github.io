@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DjSet } from "@/app/opium-den/djApi";
-import { replayAt } from "./replayRotation";
+import { replayAfter, replayAt } from "./replayRotation";
 
 const MS_PER_S = 1000;
 const LENGTHS_S = [600, 3600, 1800, 7200, 900];
@@ -34,5 +34,22 @@ describe("replayAt", () => {
 
   it("has nothing on without any sets", () => {
     expect(replayAt([], ROUND_START_MS)).toBeNull();
+  });
+});
+
+describe("replayAfter", () => {
+  const [first, second] = roundOrder(0);
+  const firstLengthS = LENGTHS_S[first - 1];
+
+  it("joins what's on once the clock has moved on", () => {
+    const next = replayAfter(SETS, first, ROUND_START_MS + (firstLengthS + 5) * MS_PER_S);
+    expect(next?.set.id).toBe(second);
+    expect(next?.positionS).toBeCloseTo(5);
+  });
+
+  it("starts the next set from the top when the audio ends before the clock does", () => {
+    const next = replayAfter(SETS, first, ROUND_START_MS + 60 * MS_PER_S);
+    expect(next?.set.id).toBe(second);
+    expect(next?.positionS).toBe(0);
   });
 });

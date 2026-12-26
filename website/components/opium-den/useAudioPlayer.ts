@@ -6,6 +6,9 @@ import { DJ_LIVE_AT_PARAM, type PlayerTrack } from "@/app/opium-den/djApi";
 import { showCastPicker, watchCastTargets } from "./castTarget";
 import { loadSetPosition, saveSetPosition } from "./setPositions";
 
+/** what to play when a track ends, and from where. null stops there. */
+export type FollowWith = (endedTrackId: string) => { track: PlayerTrack; startAtS: number } | null;
+
 /** what useAudioPlayer hands back. */
 export type AudioPlayer = {
   /** what's loaded, null before anything's been played. */
@@ -37,9 +40,12 @@ export type AudioPlayer = {
    * if it's the one loaded. with startAtS it plays from there instead, even for a track
    * that's just loading. for the live stream
    * that's seconds since it started (near the live edge it just plays live), and resuming
-   * it picks up where it was paused if it was rewound, or else live.
+   * it picks up where it was paused if it was rewound, or else live. followWith keeps
+   * something coming on after it ends, until a different track's played.
    */
-  play: (track: PlayerTrack, startAtS?: number) => void;
+  play: (track: PlayerTrack, startAtS?: number, followWith?: FollowWith) => void;
+  /** something comes on after this track (play's followWith). */
+  following: boolean;
   pause: () => void;
   /** play if it's paused or a different track, pause if it's this one playing. */
   toggle: (track: PlayerTrack) => void;
@@ -248,12 +254,19 @@ export function useAudioPlayer(): AudioPlayer {
   const onLostRef = useRef<() => void>(() => undefined);
   const [queue, setQueueState] = useState<PlayerTrack[]>([]);
   const queueRef = useRef<PlayerTrack[]>([]);
-  // moves on when a song ends; false at the end of the queue
+  // moves on when a track ends; false when nothing comes after it
   const onSongEndRef = useRef<() => boolean>(() => false);
+  const followRef = useRef<FollowWith | null>(null);
+  const [following, setFollowing] = useState(false);
 
   const setQueue = useCallback((tracks: PlayerTrack[]) => {
     queueRef.current = tracks;
     setQueueState(tracks);
+  }, []);
+
+  const setFollow = useCallback((followWith: FollowWith | null) => {
+    followRef.current = followWith;
+    setFollowing(followWith !== null);
   }, []);
 
   const setLiveAt = useCallback((atS: number | null) => {
@@ -440,12 +453,13 @@ export function useAudioPlayer(): AudioPlayer {
   );
 
   const play = useCallback(
-    (next: PlayerTrack, startAtS?: number) => {
+    (next: PlayerTrack, startAtS?: number, followWith?: FollowWith) => {
       const audio = audioRef.current;
       if (!audio) return;
       const sameTrack = trackRef.current?.id === next.id;
       trackRef.current = next;
       setTrack(next);
+      if (followWith || !sameTrack) setFollow(followWith ?? null);
       if (!queueRef.current.some((queued) => queued.id === next.id)) setQueue([]);
       cancelReconnect();
       hasPlayedRef.current = false;
@@ -468,7 +482,7 @@ export function useAudioPlayer(): AudioPlayer {
       }
       startPlayback(audio);
     },
-    [startPlayback, seekTo, connectLive, setLiveAt, cancelReconnect, setQueue]
+    [startPlayback, seekTo, connectLive, setLiveAt, cancelReconnect, setQueue, setFollow]
   );
 
   const playQueue = useCallback(
@@ -491,8 +505,15 @@ export function useAudioPlayer(): AudioPlayer {
   );
 
   useEffect(() => {
-    onSongEndRef.current = () => playNeighbour(1);
-  }, [playNeighbour]);
+    onSongEndRef.current = () => {
+      const followWith = followRef.current;
+      const ended = trackRef.current;
+      const following = followWith && ended ? followWith(ended.id) : null;
+      if (!followWith || !following) return playNeighbour(1);
+      play(following.track, following.startAtS, followWith);
+      return true;
+    };
+  }, [playNeighbour, play]);
 
   const next = useCallback(() => {
     playNeighbour(1);
@@ -613,13 +634,14 @@ export function useAudioPlayer(): AudioPlayer {
     startAtRef.current = null;
     setLiveAt(null);
     setQueue([]);
+    setFollow(null);
     setTrack(null);
     setPlaying(false);
     setLoading(false);
     setCurrentTimeS(0);
     setDurationS(0);
     setError(null);
-  }, [setLiveAt, cancelReconnect, setQueue]);
+  }, [setLiveAt, cancelReconnect, setQueue, setFollow]);
 
   const pickCastTarget = useCallback(() => {
     if (audioRef.current) showCastPicker(audioRef.current);
@@ -697,6 +719,7 @@ export function useAudioPlayer(): AudioPlayer {
     muted,
     error,
     play,
+    following,
     pause,
     toggle,
     seekTo,

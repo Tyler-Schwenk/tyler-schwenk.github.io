@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { formatDate, formatDuration, plural } from "@/app/admin/format";
-import { djSetPagePath, djSetThumbUrl, djSetTitle, djSetTrackId, djsOn, isDjOn, type DjGuest, type DjSet } from "@/app/opium-den/djApi";
+import { ARCHIVE_SECTION_ID, djSetPagePath, djSetThumbUrl, djSetTitle, djSetTrackId, djsOn, isDjOn, type DjGuest, type DjSet } from "@/app/opium-den/djApi";
 import type { DjSetTrace } from "@/components/opium-den/useDjSetTraces";
 import DjLinks from "./DjLinks";
 import EqBars from "./EqBars";
@@ -302,7 +302,7 @@ function SetRow({
 }
 
 /**
- * past sets: every recorded set,
+ * the archive: every recorded set,
  * newest first, each drawn to scale as its waveform: the longest set runs nearly the
  * width of the row and the rest are cut to match, bent so 1:30 is never short of halfway
  * (traceScale.ts). you can see at a glance which went long, and the chat ticks above each
@@ -332,7 +332,7 @@ export default function SetList({
   positionS,
   onToggle,
   onSeek,
-  heading = "Past sets",
+  heading = "Archive",
   showDj = true,
 }: {
   sets: DjSet[];
@@ -354,7 +354,7 @@ export default function SetList({
   const shown = selected === null ? sets : sets.filter((set) => isDjOn(set, selected));
 
   return (
-    <DisplaySection id="sets" name={heading} className={`${styles.amber} ${TRACE_SCALE}`}>
+    <DisplaySection id={ARCHIVE_SECTION_ID} name={heading} className={`${styles.amber} ${TRACE_SCALE}`}>
       {options.length > 1 && (
         <div className="-ml-1.5 mb-7">
           <DjFilter options={options} total={sets.length} selected={selected} onSelect={setPicked} />

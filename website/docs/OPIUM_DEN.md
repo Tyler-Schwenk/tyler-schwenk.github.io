@@ -11,25 +11,27 @@ tyler-schwenk.com; the live section is its own site, opiumden.live (`DEN_SITE.md
   `website/docs/MUSIC_LIBRARY.md`.
 - **The live section**, everything DJ, on `opiumden.live`:
   - `opiumden.live`: the section's front page. A live monitor for each DJ on air (the
-    way into their room, with the live alerts signup), the DJs, and every past set.
+    way into their room, with the live alerts signup), the artists, and the archive of
+    every past set.
   - `opiumden.live/room?room=<room>`: a live room, a live stream's full view. The
     stream, how long it's been on, who's listening, and a chat. Several DJs can be on at
     once, each in their own room (`room` is their mount: `live` for Tyler, their handle for
     anyone else). Without `?room=` it's the only room on air, or a list to pick from.
   - `opiumden.live/set?id=<set id>`: a past set's full view, with its waveform and its
     chat replaying as it plays.
-  - `opiumden.live/alerts`: signing up for an email when we go live (any DJ), and where
+  - `opiumden.live/alerts`: signing up for an email when we go live (any artist), and where
     those emails' unsubscribe links land.
   - `opiumden.live/dj?name=<handle>`: a DJ's page: their photo, bio, links and sets.
   - `opiumden.live/booth`: the DJ booth, where DJs log in (Tyler with the admin login).
     `?join` opens it on making an account, and `/guide` is the setup guide.
+  - `opiumden.live/about`: what the station is (`DEN_SITE.md`).
   - `opiumden.live/admin`: Tyler's DJ admin (sets, alerts, DJs, chat, room
     pictures), on the admin login. The live section's top bar links to it only while the
     browser's signed in as the admin. See `website/docs/ADMIN.md#dj-admin`.
 - The old addresses (`/opium-den/live/*`, `/opium-den/set`, `/guest-dj`) forward to opiumden.live.
 
 `app/opium-den/layout.tsx` wraps the two on the main site: the home button and the den's look
-(`.den-page`). `den/app/layout.tsx` does the same for opiumden.live. The player's in each site's
+(`.den-page`). `den/app/layout.tsx` does the same for opiumden.live, with its own menu (`DenMenu`). The player's in each site's
 root layout (see Player below). The pages are server components for their metadata; the live monitor, set list, room
 and set replay are the client parts.
 
@@ -83,12 +85,12 @@ live, so the same classes work. While you're there the player bar matches. The r
   `SegmentText` for the big readouts.
 - `SegmentText`: slanted 14 segment digits and letters, unlit segments faintly showing, for the
   time on air, the stats, the DJs' numbers and "off air". Letters, digits and `- : .` only.
-- `DisplayHero`: the front page's title under an arc level meter, with a spectrum either side on
+- `DisplayHero`: the front page's title under an arc level meter (`DenLogo`, also on the about page), with a spectrum either side on
   wide screens. They move while something plays, for show; nothing measures the sound.
 - `DisplaySection`: a section with its name set into a bracket line, and room for a link.
 - `.tag`: the slanted outlines that stand in for buttons, filled on hover or when selected
   (`.tagRed` for playing). `.field` is a text box.
-- `.amber`: recolours a section amber. The past sets use it.
+- `.amber`: recolours a section amber. The archive and the replay use it.
 - `.den-pen`: the tuner's glowing orange needle, at "now" on a live trace and wherever playback is
   on a set's waveform (the list, thinner with `.den-pen-thin`, and the set page) or a rewound live
   trace. `.den-needle` is the thin one as a seek slider's knob (`SliderBar`'s `needle`) and on the phone player bar's progress line.
@@ -107,7 +109,7 @@ tab's visible). Then the link to the library (`LibraryLink`) and the Listen link
 and every session is recorded and shows up here as a past set once it ends. The pipeline
 (rekordbox, butt, icecast, recording) is in `pi/docs/services/dj-stream.md`.
 
-**DJs**: the den is where it's live from, and everyone who plays is a DJ, Tyler included,
+**DJs**: the public pages call them artists; the booth, the admin and the code say DJ. The den is where it's live from, and everyone who plays is a DJ, Tyler included,
 and several can be on at once, each in their own live room (DJs below). Whoever's on (`dj` on the status and the set, `DjGuest` in
 `djApi.ts`) is named wherever they show, and where there's room the name links to their page
 (`DjLink`). Only sets from before Tyler had a DJ profile can have no DJ, and those show no
@@ -115,7 +117,7 @@ name:
 
 - the status line (`LiveStatus`): "Live now · Tracepoint on the decks · on air for ...",
   or with several on, "Live now · 2 rooms live: Tracepoint, Tyler · 4 listening"
-- the live monitor's readout: "dj Tracepoint", linked
+- the live monitor's readout: "artist Tracepoint", linked
 - set rows and the set page's header line, first and linked: "Tracepoint · Nov 18, ..."
   (not on a DJ's own page, where every set is theirs)
 - the player: "Tracepoint live now" under the stream, "Tracepoint · date" under a set
@@ -130,12 +132,12 @@ added from the booth. Everywhere above names them all, its own DJ first (`djByli
 in with its own DJ's photo. It's on every one of their pages, where it's named even
 though the other sets there aren't.
 
-Between the live monitors and the past sets, "DJs" (`GuestDjsSection`, in `DjBooth`) lists every approved DJ who's on, Tyler too, each
+Between the live monitors and the archive, "Artists" (`GuestDjsSection`, in `DjBooth`) lists every approved DJ who's on, Tyler too, each
 linking to their page. Top right of its heading, the booth's way in: "Log in / Sign up", or
 "Your booth" when the browser's logged in as a DJ or the admin.
 
-- **Header**: an "Opium Den" back link, then `DisplayHero`: "Live from the den" under the arc
-  meter, and links down to Live, DJs and Sets.
+- **Header**: `DisplayHero`, "Live from the den" under the arc meter. The menu sits top left
+  (`DEN_SITE.md`).
 - **Live monitors** (`LiveHero`, one per DJ on air, stacked, from `status.streams`; the
   replay below when nobody is): each the way into its room.
   A header reads out the stream in mono: "On air" with a blinking dot, when it started,
@@ -160,16 +162,18 @@ linking to their page. Top right of its heading, the booth's way in: "Log in / S
   the same set at the same moment. It's amber and says "Replay, not live" with the DJ, the
   recording date and the title (linking to the set's page), and "On air" up top stays unlit.
   **Listen** joins it where it's up to; the waveform is a seek bar, and while that set's
-  playing the monitor follows the player instead of the clock. When a set ends the monitor
-  moves on to the next, but the player stops: Listen again to join it. Under it, a link down
-  to the past sets and a big **Get notified when we go live** button (`AlertSignup
+  playing the monitor follows the player instead of the clock. When a set ends the next
+  one comes on by itself, on whatever page you're on (`play`'s `followWith`, `replayAfter`):
+  whatever the clock's on, or if you skipped ahead and the clock's still on that set, the one
+  after it from the top. Playing anything else ends that; a set played from the archive just
+  stops at its end. Under it, a link down to the archive and a big **Get notified when we go live** button (`AlertSignup
   prominent`) that opens the live alerts signup in place. Until the first answer it says
   "tuning in...". "Off air" (`LiveHero` with no stream) only shows when the backend can't be
   reached or there are no sets.
 - **Live alerts link**: while live, a small "Get an email when we go live" under the monitor
   opens the signup in place (see Live Alerts below). Off air the replay has the big one
   instead.
-- **Past sets** (`SetList`, `SetTrace`): under the heading, once more than one DJ has a set,
+- **Archive** (`SetList`, `SetTrace`): under the heading, once more than one DJ has a set,
   a row of tags to filter by DJ (`DjFilter`): "All" and each DJ who's played one, most sets
   first, each with its count (a set with several DJs counts for each). Sets with no DJ only show under All. Picking one narrows the
   list to theirs; the waveforms keep the whole list's scale, so rows don't
@@ -197,7 +201,7 @@ linking to their page. Top right of its heading, the booth's way in: "Log in / S
 - Status and sets are polled every 15 s while the tab is visible (`useDjStream`), so the
   page flips to live on its own and a finished set appears shortly after it ends.
 - If the backend can't be reached, the monitor stays on off air with the error in its
-  header, and the past sets don't show.
+  header, and the archive doesn't show.
 
 Covers, titles and descriptions are set, and sets trimmed or deleted, from the DJ admin page
 (`website/docs/ADMIN.md`). A set's cover can go on while it's still recording, from the
@@ -217,7 +221,7 @@ On the home page there are two ways in (object fields in `website/docs/HOME.md`)
   canvas and base point, so the swap doesn't shift it.
 
 Getting around: the den links to the live section and back. The room and set pages go back
-to the section ("Live from the den", "All sets"), and the section's live monitor goes into the
+to the section ("Live from the den", "Archive"), and the section's live monitor goes into the
 room ("Enter the room" while live, "The room" off air).
 
 ## Live Room
@@ -313,7 +317,7 @@ the live alert emails point (the sender's room).
   messages, so its last set's chat stays up for a while. It follows new messages unless you've scrolled up to
   read, and scrolling it doesn't drag the page. Sending only works while the stream's live;
   off air the message box is swapped for the live alerts signup, the header says it opens
-  with the next set, and an empty room points to the past sets.
+  with the next set, and an empty room points to the archive.
   - Under the message box it says "chatting as <name> · change". "change" goes back to
     the way in (above) to change your name or look; so does sending as a name that turns
     out to be someone else's. The room owns the chat and the name (`useDjChat`,
@@ -466,7 +470,7 @@ DJ from their booth while they're on (DJs below). The
 backend, the emails and the mail setup are in `pi/docs/services/dj-stream.md#live-alerts`.
 
 - **Signup** (`AlertSignup`): an email box and "Sign up", with a line saying it's only
-  when we're live and every email can unsubscribe, and under them "email me when": any DJ
+  when we're live and every email can unsubscribe, and under them "email me when": any artist
   goes live (the default) or only one of them, from the DJ list, with the DJ in context
   (`djId`, whoever's on air) first. There's no confirmation email: once it's in, it turns
   into "You're on the list", with a red line saying to mark the first one not spam if it
@@ -493,7 +497,7 @@ player bar when it's showing.
 - **Header**: the cover, the title (or date), "date · length · N messages" in mono, the red play
   button, and an "about this set" toggle when it has a description. Once this set's loaded
   in the player, back 15 s and forward 30 s sit either side of play, and volume next to
-  them on desktop, and a cast button when there's somewhere to send it. "All sets" at the
+  them on desktop, and a cast button when there's somewhere to send it. "Archive" at the
   top goes back to the section, and while this set's loaded a **Minimize** button next to
   it shrinks the page back to the player bar.
 - **Where it starts**: `?t=1:23:45` (also `23:45`, or plain seconds; `momentLinks.ts`)
@@ -663,7 +667,9 @@ title matches but the mix or edit doesn't.
 |------|---------|
 | `website/scripts/check_playlists.py` | The playlist tracker (see above) |
 | `website/app/layout.tsx` | The main site's root layout; mounts `DenPlayerProvider` around the whole site |
-| `website/den/app/layout.tsx` | opiumden.live's root layout: its own `DenPlayerProvider`, the home button, `.den-hifi` |
+| `website/den/app/layout.tsx` | opiumden.live's root layout: its own `DenPlayerProvider`, the menu, `.den-hifi` |
+| `website/den/app/about/page.tsx` | The about page |
+| `website/components/opium-den/DenMenu.tsx` | opiumden.live's hamburger menu |
 | `website/app/opium-den/layout.tsx` | The frame for every den page: home button, `.den-page` |
 | `website/app/opium-den/page.tsx` | The den, its metadata, and the Listen links (`LISTEN_LINKS`) |
 | `website/den/app/page.tsx` | The live section's page and metadata |
@@ -734,7 +740,7 @@ title matches but the mix or edit doesn't.
 | `website/components/opium-den/DjLink.tsx` | A DJ's name linking to their page, for bylines |
 | `website/components/opium-den/DjLinks.tsx` | Everyone on a set or stream, each name linked, "b2b" between |
 | `website/components/opium-den/DjProfile.tsx` | A DJ's page: header, links and their sets |
-| `website/components/opium-den/GuestDjsSection.tsx` | The live section's DJ list and the way in for DJs |
+| `website/components/opium-den/GuestDjsSection.tsx` | The live section's artist list and the way in for DJs |
 | `website/components/opium-den/GuestEntry.tsx` | The booth logged out: log in or make an account tabs (in the url) |
 | `website/components/opium-den/GuestJoinForm.tsx` | Making an account, which logs them in |
 | `website/components/opium-den/GuestSetup.tsx` | The booth's "Setup": the checklist |

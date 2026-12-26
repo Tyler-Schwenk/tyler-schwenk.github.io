@@ -10,11 +10,11 @@ den's front page and the music library stay on tyler-schwenk.com under `/opium-d
 
 | File | Purpose |
 |---|---|
-| `den/app/` | The routes, the root layout (fonts, metadata, player, frog, hi-fi look), sitemap and robots |
+| `den/app/` | The routes, the root layout (fonts, metadata, player, menu, hi-fi look), sitemap and robots |
 | `den/app/den.css` | The main `globals.css`, plus telling Tailwind to look for classes in the shared folders |
 | `den/denMetadata.ts` | `denPageMetadata()`, `pageMetadata()` with the den's name and preview card |
 | `den/public/` | `CNAME`, favicon and preview card (`images/og/den.jpg`) |
-| `den/copyShared.mjs` | Copies the frog and the dancers from `website/public` before a build or dev (gitignored) |
+| `den/copyShared.mjs` | Copies the dancers from `website/public` before a build or dev (gitignored) |
 
 An image a shared component uses has to be in `den/public` too: add it to `copyShared.mjs`.
 
@@ -24,6 +24,16 @@ tests cover both apps.
 `DEN_SITE_URL` in `lib/siteMetadata.ts` is its address for the main site's links. The paths in
 `djApi.ts` (`LIVE_ROOM_PATH` and so on) are paths on opiumden.live, so on the main site put
 `DEN_SITE_URL` in front of them.
+
+## The menu
+
+`DenMenu`, the hamburger top left on every page: Live (the live room), Artists and Archive
+(sections of the front page, `ARTISTS_PATH` and `ARCHIVE_PATH`) and About (`/about`). It's a
+native popover, so Esc or a tap outside shuts it. Nothing on the site links back to
+tyler-schwenk.com.
+
+`/about` is the logo (`DenLogo`, the front page's arc meter until there's a real one) and what
+the station is.
 
 ## Old addresses
 

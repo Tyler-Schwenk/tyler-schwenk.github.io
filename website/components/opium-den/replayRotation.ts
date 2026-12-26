@@ -39,3 +39,22 @@ export function replayAt(sets: DjSet[], nowMs: number): Replay | null {
   }
   return null;
 }
+
+/**
+ * what to play once a replay's audio ends. usually the clock has just moved on, so it's
+ * whatever's on now. if the clock's still on the set that ended (someone skipped ahead, or
+ * the recording ran out a moment early), it's the one after it, from the top.
+ *
+ * @param {DjSet[]} sets - the public sets.
+ * @param {number} endedSetId - the set that ended.
+ * @param {number} nowMs - now.
+ * @returns {Replay | null} what's next, or null with no sets to play.
+ */
+export function replayAfter(sets: DjSet[], endedSetId: number, nowMs: number): Replay | null {
+  const now = replayAt(sets, nowMs);
+  if (!now || now.set.id !== endedSetId) return now;
+  const leftMs = (now.set.duration_s - now.positionS) * MS_PER_S;
+  // a second past the end, clear of rounding
+  const next = replayAt(sets, nowMs + leftMs + MS_PER_S);
+  return next && { set: next.set, positionS: 0 };
+}

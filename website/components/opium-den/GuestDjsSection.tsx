@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ADMIN_TOKEN_STORAGE_KEY } from "@/app/admin/adminApi";
-import { djGuestPhotoUrl, djProfilePath, fetchDjProfiles, BOOTH_PATH } from "@/app/opium-den/djApi";
+import { ARTISTS_SECTION_ID, djGuestPhotoUrl, djProfilePath, fetchDjProfiles, BOOTH_PATH } from "@/app/opium-den/djApi";
 import { useAdminAuth } from "@/lib/useAdminAuth";
 import { usePoll } from "@/lib/usePoll";
 import { GUEST_TOKEN_STORAGE_KEY } from "./GuestBooth";
@@ -15,7 +15,7 @@ import SetArt from "./SetArt";
 const GUEST_LIST_POLL_INTERVAL_MS = 300000;
 
 /**
- * the live section's djs: everyone who plays here, tyler included (each linking to their
+ * the live section's artists: every dj who plays here, tyler included (each linking to their
  * page), with the booth's way in top right: "Log in / Sign up", or "Your booth" for a
  * browser that's already logged in (as a dj or the admin). the list hides until there's
  * someone on it.
@@ -30,8 +30,8 @@ export default function GuestDjsSection() {
 
   return (
     <DisplaySection
-      id="djs"
-      name="DJs"
+      id={ARTISTS_SECTION_ID}
+      name="Artists"
       action={
         <Link href={BOOTH_PATH} className={styles.tag}>
           {loggedIn ? <>Your booth &rarr;</> : "Log in / Sign up"}

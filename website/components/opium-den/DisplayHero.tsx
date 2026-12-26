@@ -98,7 +98,21 @@ function Indicator({ on, red = false, children }: { on: boolean; red?: boolean; 
   );
 }
 
-/** the live section's title, set into an arc level meter with a spectrum either side, and links down to each part of the page. */
+/** the station's name set into an arc level meter, standing in for a logo until there is one. */
+export function DenLogo({ playing }: { playing: boolean }) {
+  return (
+    <div className="mx-auto max-w-3xl">
+      <ArcMeter playing={playing} />
+      <h1 className={`${styles.title} -mt-[5.5%] text-center`}>
+        Live from
+        <br />
+        the den
+      </h1>
+    </div>
+  );
+}
+
+/** the front page's header: the logo with a spectrum either side. */
 export default function DisplayHero({ live, playing }: { live: boolean; playing: boolean }) {
   return (
     <header className="pb-4">
@@ -110,22 +124,8 @@ export default function DisplayHero({ live, playing }: { live: boolean; playing:
         </div>
         <Spectrum bands={LEFT_BANDS} playing={playing} className="absolute bottom-0 left-0 hidden lg:flex" />
         <Spectrum bands={RIGHT_BANDS} playing={playing} className="absolute bottom-0 right-0 hidden lg:flex" />
-        <div className="mx-auto max-w-3xl">
-          <ArcMeter playing={playing} />
-          <h1 className={`${styles.title} -mt-[5.5%] text-center`}>
-            Live from
-            <br />
-            the den
-          </h1>
-        </div>
+        <DenLogo playing={playing} />
       </div>
-      <nav aria-label="On this page" className="mx-auto mt-8 flex max-w-xl justify-between">
-        {["Live", "DJs", "Sets"].map((part) => (
-          <a key={part} href={`#${part.toLowerCase()}`} className={`${styles.label} ${styles.link} px-2 py-3`}>
-            {part}
-          </a>
-        ))}
-      </nav>
     </header>
   );
 }

@@ -3,8 +3,8 @@ import DjProfile from "@/components/opium-den/DjProfile";
 import { denPageMetadata } from "@/den/denMetadata";
 
 export const metadata = denPageMetadata({
-  title: "DJ",
-  description: "A DJ in the Opium Den: who they are, where to find them, and every set they've played here",
+  title: "Artist",
+  description: "An artist in the Opium Den: who they are, where to find them, and every set they've played here",
   path: "/dj",
 });
 

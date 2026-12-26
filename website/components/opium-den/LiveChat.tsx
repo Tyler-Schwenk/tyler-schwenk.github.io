@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { parseBackendTime } from "@/app/admin/format";
-import { ChatNameTakenError, DJ_CHAT_MESSAGE_MAX_LENGTH, LIVE_SECTION_PATH } from "@/app/opium-den/djApi";
+import { ARCHIVE_PATH, ChatNameTakenError, DJ_CHAT_MESSAGE_MAX_LENGTH } from "@/app/opium-den/djApi";
 import type { DjChat } from "@/components/opium-den/useDjChat";
 import { useStickToBottom } from "@/lib/useStickToBottom";
 import AlertSignup from "./AlertSignup";
@@ -172,10 +172,10 @@ export default function LiveChat({
         {empty && !live && (
           <li className="font-den-mono text-xs text-den-muted">
             the room&apos;s quiet.{" "}
-            <Link href={LIVE_SECTION_PATH} className="border-b border-den-accent text-den-ink hover:text-den-accent-soft">
-              the past sets
+            <Link href={ARCHIVE_PATH} className="border-b border-den-accent text-den-ink hover:text-den-accent-soft">
+              the archive
             </Link>{" "}
-            are all recorded, chat and all.
+            has every set recorded, chat and all.
           </li>
         )}
         {messages === null && <li className="font-den-mono text-xs text-den-muted">{error ?? "loading the chat..."}</li>}

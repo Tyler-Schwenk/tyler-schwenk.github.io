@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { djLiveTrackId, djSetTrack, type DjLiveStream } from "@/app/opium-den/djApi";
 import { useDjSetTraces } from "@/components/opium-den/useDjSetTraces";
 import { useDjStream } from "@/components/opium-den/useDjStream";
@@ -15,8 +16,8 @@ import SetList from "./SetList";
 /**
  * the live section's booth: the page's title and meters, a live monitor for each dj on air (each the
  * way into their own live room; when nobody's on, a past set replaying as if it were on,
- * see ReplayHero), the djs (each linking to their page, with the way in for new ones), then
- * every past set, filterable by dj. the replay's monitor asks people to sign up for live
+ * see ReplayHero), the artists (each linking to their page, with the way in for new
+ * ones), then the archive of every past set, filterable by artist. the replay's monitor asks people to sign up for live
  * alerts; while live, the small signup link sits under it.
  * it plays through the site's shared player (DenPlayerProvider), so starting a set stops
  * the stream and vice versa, and the player bar follows you around the site. only people
@@ -36,13 +37,18 @@ export default function DjBooth() {
   const showReplay = streams.length === 0 && sets !== null && sets.length > 0;
   // the pi can't be reached, or there's nothing recorded to replay
   const showOffAir = streams.length === 0 && !showReplay && (status !== null || error !== null);
+  const loaded = sets !== null;
+  // a link to a section (/#archive) lands before the sets are in, so there's nothing to scroll to yet
+  useEffect(() => {
+    if (loaded) document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
+  }, [loaded]);
   const isCurrent = (stream: DjLiveStream) => player.track?.id === djLiveTrackId(stream.room);
 
   return (
     <>
       <DisplayHero live={streams.length > 0} playing={player.playing} />
 
-      <div id="live" className="scroll-mt-8">
+      <div>
         {!status && !error && (
           <DisplaySection name="Tuner">
             <p className="min-h-60 font-den-mono text-xs text-den-muted">tuning in...</p>

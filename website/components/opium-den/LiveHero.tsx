@@ -107,7 +107,7 @@ export default function LiveHero({
               </span>
               {stream.dj && (
                 <span>
-                  dj <DjLinks credits={stream} className="font-medium" />
+                  artist <DjLinks credits={stream} className="font-medium" />
                 </span>
               )}
               {startMs !== null && <span>started {clockTime(startMs)}</span>}

@@ -54,7 +54,7 @@ function DjChoice({
         email me when
       </label>
       <select id={id} value={value} onChange={(event) => onChange(event.target.value)} className={DJ_SELECT_CLASS}>
-        <option value={ALL_DJS}>any DJ goes live</option>
+        <option value={ALL_DJS}>any artist goes live</option>
         {orderDjs(djs ?? [], firstDjId).map((dj) => (
           <option key={dj.id} value={String(dj.id)}>
             only {dj.name} goes live
