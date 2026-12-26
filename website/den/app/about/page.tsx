@@ -19,7 +19,7 @@ export default function AboutPage() {
         </Link>
       </div>
       <DenLogo playing={false} />
-      <div className="mx-auto mt-14 max-w-xl space-y-5 text-xl leading-relaxed">
+      <div className="mx-auto mt-14 max-w-xl space-y-6 font-[family-name:var(--font-den-wide)] text-[0.875rem] leading-loose sm:text-[0.9375rem]">
         <p>just another local internet radio station.</p>
         <p>
           this was born out of the opium den in San Diego as a place for friends to play music for eachother. I hope the

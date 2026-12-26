@@ -82,7 +82,7 @@ live, so the same classes work. While you're there the player bar matches. The r
 
 - **Type**: three looks only. Michroma (`--font-den-wide`) for titles, buttons and labels:
   `.heading`, `.label`, every h1 to h3, and any `font-den-mono` in caps (except the tiniest, 10px).
-  VT323 for the small running text (descriptions, chat, times, forms), always at 16px or up.
+  The about page's text is in it too. VT323 for the small running text (descriptions, chat, times, forms), always at 16px or up.
   `SegmentText` for the big readouts.
 - `SegmentText`: slanted 14 segment digits and letters, unlit segments faintly showing, for the
   time on air, the stats and "off air". Letters, digits and `- : .` only.
