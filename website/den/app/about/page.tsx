@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ABOUT_PATH, LIVE_SECTION_PATH } from "@/app/opium-den/djApi";
 import { DenLogo } from "@/components/opium-den/DisplayHero";
 import { denPageMetadata } from "@/den/denMetadata";
+import { SITE_NAME, SITE_URL } from "@/lib/siteMetadata";
 
 export const metadata = denPageMetadata({
   title: "About",
@@ -30,6 +31,15 @@ export default function AboutPage() {
           any capacity!
         </p>
       </div>
+      <p className="mt-16 text-center font-den-mono text-[11px] uppercase text-den-muted">
+        Maintained by{" "}
+        <a
+          href={SITE_URL}
+          className="underline decoration-den-accent underline-offset-2 transition-colors hover:text-den-accent-soft"
+        >
+          {SITE_NAME}
+        </a>
+      </p>
     </main>
   );
 }

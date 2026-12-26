@@ -29,10 +29,10 @@ tests cover both apps.
 
 `DenMenu`, the hamburger top right on every page: Home, Live (the live room), Artists (`/artists`),
 Archive (a section of the front page, `ARCHIVE_PATH`) and About (`/about`). It's a
-native popover, so Esc or a tap outside shuts it. Nothing on the site links back to
-tyler-schwenk.com.
+native popover, so Esc or a tap outside shuts it. The only link back to
+tyler-schwenk.com is the "Maintained by" line at the bottom of `/about`.
 
-`/about` is the logo (`DenLogo`, the front page's arc meter until there's a real one) and what
+`/about` is the logo (`DenLogo`, the front page's poppy until there's a real one) and what
 the station is.
 
 ## Old addresses

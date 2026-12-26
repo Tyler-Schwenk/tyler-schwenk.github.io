@@ -13,7 +13,7 @@ import ReplayHero from "./ReplayHero";
 import SetList from "./SetList";
 
 /**
- * the live section's booth: the page's title and meters, a live monitor for each dj on air (each the
+ * the live section's booth: the page's logo, a live monitor for each dj on air (each the
  * way into their own live room; when nobody's on, a past set replaying as if it were on,
  * see ReplayHero), then the archive of every past set, filterable by artist. the replay's monitor asks people to sign up for live
  * alerts; while live, the small signup link sits under it.

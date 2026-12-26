@@ -46,7 +46,7 @@ export default function DenRootLayout({ children }: { children: ReactNode }) {
         <PageViewTracker pathPrefix={ANALYTICS_PATH_PREFIX} />
         <DenPlayerProvider>
           {/* one screen tall, less the player bar the body is padded for, so short pages (the room) don't scroll */}
-          <div className="den-hifi min-h-[calc(100dvh-var(--den-bar-clearance,0px))] bg-den-bg text-den-ink">
+          <div className="den-hifi overflow-x-clip min-h-[calc(100dvh-var(--den-bar-clearance,0px))] bg-den-bg text-den-ink">
             <DenMenu />
             {children}
           </div>

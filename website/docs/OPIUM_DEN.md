@@ -86,8 +86,10 @@ live, so the same classes work. While you're there the player bar matches. The r
   `SegmentText` for the big readouts.
 - `SegmentText`: slanted 14 segment digits and letters, unlit segments faintly showing, for the
   time on air, the stats and "off air". Letters, digits and `- : .` only.
-- `DisplayHero`: the front page's title under an arc level meter (`DenLogo`, also on the about page), with a spectrum either side on
-  wide screens. They move while something plays, for show; nothing measures the sound.
+- `DisplayHero`: the front page's title under a poppy (`DenLogo`, also on the about page). The
+  poppy (`PoppyMeter`) is drawn in code: its veins light up from the middle like a level meter
+  while something plays, for show (nothing measures the sound), and wires run down its stem and
+  off both sides of the screen.
 - `DisplaySection`: a section with its name set into a bracket line, and room for a link.
 - `.tag`: the slanted outlines that stand in for buttons, filled on hover or when selected
   (`.tagRed` for playing). `.field` is a text box.
@@ -137,7 +139,7 @@ though the other sets there aren't.
 they've written one), each linking to their page. Next to its heading, the booth's way in: "Log in / Sign up", or
 "Your booth" when the browser's logged in as a DJ or the admin.
 
-- **Header**: `DisplayHero`, "Live from the den" under the arc meter. The menu sits top right
+- **Header**: `DisplayHero`, "Live from the den" under the poppy. The menu sits top right
   (`DEN_SITE.md`).
 - **Live monitors** (`LiveHero`, one per DJ on air, stacked, from `status.streams`; the
   replay below when nobody is): each the way into its room.
@@ -691,7 +693,8 @@ title matches but the mix or edit doesn't.
 | `website/components/opium-den/LiveHero.tsx` | A live monitor on the section (one per DJ on air), the way into their room: the on air readout, buttons and time axis |
 | `website/components/opium-den/ReplayHero.tsx` | The monitor while nobody's live: a past set partway through, marked as a replay |
 | `website/components/opium-den/replayRotation.ts` | Which set is on while nobody's live, and how far in, from the time |
-| `website/components/opium-den/DisplayHero.tsx` | The live section's title, arc meter and spectrum |
+| `website/components/opium-den/DisplayHero.tsx` | The live section's logo and indicators |
+| `website/components/opium-den/PoppyMeter.tsx` | The logo's poppy and wires |
 | `website/components/opium-den/DisplaySection.tsx` | One section of the display, named in a bracket line |
 | `website/components/opium-den/SegmentText.tsx` | Text on a 14 segment display |
 | `website/components/opium-den/hifi.module.css` | The live section's display styles |

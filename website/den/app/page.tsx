@@ -25,8 +25,7 @@ export default function LiveSectionPage() {
     <main>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(SITE_JSON_LD) }} />
       <div className="mx-auto w-full max-w-6xl px-4 pb-16 pt-24 sm:px-8 sm:pt-28">
-        <div className="flex justify-end gap-5 pb-4 font-den-mono text-[11px] uppercase">
-          <span className="hidden text-den-muted sm:inline">every set recorded, with its chat</span>
+        <div className="flex justify-end pb-4 font-den-mono text-[11px] uppercase">
           <DjAdminLink />
         </div>
 
