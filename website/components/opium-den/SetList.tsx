@@ -302,13 +302,13 @@ function SetRow({
 }
 
 /**
- * past sets: the section's stats (sets, hours, chat messages), then every recorded set,
+ * past sets: every recorded set,
  * newest first, each drawn to scale as its waveform: the longest set runs nearly the
  * width of the row and the rest are cut to match, bent so 1:30 is never short of halfway
  * (traceScale.ts). you can see at a glance which went long, and the chat ticks above each
  * show where people were talking. a time ruler runs along the top on desktop. with showDj and more than one dj, a row of pills filters
- * it to one dj's sets (the stats follow; the scale stays the whole list's, so rows don't
- * jump when it changes).
+ * it to one dj's sets (the scale stays the whole list's, so rows don't jump when it
+ * changes). a dj's own page gets stats on top instead (sets, hours, chat messages).
  *
  * @param {object} props
  * @param {DjSet[]} props.sets - the sets.
@@ -320,7 +320,7 @@ function SetRow({
  * @param {(set: DjSet) => void} props.onToggle - play or pause a set.
  * @param {(set: DjSet, seconds: number) => void} props.onSeek - play a set from a point.
  * @param {string} [props.heading] - the section's heading.
- * @param {boolean} [props.showDj] - put djs' names on their sets. off on a dj's own page, where they're all theirs (a set they played with others still names them all).
+ * @param {boolean} [props.showDj] - put djs' names on their sets, with the filter and no stats. off on a dj's own page, where they're all theirs (a set they played with others still names them all).
  * @returns {JSX.Element} the list.
  */
 export default function SetList({
@@ -360,11 +360,13 @@ export default function SetList({
           <DjFilter options={options} total={sets.length} selected={selected} onSelect={setPicked} />
         </div>
       )}
-      <div>
-        <Stats sets={shown} traces={traces} />
-      </div>
+      {!showDj && (
+        <div className="mb-8">
+          <Stats sets={sets} traces={traces} />
+        </div>
+      )}
       {/* the ruler lines up over the traces, past the meta column */}
-      <div className={`mt-8 grid gap-7 border-b border-den-ink pb-1 ${META_COLUMN}`}>
+      <div className={`grid gap-7 border-b border-den-ink pb-1 ${META_COLUMN}`}>
         <span className="hidden md:block" />
         {longestS > 0 && <TimeRuler longestS={longestS} />}
       </div>

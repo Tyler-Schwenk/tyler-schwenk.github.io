@@ -97,7 +97,7 @@ live, so the same classes work. While you're there the player bar matches. The r
 ## The den
 
 `/opium-den`: the intro, then **Live from the den** (`LiveSectionLink`), one panel linking
-to the live section with "my dj sets, live and recorded, with their chat" and the live
+to the live section (in a new tab) with "my dj sets, live and recorded, with their chat" and the live
 status line. It gets a red edge while the stream's on (status polled every 15 s while the
 tab's visible). Then the link to the library (`LibraryLink`) and the Listen links.
 
@@ -162,11 +162,9 @@ linking to their page. Top right of its heading, the booth's way in: "Log in / S
 - **Past sets** (`SetList`, `SetTrace`): under the heading, once more than one DJ has a set,
   a row of tags to filter by DJ (`DjFilter`): "All" and each DJ who's played one, most sets
   first, each with its count (a set with several DJs counts for each). Sets with no DJ only show under All. Picking one narrows the
-  list and the stats to theirs; the waveforms keep the whole list's scale, so rows don't
+  list to theirs; the waveforms keep the whole list's scale, so rows don't
   jump. It's just this page view's state, not in the url (a DJ's own page is the link to
-  send). A DJ whose last set goes drops it back to All. Then three stats (how many sets, how
-  many hours, and how many chat messages across them all, shown once every set's chat has
-  loaded), then the sets, newest first. Each row is the set's cover,
+  send). A DJ whose last set goes drops it back to All. Then the sets, newest first. Each row is the set's cover,
   the title (or "untitled set"), the date and how many chat messages, and the start of the
   description (with "more" when it's long enough to be cut off). Beside it on desktop (under
   it on phones), the set's waveform drawn to scale: the longest set runs 88% of the row
@@ -445,7 +443,8 @@ The pages:
   (`pi/docs/api.md#dj-stream`). Kept out of search engines. The player bar stays on, like
   the rest of the den.
 - **A DJ's page** (`opiumden.live/dj?name=<handle>`, `DjProfile`): their photo, name,
-  bio and links, then their sets, the ones they were added to too, as the live section's to-scale list ("Sets", without the
+  bio and links, then their sets, the ones they were added to too, as the live section's to-scale list ("Sets", under three stats: how many sets, hours and
+  chat messages, the last shown once every set's chat has loaded; without the
   DJ's name on each unless several played it), playing through the shared player. It reads the handle on the client
   and polls once a minute, so new DJs and sets need no rebuild.
 
@@ -671,7 +670,7 @@ title matches but the mix or edit doesn't.
 | `website/app/opium-den/live/[[...page]]/page.tsx`, `opium-den/set/page.tsx`, `guest-dj/page.tsx` | Forward the old addresses to opiumden.live |
 | `website/components/opium-den/DenPlayerProvider.tsx` | The site's shared player (`useDenPlayer`), the player bar, `useCoverPlayerBar` and `useMinimizePlayer` for full views, and your place in the live room (`useDenRoom`, `listenLive`, `useOpenRoom`) |
 | `website/components/opium-den/LiveSectionLink.tsx` | The den's link over to the live section, with the live status |
-| `website/components/opium-den/DjBooth.tsx` | The live section: the stats, and wires the live monitor and set list to the shared player |
+| `website/components/opium-den/DjBooth.tsx` | The live section: wires the live monitor and set list to the shared player |
 | `website/components/opium-den/LiveHero.tsx` | A live monitor on the section (one per DJ on air), the way into their room: the on air readout, buttons and time axis |
 | `website/components/opium-den/DisplayHero.tsx` | The live section's title, arc meter and spectrum |
 | `website/components/opium-den/DisplaySection.tsx` | One section of the display, named in a bracket line |

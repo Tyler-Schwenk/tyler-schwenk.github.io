@@ -21,6 +21,8 @@ export default function LiveSectionLink() {
   return (
     <a
       href={DEN_SITE_URL}
+      target="_blank"
+      rel="noopener noreferrer"
       className={`group mt-14 flex items-center gap-4 border border-den-ink bg-den-raised p-4 transition-colors hover:bg-den-bg ${
         live ? "shadow-[inset_3px_0_0_var(--color-den-accent)]" : ""
       }`}
