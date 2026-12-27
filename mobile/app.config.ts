@@ -33,6 +33,8 @@ const config: ExpoConfig = {
   },
   android: {
     package: APP_ID,
+    // not in git, so expo's build servers get it as a file variable
+    googleServicesFile: process.env.GOOGLE_SERVICES_JSON ?? "./google-services.json",
     adaptiveIcon: {
       foregroundImage: "./assets/icon-foreground.png",
       monochromeImage: "./assets/icon-monochrome.png",

@@ -23,15 +23,10 @@ stores, numbering itself).
 
 ## 3. Notifications
 
-- **Android**: a Firebase project with an Android app called `live.opiumden.app`. Its `google-services.json` goes in `mobile/` (it's gitignored; to build
-  on Expo's servers, make it an EAS file variable, `GOOGLE_SERVICES_JSON`), and `app.config.ts` needs, under `android`:
-
-  ```ts
-  googleServicesFile: process.env.GOOGLE_SERVICES_JSON ?? "./google-services.json",
-  ```
-
-  Then a service account key from Firebase (Settings, Service accounts), given to Expo with `npx eas-cli@latest credentials`, Android,
-  Google Service Account, FCM V1. That key's a secret: never in this repo, which is public.
+- **Android**: the Firebase project `opium-den`. Its `google-services.json` (Project settings, Your apps) goes in `mobile/` for local builds, where it's
+  gitignored; Expo's servers have it as the file variable `GOOGLE_SERVICES_JSON`. Expo sends with a service account key from the same project
+  (Service accounts), given to it with `npx eas-cli@latest credentials --platform android`, Google Service Account, FCM V1. That key's a secret:
+  never in this repo, which is public.
 - **iPhone**: the same `credentials` command makes the push key, with an Apple developer login.
 
 Check with a real phone: turn on You, Notifications, then send an alert from the DJ admin page. Its count of phones goes up by one.

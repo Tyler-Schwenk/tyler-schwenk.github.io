@@ -100,6 +100,8 @@ stays in replays, by `author_id`. The house rules and privacy pages are the site
 
 It has native modules, so it needs its own build rather than Expo Go.
 
+It needs `google-services.json` in `mobile/` (`RELEASE.md`).
+
 ```bash
 npm install                            # in website/ too: the shared files use its types
 npx expo prebuild --platform android   # makes android/, not in git. again after changing app.config.ts
