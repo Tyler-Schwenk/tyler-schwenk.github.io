@@ -4,6 +4,8 @@ import { DenLogo } from "@/components/opium-den/DisplayHero";
 import { denPageMetadata } from "@/den/denMetadata";
 import { SITE_NAME, SITE_URL } from "@/lib/siteMetadata";
 
+const CONTACT_EMAIL = "tylerschwenk1@yahoo.com";
+
 export const metadata = denPageMetadata({
   title: "About",
   description: "Just another local internet radio station, born out of the Opium Den in San Diego",
@@ -31,13 +33,20 @@ export default function AboutPage() {
           any capacity!
         </p>
       </div>
-      <p className="mt-16 text-center font-den-mono text-[11px] uppercase text-den-muted">
+      <p className="mt-16 text-center font-den-mono text-[11px] uppercase leading-loose text-den-muted">
         Maintained by{" "}
         <a
           href={SITE_URL}
           className="underline decoration-den-accent underline-offset-2 transition-colors hover:text-den-accent-soft"
         >
           {SITE_NAME}
+        </a>
+        <br />
+        <a
+          href={`mailto:${CONTACT_EMAIL}`}
+          className="underline decoration-den-accent underline-offset-2 transition-colors hover:text-den-accent-soft"
+        >
+          {CONTACT_EMAIL}
         </a>
       </p>
     </main>
