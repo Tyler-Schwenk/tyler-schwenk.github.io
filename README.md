@@ -5,6 +5,7 @@ Code for [tyler-schwenk.com](https://tyler-schwenk.com), [opiumden.live](https:/
 ```
 website/   Next.js static site, hosted on GitHub Pages
            website/den/ is opiumden.live, a second app sharing its components
+mobile/    the opium den's iPhone and Android app (Expo)
 pi/        FastAPI backend and Docker Compose services for fart-pi (Pi 5)
 docs/      repo-wide notes: dev workflow, dependency upkeep
 scripts/   one-off tools (garden timelapse)
@@ -22,6 +23,19 @@ npm run dev:den  # opiumden.live
 ```
 
 Checks: `npm run lint`, `npm run type-check`, `npm test`. Feature docs are in `website/docs/`.
+
+## mobile
+
+opiumden.live as a phone app, on the same API. It imports some of `website/`'s code, so it has to stay next to it.
+
+```bash
+cd mobile
+npm install
+npm run android  # or ios, on a mac
+npm run check    # types, lint, tests
+```
+
+How it's put together, and building it on Windows: [mobile/docs/APP.md](mobile/docs/APP.md). Getting it into the stores: [mobile/docs/RELEASE.md](mobile/docs/RELEASE.md).
 
 ## pi
 

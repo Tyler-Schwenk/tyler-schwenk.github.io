@@ -17,6 +17,7 @@ from app.dj_room import (
     hash_key,
 )
 from app.dj_stream import LiveStream, watcher
+from app.models.dj import author_id
 from app.routers.dj_room import NOT_IN_ROOM_DETAIL
 
 ALICE_KEY = "alice-owner-key-0123456789"
@@ -161,7 +162,7 @@ def test_the_stream_brings_you_in_from_your_name_and_look(client, on_air):
     response = listen(client, ALICE, name="  alice  ", avatar=2)
 
     assert response.status_code == NO_ICECAST_STATUS
-    assert room_people(client) == [{"nickname": "alice", "avatar": 2, "photo_id": None}]
+    assert room_people(client) == [{"nickname": "alice", "avatar": 2, "photo_id": None, "author_id": author_id(ALICE)}]
 
 
 def test_the_stream_needs_a_name_and_a_look(client, on_air):

@@ -7,7 +7,7 @@ control the display kiosk, the kiln logger's readings and firings with
 Jude's notes and photos on them, the entrance song on the big speakers,
 who's home, the house fly kill count, each house machine's storage and
 memory for the monitor page, Tyler's dental records (private, shared by link), the opium den's music library, and the live dj stream with its recorded sets, room chat
-and the emails telling people it's live.
+the emails and push notifications telling people it's live, and the accounts and moderation the den's app needs.
 """
 
 import asyncio
@@ -23,12 +23,15 @@ from app.routers import (
     analytics,
     auth,
     bluetooth,
+    den_members,
+    den_push,
     dental,
     display_control,
     dj,
     dj_alerts,
     dj_chat,
     dj_guests,
+    dj_moderation,
     dj_room,
     entrance,
     fly_kills,
@@ -155,6 +158,9 @@ app.include_router(dj_chat.router)
 app.include_router(dj_room.router)
 app.include_router(dj_alerts.router)
 app.include_router(dj_guests.router)
+app.include_router(dj_moderation.router)
+app.include_router(den_members.router)
+app.include_router(den_push.router)
 app.include_router(monitor.router)
 app.include_router(dental.router)
 app.include_router(library.router)

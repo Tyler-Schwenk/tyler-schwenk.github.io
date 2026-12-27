@@ -32,8 +32,16 @@ Archive (a section of the front page, `ARCHIVE_PATH`) and About (`/about`). It's
 native popover, so Esc or a tap outside shuts it. The only link back to
 tyler-schwenk.com is the "Maintained by" line at the bottom of `/about`.
 
-`/about` is the logo (`DenLogo`, the front page's poppy until there's a real one) and what
-the station is.
+`/about` is the logo (`DenLogo`, the front page's poppy until there's a real one), what
+the station is, and links to the house rules and privacy notes.
+
+## House rules, privacy and the app's reset page
+
+- `/rules` and `/privacy` (`PolicyPage`): their text is in `components/opium-den/denPolicies.ts`, which the
+  phone app draws too, so there's one copy to keep true. The app stores need the privacy page's address.
+- `/reset` (`MemberPasswordReset`): where an app account's password reset email lands. With the app installed
+  the link can open there instead. `noindex`, not in the sitemap. DJs from the site reset theirs at the
+  booth (`OPIUM_DEN.md`).
 
 ## Old addresses
 

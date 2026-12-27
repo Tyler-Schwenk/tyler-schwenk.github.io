@@ -2,13 +2,14 @@
  * Shared base URL and URL builders for the fart-pi backend API.
  *
  * Everything that talks to the backend imports from here so the host lives
- * in exactly one place. Set NEXT_PUBLIC_API_BASE at build time to point a
- * local dev build at a local backend.
+ * in exactly one place. Set NEXT_PUBLIC_API_BASE (or EXPO_PUBLIC_API_BASE for the
+ * phone app, which uses this file too) at build time to point a local dev build at a
+ * local backend.
  */
 
 /** Backend API origin. Overridable for local development. */
 export const API_BASE =
-  process.env.NEXT_PUBLIC_API_BASE ?? "https://api.tyler-schwenk.com";
+  process.env.NEXT_PUBLIC_API_BASE ?? process.env.EXPO_PUBLIC_API_BASE ?? "https://api.tyler-schwenk.com";
 
 /**
  * Build the URL for a gallery photo file.

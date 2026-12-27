@@ -3,8 +3,6 @@
 import { useRef, useState, type FormEvent } from "react";
 import {
   DJ_GUEST_HANDLE_MAX_LENGTH,
-  DJ_GUEST_HANDLE_MIN_LENGTH,
-  DJ_GUEST_HANDLE_PATTERN,
   DJ_GUEST_NAME_MAX_LENGTH,
   DJ_GUEST_NOTE_MAX_LENGTH,
   DJ_GUEST_PASSWORD_MIN_LENGTH,
@@ -23,6 +21,7 @@ import {
   PasswordInput,
   fieldErrorProps,
 } from "./DenForm";
+import { handleFromName, handleProblem } from "./handles";
 
 const EMPTY_SIGNUP: DjGuestSignup = { name: "", handle: "", email: "", password: "", note: "" };
 // close enough for a hint: the backend's EmailStr is the real check
@@ -39,34 +38,6 @@ const FIELD_IDS: Record<CheckedField, string> = {
   email: "join-email",
   password: "join-password",
 };
-
-/**
- * a handle suggested from the dj name while they haven't typed one: lowercase, spaces and
- * anything else turned into dashes.
- *
- * @param {string} name - the dj name.
- * @returns {string} like "dj-tracepoint".
- */
-function handleFromName(name: string): string {
-  return name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, DJ_GUEST_HANDLE_MAX_LENGTH);
-}
-
-/**
- * what's wrong with a handle's shape, before the backend gets it.
- *
- * @param {string} handle - the handle.
- * @returns {string | null} the problem, or null when it's fine (or still empty).
- */
-function handleProblem(handle: string): string | null {
-  if (!handle) return null;
-  if (handle.length < DJ_GUEST_HANDLE_MIN_LENGTH) return `At least ${DJ_GUEST_HANDLE_MIN_LENGTH} characters.`;
-  if (!DJ_GUEST_HANDLE_PATTERN.test(handle)) return "Lowercase letters, digits and dashes, no dash at either end.";
-  return null;
-}
 
 /**
  * everything wrong with the form, field by field.

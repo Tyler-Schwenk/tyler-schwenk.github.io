@@ -39,7 +39,15 @@ from app.dj_room import (
 )
 from app.dj_stream import LiveStream, watcher
 from app.image_utils import delete_photo_files, store_photo
-from app.models import DjRoomPhoto, DjRoomVisit, DjRoomVisitPhoto
+from app.models import DenMember, DjRoomPhoto, DjRoomVisit, DjRoomVisitPhoto
+from app.models.dj import author_id
+from app.moderation import (
+    BANNED_DETAIL,
+    BLOCKED_WORD_DETAIL,
+    check_not_banned,
+    check_words,
+    is_banned,
+)
 from app.rate_limit import limiter
 from app.routers.dj_chat import claim_nickname, claim_nickname_hashed, require_live_stream, utc_now
 from app.schemas import (
@@ -52,6 +60,7 @@ from app.schemas import (
     DjRoomPerson,
     DjRoomPhotoRead,
 )
+from app.word_filter import has_blocked_word
 from fastapi import (
     APIRouter,
     Depends,
@@ -139,7 +148,9 @@ def current_room(stream: LiveStream | None) -> DjRoom:
         return DjRoom(people=[])
     return DjRoom(
         people=[
-            DjRoomPerson(nickname=person.nickname, avatar=person.avatar, photo_id=person.photo_id)
+            DjRoomPerson(
+                nickname=person.nickname, avatar=person.avatar, photo_id=person.photo_id, author_id=author_id(person.key)
+            )
             for person in stream.people.people()
         ]
     )
@@ -203,7 +214,8 @@ def check_listener_in(
         CheckIn: The person, and whether they need a new visit row.
 
     Raises:
-        ListenerRefusedError: No name or no look, or someone else has the name this set.
+        ListenerRefusedError: No name or no look, a blocked word in the name, they're
+            banned, or someone else has the name this set.
         RoomFullError: The room's full, so they can listen but aren't on the stage.
     """
     room = stream.people
@@ -213,6 +225,10 @@ def check_listener_in(
         pass
     if not nickname or (avatar is None and photo_id is None):
         raise ListenerRefusedError(NOT_IN_ROOM_DETAIL)
+    if is_banned(db, listener_id):
+        raise ListenerRefusedError(BANNED_DETAIL)
+    if has_blocked_word(nickname):
+        raise ListenerRefusedError(BLOCKED_WORD_DETAIL)
     if photo_id is not None and not owns_photo(db, photo_id, listener_id):
         photo_id = None
     try:
@@ -288,7 +304,9 @@ def record_visit(db: Session, room: str, check_in: CheckIn) -> None:
         visit.last_seen_at = now
         db.commit()
         return
-    visit = DjRoomVisit(nickname=person.nickname, avatar=person.avatar, room=room, joined_at=now, last_seen_at=now)
+    visit = DjRoomVisit(
+        nickname=person.nickname, avatar=person.avatar, room=room, author_key_hash=person.key, joined_at=now, last_seen_at=now
+    )
     db.add(visit)
     db.flush()
     if person.photo_id is not None:
@@ -329,11 +347,13 @@ def check_in(request: Request, check_in: DjRoomCheckIn, db: Session = Depends(ge
 
     Raises:
         HTTPException: 409 when the room's off air; 403 when someone else has the name (in
-            the room, or this set's chat) or the character, or the photo's gone or not
-            theirs; 503 when the room's full; 429 past the rate limit.
+            the room, or this set's chat) or the character, the photo's gone or not
+            theirs, or they're banned; 422 for a blocked word in the name; 503 when the room's full; 429 past the rate limit.
     """
     stream = require_live_stream(check_in.room)
     key = hash_key(check_in.owner_key)
+    check_not_banned(db, key)
+    check_words(check_in.nickname)
     if check_in.photo_id is not None:
         check_own_photo(db, check_in.photo_id, key)
     claim_nickname(db, stream, check_in.nickname, check_in.owner_key)
@@ -410,6 +430,33 @@ def upload_photo(
         Saves the image and a thumbnail under DJ_SETS_DIR/room-photos.
     """
     require_any_live()
+    key_hash = hash_key(owner_key)
+    check_not_banned(db, key_hash)
+    photo = save_room_photo(db, file, key_hash)
+    db.commit()
+    db.refresh(photo)
+    logger.info(f"dj room: new photo {photo.id}")
+    return photo
+
+
+def save_room_photo(db: Session, file: UploadFile, key_hash: str) -> DjRoomPhoto:
+    """
+    Saves an uploaded picture for someone to stand in the rooms as. The caller commits.
+
+    Args:
+        db: Database session.
+        file: The image.
+        key_hash: The hashed owner key it belongs to.
+
+    Returns:
+        DjRoomPhoto: The photo, with its id.
+
+    Raises:
+        HTTPException: 413 if it's too big, 400 if it isn't an image.
+
+    Side effects:
+        Saves the image and a thumbnail under DJ_SETS_DIR/room-photos.
+    """
     content = file.file.read(MAX_ROOM_PHOTO_BYTES + 1)
     if len(content) > MAX_ROOM_PHOTO_BYTES:
         raise HTTPException(
@@ -420,12 +467,27 @@ def upload_photo(
     fields = asdict(stored)
     # the photo row has no column for it
     fields.pop("file_size")
-    photo = DjRoomPhoto(**fields, owner_key_hash=hash_key(owner_key), created_at=utc_now())
+    photo = DjRoomPhoto(**fields, owner_key_hash=key_hash, created_at=utc_now())
     db.add(photo)
-    db.commit()
-    db.refresh(photo)
-    logger.info(f"dj room: new photo {photo.id}")
+    db.flush()
     return photo
+
+
+def remove_room_photo(db: Session, photo: DjRoomPhoto) -> None:
+    """
+    Takes a photo off whoever's standing in as it, off the member it's the picture of, out
+    of every replay, and off the disk. The caller commits.
+
+    Args:
+        db: Database session.
+        photo: The photo.
+    """
+    db.query(DjRoomVisitPhoto).filter(DjRoomVisitPhoto.photo_id == photo.id).delete()
+    db.query(DenMember).filter(DenMember.photo_id == photo.id).update({DenMember.photo_id: None})
+    delete_photo_files(room_photos_dir(), photo.file_path, photo.thumbnail_path)
+    for stream in watcher.streams.values():
+        stream.people.drop_photo(photo.id)
+    db.delete(photo)
 
 
 @router.get("/photos/{photo_id}")
@@ -484,10 +546,6 @@ def delete_photo(photo_id: int, db: Session = Depends(get_db)) -> None:
     photo = db.get(DjRoomPhoto, photo_id)
     if photo is None:
         raise HTTPException(status_code=404, detail=f"no room photo with id {photo_id}")
-    db.query(DjRoomVisitPhoto).filter(DjRoomVisitPhoto.photo_id == photo_id).delete()
-    delete_photo_files(room_photos_dir(), photo.file_path, photo.thumbnail_path)
-    db.delete(photo)
+    remove_room_photo(db, photo)
     db.commit()
-    for stream in watcher.streams.values():
-        stream.people.drop_photo(photo_id)
     logger.info(f"dj room: removed photo {photo_id}")

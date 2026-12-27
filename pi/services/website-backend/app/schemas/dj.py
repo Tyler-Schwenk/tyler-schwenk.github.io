@@ -215,6 +215,7 @@ class DjRoomPerson(BaseModel):
     nickname: str
     avatar: int = Field(..., description="unique in the room. under 12 it's their character; photos get 12 up")
     photo_id: int | None = Field(None, description="the photo they're standing in as, null for a character")
+    author_id: str = Field(..., description="the same as on their chat messages, for blocking and reporting them")
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -240,6 +241,7 @@ class DjSetVisit(BaseModel):
     nickname: str
     avatar: int = Field(..., description="their number in the room. under 12 it's their character")
     photo_id: int | None = Field(None, description="the photo they stood in as, null for a character (or if it's been removed)")
+    author_id: str | None = Field(None, description="who they were, for blocking them. null for older visits")
     from_s: float = Field(..., description="when they came in, seconds into the recording")
     to_s: float = Field(..., description="when they left, seconds into the recording")
 
@@ -250,6 +252,7 @@ class DjChatMessageRead(BaseModel):
     nickname: str
     content: str
     created_at: datetime
+    author_id: str | None = Field(None, description="who sent it, for blocking them. null for older messages")
 
     model_config = ConfigDict(from_attributes=True)
 

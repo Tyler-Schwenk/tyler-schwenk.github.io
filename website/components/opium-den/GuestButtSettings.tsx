@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { adminRequest, errorMessage, useAdminFetch } from "@/app/admin/adminApi";
 import { Button, FlashMessage, useFlash } from "@/app/admin/ui";
-import { DJ_GUEST_ME_PATH, DJ_STREAM_SERVER, type DjGuestMe } from "@/app/opium-den/djApi";
+import { DJ_GUEST_ME_PATH, type DjGuestMe } from "@/app/opium-den/djApi";
+import { buttServerSettings } from "./djSetupText";
 
 const STREAM_PASSWORD_PATH = `${DJ_GUEST_ME_PATH}/stream-password`;
 const HIDDEN_PASSWORD = "•".repeat(16);
@@ -139,12 +140,9 @@ export default function GuestButtSettings({ me, onChange }: { me: DjGuestMe; onC
         <p>You haven&apos;t got a stream password yet. Make one to see your settings.</p>
       ) : (
         <dl>
-          <SettingRow label="Type" value="Icecast" />
-          <SettingRow label="Address" value={DJ_STREAM_SERVER.host} />
-          <SettingRow label="Port" value={String(DJ_STREAM_SERVER.port)} />
-          <SettingRow label="Password" value={me.stream_password} secret />
-          <SettingRow label="Icecast mountpoint" value={me.mount} />
-          <SettingRow label="Icecast user" value={DJ_STREAM_SERVER.user} />
+          {buttServerSettings(me.stream_password, me.mount).map(({ label, value }) => (
+            <SettingRow key={label} label={label} value={value} secret={value === me.stream_password} />
+          ))}
         </dl>
       )}
       <div className="mt-3">

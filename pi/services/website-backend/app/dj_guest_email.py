@@ -1,14 +1,14 @@
 """
-The emails dj logins send: telling Tyler someone's asked to join, telling them they're
-in, and a link to set a new password when they've forgotten theirs. Plain text only, since they go to one person each and aren't
-announcements. Both are sent after the response goes out (FastAPI background tasks), and
+The emails den accounts send: telling Tyler someone's asked to dj or reported somebody,
+telling a dj they're in, and a link to set a new password for anyone who's forgotten theirs. Plain text only, since they go to one person each and aren't
+announcements. They're sent after the response goes out (FastAPI background tasks), and
 a failure is only logged: the request or the approval already happened either way.
 """
 
 import logging
 
 from app.config import settings
-from app.dj_password_reset import RESET_TOKEN_LIFETIME_MIN, reset_url
+from app.dj_password_reset import RESET_TOKEN_LIFETIME_MIN, member_reset_url, reset_url
 from app.mailer import (
     MailNotConfiguredError,
     MailServerError,
@@ -16,7 +16,7 @@ from app.mailer import (
     mail_configured,
     send_emails,
 )
-from app.models import DjGuest
+from app.models import DenMember, DjGuest, DjReport
 
 logger = logging.getLogger(__name__)
 
@@ -59,6 +59,61 @@ Someone (hopefully you) asked to reset the password for your den booth ({handle}
 {reset_url}
 
 The link works once, for the next {minutes} minutes. If you didn't ask, ignore this; your password stays as it is."""
+
+
+MEMBER_RESET_TEXT = """Hey {name},
+
+Someone (hopefully you) asked to reset the password for your Opium Den account. Set a new one here:
+{reset_url}
+
+The link works once, for the next {minutes} minutes. If you didn't ask, ignore this; your password stays as it is."""
+
+REPORT_SUBJECT = "Den report: {name} ({reason})"
+REPORT_TEXT = """Someone reported {name} in the {room} room.
+
+Reason: {reason}
+{about}
+Their note: {note}
+
+Delete it or ban them on the DJ admin page: {admin_url}"""
+
+
+def member_reset_notice(member: DenMember) -> OutgoingEmail:
+    """
+    The email with a link to set a new password, for a member with an email.
+
+    Args:
+        member: The member.
+
+    Returns:
+        OutgoingEmail: The email.
+    """
+    body = MEMBER_RESET_TEXT.format(name=member.name, reset_url=member_reset_url(member), minutes=RESET_TOKEN_LIFETIME_MIN)
+    return OutgoingEmail(to=member.email, subject=RESET_SUBJECT, body=body)
+
+
+def report_notice(report: DjReport) -> OutgoingEmail | None:
+    """
+    The email telling Tyler someone's been reported.
+
+    Args:
+        report: The report.
+
+    Returns:
+        OutgoingEmail | None: The email, or None when DJ_GUEST_REQUEST_EMAIL isn't set.
+    """
+    if not settings.DJ_GUEST_REQUEST_EMAIL:
+        return None
+    body = REPORT_TEXT.format(
+        name=report.nickname,
+        room=report.room or "live",
+        reason=report.reason,
+        about=f"Their message: {report.content}" if report.content else "It's about them, not one message.",
+        note=report.note or "none",
+        admin_url=f"{settings.DEN_SITE_URL}{DJ_ADMIN_PATH}",
+    )
+    subject = REPORT_SUBJECT.format(name=report.nickname, reason=report.reason)
+    return OutgoingEmail(to=settings.DJ_GUEST_REQUEST_EMAIL, subject=subject, body=body)
 
 
 def reset_notice(guest: DjGuest) -> OutgoingEmail:

@@ -62,6 +62,7 @@ class RoomPerson:
     One person in the room.
 
     Attributes:
+        key: Their hashed owner key.
         nickname: Their chat name, as they typed it.
         avatar: Their number, unique in the room. Under ROOM_CHARACTER_COUNT it's their character.
         photo_id: The photo they're standing in as, or None for a character.
@@ -70,6 +71,7 @@ class RoomPerson:
         visit_id: The dj_room_visits row for this stay as they are now, None until the router saves it.
         left: They said they were leaving (POST /dj/room/leave), so they're out before timing out.
     """
+    key: str
     nickname: str
     avatar: int
     photo_id: int | None
@@ -254,7 +256,7 @@ class LiveRoom:
                 self._bring_back(current, now)
             current.nickname, current.avatar, current.photo_id, current.last_seen = nickname, picked, next_photo, now
             return CheckIn(person=current, new_visit=changed or coming_in)
-        person = RoomPerson(nickname=nickname, avatar=picked, photo_id=photo_id, joined_seq=self._next_seq, last_seen=now)
+        person = RoomPerson(key=key, nickname=nickname, avatar=picked, photo_id=photo_id, joined_seq=self._next_seq, last_seen=now)
         self._people[key] = person
         self._next_seq += 1
         return CheckIn(person=person, new_visit=True)
@@ -319,6 +321,15 @@ class LiveRoom:
             return None
         person.left = True
         return person
+
+    def kick(self, key: str) -> None:
+        """
+        Takes someone out and forgets them, so their stream can't bring them back.
+
+        Args:
+            key: Their hashed owner key.
+        """
+        self._people.pop(key, None)
 
     def clear(self) -> None:
         """Empties the room, for when the set ends."""

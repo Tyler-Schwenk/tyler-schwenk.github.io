@@ -20,6 +20,7 @@ from app.database import get_db
 from app.dependencies import require_admin
 from app.dj_stream import LiveStream, watcher
 from app.models import DjChatMessage, DjChatName
+from app.moderation import check_not_banned, check_words
 from app.rate_limit import limiter
 from app.schemas import MAX_DJ_ROOM_NAME_LENGTH, DjChatMessageCreate, DjChatMessageRead
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
@@ -190,12 +191,17 @@ def send_message(request: Request, message: DjChatMessageCreate, db: Session = D
         DjChatMessage: The stored message, with its id and time.
 
     Raises:
-        HTTPException: 409 when the room's off air, 403 when the name belongs to another
-            browser, 429 past the rate limit.
+        HTTPException: 409 when the room's off air, 403 when they're banned or the name
+            belongs to another browser, 422 for a blocked word, 429 past the rate limit.
     """
     stream = require_live_stream(message.room)
-    claim_nickname(db, stream, message.nickname, message.owner_key)
-    row = DjChatMessage(nickname=message.nickname, content=message.content, room=stream.room, created_at=utc_now())
+    key_hash = hash_owner_key(message.owner_key)
+    check_not_banned(db, key_hash)
+    check_words(message.nickname, message.content)
+    claim_nickname_hashed(db, stream, message.nickname, key_hash)
+    row = DjChatMessage(
+        nickname=message.nickname, content=message.content, room=stream.room, author_key_hash=key_hash, created_at=utc_now()
+    )
     db.add(row)
     db.commit()
     db.refresh(row)

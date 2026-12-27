@@ -11,6 +11,13 @@ wants an email when the stream goes live, and the music library.
 from app.models.analytics import (
     PageView,
 )
+from app.models.den import (
+    DenMember,
+    DenPushDevice,
+    DenPushFollow,
+    DjBan,
+    DjReport,
+)
 from app.models.dental import (
     DentalShareLink,
 )
@@ -79,13 +86,18 @@ from app.models.videos import (
 __all__ = [
     "Comment",
     "CommentVote",
+    "DenMember",
+    "DenPushDevice",
+    "DenPushFollow",
     "DentalShareLink",
     "DjAlertFollow",
     "DjAlertSubscriber",
+    "DjBan",
     "DjChatMessage",
     "DjChatName",
     "DjGuest",
     "DjGuestPhoto",
+    "DjReport",
     "DjRoomPhoto",
     "DjRoomVisit",
     "DjRoomVisitPhoto",

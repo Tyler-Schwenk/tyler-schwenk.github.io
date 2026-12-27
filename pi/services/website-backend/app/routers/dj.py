@@ -65,7 +65,7 @@ from app.models import (
     DjSetGuest,
     DjSetImage,
 )
-from app.models.dj import dj_set_access_key
+from app.models.dj import author_id, dj_set_access_key
 from app.routers.dj_chat import off_air_detail
 from app.routers.dj_room import NOT_IN_ROOM_DETAIL, keep_listener_in_room
 from app.schemas import (
@@ -228,7 +228,7 @@ def visits_from_chat(messages: list[DjChatMessage], dj_set: DjSet) -> list[DjSet
     for message in messages:
         first_by_name.setdefault(message.nickname.lower(), message)
     return [
-        DjSetVisit(nickname=message.nickname, avatar=avatar, from_s=offset_in_set(message.created_at, dj_set), to_s=dj_set.duration_s)
+        DjSetVisit(nickname=message.nickname, avatar=avatar, author_id=message.author_id, from_s=offset_in_set(message.created_at, dj_set), to_s=dj_set.duration_s)
         for avatar, message in enumerate(first_by_name.values())
     ]
 
@@ -249,6 +249,7 @@ def place_on_timeline(message: DjChatMessage, dj_set: DjSet) -> DjSetChatMessage
         nickname=message.nickname,
         content=message.content,
         created_at=message.created_at,
+        author_id=message.author_id,
         offset_s=offset_in_set(message.created_at, dj_set),
     )
 
@@ -780,6 +781,7 @@ def get_set_people(
             nickname=visit.nickname,
             avatar=visit.avatar,
             photo_id=photo_by_visit.get(visit.id),
+            author_id=author_id(visit.author_key_hash) if visit.author_key_hash else None,
             from_s=offset_in_set(visit.joined_at, dj_set),
             to_s=offset_in_set(visit.last_seen_at + timedelta(seconds=ROOM_CHECK_IN_INTERVAL_S), dj_set),
         )
@@ -1033,13 +1035,24 @@ def delete_set(
     """
     dj_set = get_finished_set(db, set_id)
     check_can_edit(actor, dj_set)
+    remove_set(db, dj_set)
+    db.commit()
+
+
+def remove_set(db: Session, dj_set: DjSet) -> None:
+    """
+    Deletes a set with its recording, waveform and cover. The caller commits.
+
+    Args:
+        db: Database session.
+        dj_set: The set.
+    """
     path = Path(dj_set.file_path)
     path.unlink(missing_ok=True)
     waveform_path(path).unlink(missing_ok=True)
     delete_set_image_files(dj_set.image)
     db.delete(dj_set)
-    db.commit()
-    logger.info(f"dj sets: deleted set {set_id} ({path.name})")
+    logger.info(f"dj sets: deleted set {dj_set.id} ({path.name})")
 
 
 @router.put("/sets/{set_id}/djs/{guest_id}", response_model=list[DjGuestPublic])

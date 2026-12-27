@@ -1,0 +1,129 @@
+# Getting the app out
+
+Once the app's in the stores, some of this is done for good. `APP.md` is how it works.
+
+## 1. The backend, then the site
+
+The app needs endpoints the site doesn't (`/den`, `/dj/reports`), so the Pi goes first or signing up is a 404. Merge to main,
+then `/deploy-pi`. The `m0012` migration runs as it starts. The push to main deploys the website and
+opiumden.live, including `/privacy`, `/rules` and `/reset`, which the app and the stores link to.
+
+New settings on the Pi: none. Password reset and report emails use the mail set-up it has
+(`pi/docs/services/dj-stream.md#setting-up-email`), and reports go to `DJ_GUEST_REQUEST_EMAIL`.
+
+The site and the older backend get along until then: the reports card just can't load.
+
+## 2. An Expo project
+
+From `mobile/`, on an Expo account that isn't somebody else's company:
+
+```bash
+npx eas-cli@latest login
+npx eas-cli@latest init    # prints a project id
+```
+
+Put it in `app.config.ts`, which `init` can't edit itself. Notifications need it too:
+
+```ts
+extra: { eas: { projectId: "<id>" } },
+```
+
+`eas.json` has three builds: `development` (with the dev server), `preview` (installs straight on a phone) and `production` (for the
+stores, numbering itself).
+
+## 3. Notifications
+
+- **Android**: a Firebase project with an Android app called `live.opiumden.app`. Its `google-services.json` goes in `mobile/` (it's gitignored; to build
+  on Expo's servers, make it an EAS file variable, `GOOGLE_SERVICES_JSON`), and `app.config.ts` needs, under `android`:
+
+  ```ts
+  googleServicesFile: process.env.GOOGLE_SERVICES_JSON ?? "./google-services.json",
+  ```
+
+  Then a service account key from Firebase (Settings, Service accounts), given to Expo with `npx eas-cli@latest credentials`, Android,
+  Google Service Account, FCM V1. That key's a secret: never in this repo, which is public.
+- **iPhone**: the same `credentials` command makes the push key, with an Apple developer login.
+
+Check with a real phone: turn on You, Notifications, then send an alert from the DJ admin page. Its count of phones goes up by one.
+
+## 4. Links to opiumden.live
+
+The app asks both phones to open the site's links in it, and they check with the site first. It needs two files in
+`website/den/public/.well-known/`, which the den's deploy puts online as they are. Until they're there, links just open the browser.
+
+`assetlinks.json`, with the SHA-256 fingerprint of the key that signs the store's build (Play Console, App signing; add the EAS build key's too, from
+`eas credentials`, for `preview` builds):
+
+```json
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "live.opiumden.app",
+      "sha256_cert_fingerprints": ["<AA:BB:...>"]
+    }
+  }
+]
+```
+
+`apple-app-site-association` (no extension), with the Apple team ID. The paths are `LINKED_PATHS` in `app.config.ts` and the front page:
+
+```json
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["<TEAMID>.live.opiumden.app"],
+        "components": [
+          { "/": "/" },
+          { "/": "/set" },
+          { "/": "/dj" },
+          { "/": "/room" },
+          { "/": "/artists" },
+          { "/": "/about" },
+          { "/": "/rules" },
+          { "/": "/privacy" },
+          { "/": "/booth*" },
+          { "/": "/reset" }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Check: `adb shell pm get-app-links live.opiumden.app` says `verified`, and a set link in a message opens the app.
+
+## 5. Try it on real phones
+
+What an emulator can't show, in the order it's likely to go wrong:
+
+1. An iPhone playing live, locked, for a whole set, and going from wifi to mobile data on the way.
+2. A phone call, another app's sound, and headphones coming out.
+3. Lock screen and car controls.
+4. A notification, tapped with the app closed.
+5. Uploading a photo, and VoiceOver or TalkBack through a room.
+
+## 6. The stores
+
+```bash
+npx eas-cli@latest build --profile production --platform all
+npx eas-cli@latest submit --platform all
+```
+
+- **Privacy policy**: `https://opiumden.live/privacy`. **Support**: `https://opiumden.live/about`.
+- **Deleting an account**: You, Account, Delete your account. Play also asks for a web address for it: the privacy page says how.
+- **What's collected**, for both forms: email, name, chat messages, photos, a user id and a push token. All for the app to work, tied to the person, none for
+  tracking or ads.
+- **Age rating**: it has a public chat between strangers and unedited music. Say so.
+- **People's content** (Apple 1.2): the rules are agreed to at sign-up, and there's a word filter, reporting, blocking, bans, and an address to write to. The rules promise
+  reports are looked at within a day, so somebody has to.
+- **A login for the reviewers**: make an account for them, and say in the notes that listening needs none, that the live room only has a stage and
+  chat while someone's on air, and what's on the archive meanwhile. Being on air during the review helps.
+- **The music**: the notes should say who plays it and that sets are the DJs' own. Either store can ask about rights to the recordings.
+- **The name**: if "Opium Den" is turned down (Apple 1.4.3, drugs), change `APP_NAME` to "The Den". The segment display titles and the site's
+  pages keep theirs.
+- **Play's personal accounts** made since November 2023 need a closed test with 12 people for 14 days before anything's public.
+
+Every release after: raise `version` in `app.config.ts` and run the two commands again.

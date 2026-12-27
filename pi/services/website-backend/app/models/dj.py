@@ -34,9 +34,11 @@ STREAM_PASSWORD_COLUMN_LENGTH = 128
 SET_ACCESS_KEY_PREFIX = "dj-set-access:"
 # the same for a waiting dj's photo, with the photo's id after
 PHOTO_ACCESS_KEY_PREFIX = "dj-photo-access:"
+AUTHOR_ID_PREFIX = "dj-author:"
+AUTHOR_ID_LENGTH = 16
 
 
-def _access_key(message: str) -> str:
+def access_key(message: str) -> str:
     """
     An hmac of a message with JWT_SECRET, for a url that has to be unguessable.
 
@@ -61,7 +63,7 @@ def dj_set_access_key(set_id: int) -> str:
     Returns:
         str: 64 hex characters.
     """
-    return _access_key(f"{SET_ACCESS_KEY_PREFIX}{set_id}")
+    return access_key(f"{SET_ACCESS_KEY_PREFIX}{set_id}")
 
 
 def dj_photo_access_key(photo_id: int) -> str:
@@ -75,7 +77,21 @@ def dj_photo_access_key(photo_id: int) -> str:
     Returns:
         str: 64 hex characters.
     """
-    return _access_key(f"{PHOTO_ACCESS_KEY_PREFIX}{photo_id}")
+    return access_key(f"{PHOTO_ACCESS_KEY_PREFIX}{photo_id}")
+
+
+def author_id(key_hash: str) -> str:
+    """
+    A public id for whoever's behind a message or a dancer, so people can be blocked and
+    reported. Not the hashed key itself: that's their listener id, which plays the stream as them.
+
+    Args:
+        key_hash: Their hashed owner key.
+
+    Returns:
+        str: AUTHOR_ID_LENGTH hex characters, always the same for the same key.
+    """
+    return access_key(f"{AUTHOR_ID_PREFIX}{key_hash}")[:AUTHOR_ID_LENGTH]
 
 
 class DjSet(Base):
@@ -232,6 +248,7 @@ class DjGuest(Base):
             no login either
         approved_at: When Tyler approved them, null while their request's waiting
         user_id: The admin account this is the dj profile of (Tyler's), null for everyone else
+        member_id: Their den account (DenMember), null for a dj who's never logged in to the app
         setup_done: The setup steps they've ticked off by hand in their booth, a list of
             step names (DjGuestSetupUpdate); null for none
         first_connected_at: When icecast first let their butt in, naive UTC, which is how
@@ -254,11 +271,13 @@ class DjGuest(Base):
     is_active = Column(Boolean, default=True, nullable=False)
     approved_at = Column(DateTime, nullable=True)
     user_id = Column(Integer, ForeignKey("users.id"), unique=True, nullable=True)
+    member_id = Column(Integer, ForeignKey("den_members.id"), unique=True, nullable=True)
     setup_done = Column(JSON, nullable=True)
     first_connected_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
     photo = relationship("DjGuestPhoto", uselist=False, cascade="all, delete-orphan")
+    member = relationship("DenMember", back_populates="dj")
 
     @property
     def handle(self) -> str:
@@ -393,6 +412,7 @@ class DjChatMessage(Base):
         nickname: The display name the chatter picked
         content: The message, one line
         room: The live room it was sent in, null for messages from when there was one room
+        author_key_hash: The sending browser's (or member's) hashed owner key, null for older ones
         created_at: When it was sent
     """
     __tablename__ = "dj_chat_messages"
@@ -401,7 +421,13 @@ class DjChatMessage(Base):
     nickname = Column(String(MAX_DJ_CHAT_NICKNAME_LENGTH), nullable=False)
     content = Column(String(MAX_DJ_CHAT_MESSAGE_LENGTH), nullable=False)
     room = Column(String(ROOM_COLUMN_LENGTH), nullable=True)
+    author_key_hash = Column(String(64), nullable=True, index=True)
     created_at = Column(DateTime, nullable=False, index=True)
+
+    @property
+    def author_id(self) -> str | None:
+        """who sent it, for blocking them, or None for older ones."""
+        return author_id(self.author_key_hash) if self.author_key_hash else None
 
 
 class DjChatName(Base):
@@ -447,6 +473,7 @@ class DjRoomVisit(Base):
         nickname: Their chat name
         avatar: Their character number in the room, 0 up
         room: The live room they were in, null for visits from when there was one room
+        author_key_hash: Their hashed owner key, null for older ones
         joined_at: When they came in
         last_seen_at: Their latest check-in, or when they left
     """
@@ -456,6 +483,7 @@ class DjRoomVisit(Base):
     nickname = Column(String(MAX_DJ_CHAT_NICKNAME_LENGTH), nullable=False)
     avatar = Column(Integer, nullable=False)
     room = Column(String(ROOM_COLUMN_LENGTH), nullable=True)
+    author_key_hash = Column(String(64), nullable=True, index=True)
     joined_at = Column(DateTime, nullable=False, index=True)
     last_seen_at = Column(DateTime, nullable=False, index=True)
 

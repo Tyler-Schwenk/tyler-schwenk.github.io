@@ -135,6 +135,7 @@ class DjGuestMe(DjGuestPublic):
     stream_password: str | None = Field(None, description="what butt sends to their mount; null until one's made")
     is_admin_dj: bool = Field(False, description="tyler's own profile: streams to /live with icecast's own password, no mount or stream password of its own")
     is_waiting: bool = Field(False, description="tyler hasn't approved them yet")
+    is_active: bool = Field(True, description="false while they're waiting, or once tyler's turned them off")
     tailscale_invite_url: str | None = Field(None, description="the shared fart-pi invite, null while it isn't set or they're waiting")
     setup_done: list[DjGuestSetupStep] = Field(default_factory=list, description="the setup steps they've ticked off by hand")
     first_connected_at: datetime | None = Field(None, description="when icecast first let their butt in, naive UTC")

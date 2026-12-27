@@ -80,15 +80,17 @@ class DjAlertSend(BaseModel):
 class DjAlertSendResult(BaseModel):
     """
     How an alert went: how many took it, any address the mail server refused (left out
-    for guest djs, who aren't shown the list), and the live set it labelled (its subject
+    for guest djs, who aren't shown the list), how many of those were phones, and the live set it labelled (its subject
     and message became that set's title and description), if one was recording.
     """
-    sent: int
+    sent: int = Field(..., description="emails and phones together")
+    pushed: int = Field(0, description="how many of those were phones")
     failed: list[str]
     failed_count: int = Field(0, description="how many the mail server refused. guests only get this, not the addresses")
     labelled_set_id: int | None = None
 
 
 class DjAlertAudience(BaseModel):
-    """How many subscribers an alert would go to right now (everyone on for all, plus the on-air dj's followers), for the send button."""
-    subscribers: int
+    """How many an alert would go to right now (everyone on for all, plus the on-air dj's followers), for the send button."""
+    subscribers: int = Field(..., description="email addresses and phones together")
+    phones: int = Field(0, description="how many of those are phones with the app")

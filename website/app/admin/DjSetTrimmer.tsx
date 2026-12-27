@@ -5,7 +5,8 @@ import { djSetTrack, djSetTrimPath, djSetWaveformPath, type DjSet, type DjSetWav
 import { useDenPlayer } from "@/components/opium-den/DenPlayerProvider";
 import { PauseIcon, PlayIcon, SpinnerIcon } from "@/components/opium-den/playerIcons";
 import { RangeOverlay } from "@/components/opium-den/SliderBar";
-import { BAR_PITCH_PX, percentAt, placeholderPeaks, resamplePeaks, useElementWidth, WaveBars } from "@/components/opium-den/Waveform";
+import { placeholderPeaks, resamplePeaks } from "@/components/opium-den/wavePeaks";
+import { BAR_PITCH_PX, percentAt, useElementWidth, WaveBars } from "@/components/opium-den/Waveform";
 import { useScrub } from "@/lib/useScrub";
 import { adminRequest, errorMessage, jsonBody, useAdminData, useAdminFetch } from "./adminApi";
 import { formatDuration } from "./format";

@@ -18,7 +18,8 @@ import { formatDate, plural } from "./format";
 import { Button, Card, Field, FlashMessage, Muted, Toolbar, useFlash, useInputClass } from "./ui";
 
 /**
- * The live alerts panel: write an email and send it to everyone who's signed up.
+ * The live alerts panel: write one and send it to everyone who's signed up, as an email
+ * or as a notification on phones with the app.
  * Nothing goes out on its own; this is the only way an alert is sent. Sending
  * while a set's recording also makes the subject and message that set's title and
  * description (the backend does it), editable in the set list like any set.
@@ -30,6 +31,24 @@ import { Button, Card, Field, FlashMessage, Muted, Toolbar, useFlash, useInputCl
 
 const SUBSCRIBERS_PATH = `${DJ_ALERTS_PATH}/subscribers`;
 const AUDIENCE_PATH = `${DJ_ALERTS_PATH}/audience`;
+
+/** how many an alert goes to right now. */
+type AlertAudience = {
+  /** email addresses and phones together. */
+  subscribers: number;
+  phones: number;
+};
+
+/**
+ * The panel's one line on who an alert goes to.
+ * @param audience - The counts, or null while they load.
+ * @returns Like "Live alerts: 12 people signed up, 5 of them on phones".
+ */
+function audienceSummary(audience: AlertAudience | null): string {
+  if (!audience) return "Live alerts";
+  const phones = audience.phones > 0 ? `, ${audience.phones} of them on phones` : "";
+  return `Live alerts: ${plural(audience.subscribers, "person", "people")} signed up${phones}`;
+}
 
 /**
  * What to say once a send's done.
@@ -82,7 +101,7 @@ function AlertComposer({
   const send = async (event: FormEvent) => {
     event.preventDefault();
     if (!body.trim() || sending || blockedReason) return;
-    if (!window.confirm(`Email this to ${plural(audience, "person", "people")}? It can't be unsent.`)) return;
+    if (!window.confirm(`Send this to ${plural(audience, "person", "people")}? It can't be unsent.`)) return;
     setSending(true);
     try {
       const result = await adminRequest<DjAlertSendResult>(
@@ -170,7 +189,7 @@ function SubscriberList({
   onRemove: (subscriber: DjAlertSubscriber) => void;
 }) {
   const { data: djs } = usePoll(fetchDjProfiles, DJ_LIST_POLL_INTERVAL_MS);
-  if (subscribers.length === 0) return <Muted>Nobody&apos;s signed up yet.</Muted>;
+  if (subscribers.length === 0) return <Muted>Nobody&apos;s signed up by email yet.</Muted>;
   return (
     <ul className="flex max-h-72 flex-col gap-1 overflow-y-auto">
       {subscribers.map((subscriber) => (
@@ -194,33 +213,35 @@ function SubscriberList({
 export default function DjAlertsPanel({ onLabelledSet }: { onLabelledSet: () => void }) {
   const adminFetch = useAdminFetch();
   const subscribers = useAdminData<DjAlertSubscriber[]>(SUBSCRIBERS_PATH, "couldn't load alert signups");
+  const audience = useAdminData<AlertAudience>(AUDIENCE_PATH, "couldn't load how many signed up");
   const [flash, showFlash] = useFlash();
-  const audience = subscribers.data?.length ?? 0;
 
   const remove = async (subscriber: DjAlertSubscriber) => {
     if (!window.confirm(`Take ${subscriber.email} off the alerts list?`)) return;
     try {
       await adminRequest(adminFetch, `${SUBSCRIBERS_PATH}/${subscriber.id}`, "couldn't remove them", { method: "DELETE" });
       subscribers.setData((current) => current?.filter((row) => row.id !== subscriber.id) ?? null);
+      audience.reload();
     } catch (err) {
       showFlash("error", errorMessage(err));
     }
   };
 
-  const summary = subscribers.data
-    ? `Live alerts: ${plural(audience, "person", "people")} signed up`
-    : "Live alerts";
+  const reload = () => {
+    subscribers.reload();
+    audience.reload();
+  };
 
   return (
     <Card className="mb-4 p-3">
-      <Toolbar summary={summary}>
-        <Button size="sm" onClick={subscribers.reload}>
+      <Toolbar summary={audienceSummary(audience.data)}>
+        <Button size="sm" onClick={reload}>
           Refresh
         </Button>
       </Toolbar>
       {subscribers.error && !subscribers.data && <Muted>{subscribers.error}</Muted>}
       <AlertComposer
-        audience={audience}
+        audience={audience.data?.subscribers ?? 0}
         defaultSubject={DJ_ALERT_DEFAULT_SUBJECT}
         blockedReason={null}
         onSent={(result) => {
@@ -230,7 +251,7 @@ export default function DjAlertsPanel({ onLabelledSet }: { onLabelledSet: () => 
       <FlashMessage flash={flash} />
       {subscribers.data && (
         <details className="mt-4">
-          <summary className="cursor-pointer text-sm text-den-muted">Who&apos;s signed up</summary>
+          <summary className="cursor-pointer text-sm text-den-muted">Who&apos;s signed up by email</summary>
           <div className="mt-3">
             <SubscriberList subscribers={subscribers.data} onRemove={remove} />
           </div>
@@ -256,20 +277,18 @@ export function GuestAlertsPanel({
   onAir: boolean;
   onLabelledSet: () => void;
 }) {
-  const count = useAdminData<{ subscribers: number }>(AUDIENCE_PATH, "couldn't load how many signed up");
-  const audience = count.data?.subscribers ?? 0;
-  const summary = count.data ? `Live alerts: ${plural(audience, "person", "people")} signed up` : "Live alerts";
+  const audience = useAdminData<AlertAudience>(AUDIENCE_PATH, "couldn't load how many signed up");
 
   return (
     <Card className="mb-4 p-3">
-      <Toolbar summary={summary}>
-        <Button size="sm" onClick={count.reload}>
+      <Toolbar summary={audienceSummary(audience.data)}>
+        <Button size="sm" onClick={audience.reload}>
           Refresh
         </Button>
       </Toolbar>
-      {count.error && !count.data && <Muted>{count.error}</Muted>}
+      {audience.error && !audience.data && <Muted>{audience.error}</Muted>}
       <AlertComposer
-        audience={audience}
+        audience={audience.data?.subscribers ?? 0}
         defaultSubject={djGuestAlertSubject(name)}
         blockedReason={onAir ? null : "You can send one once you're on air, one per set."}
         onSent={(result) => {

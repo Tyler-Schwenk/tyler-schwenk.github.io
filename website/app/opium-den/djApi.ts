@@ -48,6 +48,8 @@ export type DjGuestMe = DjGuest & {
   is_admin_dj: boolean;
   /** tyler hasn't approved them yet: no invite or stream password, and nothing of theirs is public. */
   is_waiting: boolean;
+  /** false while they're waiting, or once tyler's turned them off. optional: an older backend leaves it out. */
+  is_active?: boolean;
   /** the reusable fart-pi share invite every guest gets, null while tyler hasn't set it or they're waiting. */
   tailscale_invite_url: string | null;
   /** the setup steps they've ticked off by hand. */
@@ -176,6 +178,8 @@ export type DjChatMessage = {
   nickname: string;
   content: string;
   created_at: string;
+  /** who sent it, the same as on their dancer. null for older messages, left out by an older backend. */
+  author_id?: string | null;
 };
 
 /** a message from during a recorded set, placed on its timeline. */
@@ -194,6 +198,8 @@ export type DjSetVisit = {
   avatar: number;
   /** the photo they stood in as, null for a character. */
   photo_id: number | null;
+  /** like DjChatMessage's. */
+  author_id?: string | null;
   /** when they came in, seconds into the recording. */
   from_s: number;
   /** when they left, seconds into the recording. */
@@ -396,7 +402,9 @@ export const BOOTH_PATH = "/booth";
 export const BOOTH_JOIN_PARAM = "join";
 export const BOOTH_JOIN_PATH = `${BOOTH_PATH}?${BOOTH_JOIN_PARAM}`;
 /** a password reset email's link lands on the booth with its token here (app/dj_password_reset.py's RESET_QUERY_PARAM). */
+/** where a dj's password email links to (the booth), and a member's (their own page), both with this. */
 export const BOOTH_RESET_PARAM = "reset";
+export const MEMBER_RESET_PATH = "/reset";
 export const BOOTH_GUIDE_PATH = `${BOOTH_PATH}/guide`;
 
 /** a dj's public page, found by ?name=<handle>. */
@@ -416,6 +424,8 @@ export function djProfilePath(handle: string): string {
 export const DJ_GUESTS_PATH = "/dj/guests";
 export const DJ_GUEST_LOGIN_PATH = `${DJ_GUESTS_PATH}/login`;
 /** a dj's own profile. */
+/** the same for members, who have a profile in the phone app. */
+export const DEN_PATH = "/den";
 export const DJ_GUEST_ME_PATH = `${DJ_GUESTS_PATH}/me`;
 
 /**
@@ -716,14 +726,15 @@ export async function requestDjPasswordReset(login: string): Promise<void> {
 /**
  * sets a new password from a reset link's token. that spends the link, and logs them in.
  *
+ * @param {string} path - whose password it is: DJ_GUESTS_PATH for a dj, DEN_PATH for a member.
  * @param {string} token - the token from the link's ?reset=.
  * @param {string} newPassword - the new password.
  * @returns {Promise<string>} a login token, like the login's.
  * @throws {ApiError} with the backend's reason (an expired or used link, a short password).
  */
-export async function confirmDjPasswordReset(token: string, newPassword: string): Promise<string> {
+export async function confirmPasswordReset(path: string, token: string, newPassword: string): Promise<string> {
   const res = await submitRequest(
-    `${API_BASE}${DJ_GUESTS_PATH}/password-reset/confirm`,
+    `${API_BASE}${path}/password-reset/confirm`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -868,6 +879,8 @@ export type DjRoomPerson = {
   avatar: number;
   /** the photo they're standing in as, null for a character. */
   photo_id: number | null;
+  /** like DjChatMessage's. */
+  author_id?: string | null;
 };
 
 /** how someone wants to look in the room: a character they picked, or a photo they uploaded. null leaves it to the pi. */
@@ -1013,7 +1026,10 @@ export type DjAlertSubscriber = {
 
 /** how sending an alert went. */
 export type DjAlertSendResult = {
+  /** emails and phones together. */
   sent: number;
+  /** how many of those were phones. optional like failed_count. */
+  pushed?: number;
   /** addresses the mail server refused. always empty for a guest dj, who only gets the count. */
   failed: string[];
   /** how many the mail server refused. optional: a backend from before guest djs leaves it out. */

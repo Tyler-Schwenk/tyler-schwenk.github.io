@@ -18,67 +18,11 @@ import {
 } from "@/app/opium-den/djApi";
 import CoverPicker from "./CoverPicker";
 import { CharCount } from "./DenForm";
+import { draftBody, draftFrom, draftProblem, type PageDraft } from "./djPageDraft";
 
 const ME_PATH = `${DJ_GUESTS_PATH}/me`;
 const PHOTO_PATH = `${ME_PATH}/photo`;
 const EMPTY_LINK: DjGuestLink = { label: "", url: "" };
-
-/** what the profile form edits, as typed. */
-type ProfileDraft = { name: string; bio: string; links: DjGuestLink[] };
-
-/**
- * the form's starting point: the saved profile, blanks for what isn't set.
- *
- * @param {DjGuestMe} me - the saved profile.
- * @returns {ProfileDraft} the draft.
- */
-function draftFrom(me: DjGuestMe): ProfileDraft {
-  return { name: me.name, bio: me.bio ?? "", links: me.links };
-}
-
-/**
- * a short name for a link nobody labelled: its site, like "soundcloud.com".
- *
- * @param {string} url - the address as typed, with or without https://.
- * @returns {string} the site's name, or the address itself if it won't parse.
- */
-function labelFromUrl(url: string): string {
-  try {
-    const withScheme = /^https?:\/\//i.test(url) ? url : `https://${url}`;
-    return new URL(withScheme).hostname.replace(/^www\./, "").slice(0, DJ_GUEST_LINK_LABEL_MAX_LENGTH);
-  } catch {
-    return url.slice(0, DJ_GUEST_LINK_LABEL_MAX_LENGTH);
-  }
-}
-
-/**
- * the draft as the backend wants it: trimmed, empty link rows left out, and a link
- * without a label named after its site (the backend won't take a blank one). the email
- * isn't here: it's private, so it's on the account tab.
- *
- * @param {ProfileDraft} draft - the form.
- * @returns {object} the PATCH body.
- */
-function draftBody(draft: ProfileDraft) {
-  const links = draft.links
-    .map((link) => ({ label: link.label.trim(), url: link.url.trim() }))
-    .filter((link) => link.url || link.label)
-    .map((link) => ({ ...link, label: link.label || labelFromUrl(link.url) }));
-  return { name: draft.name.trim(), bio: draft.bio.trim(), links };
-}
-
-/**
- * what's stopping the draft from saving, if anything.
- *
- * @param {ProfileDraft} draft - the form.
- * @returns {string | null} the problem, or null when it can go.
- */
-function draftProblem(draft: ProfileDraft): string | null {
-  if (!draft.name.trim()) return "Your DJ name can't be empty.";
-  if (draft.links.some((link) => link.label.trim() && !link.url.trim()))
-    return "A link's missing its address. Paste one in, or remove that row.";
-  return null;
-}
 
 /**
  * asks the browser to check before the tab's closed or reloaded while there's something
@@ -234,13 +178,13 @@ function LinksEditor({ links, onChange }: { links: DjGuestLink[]; onChange: (lin
 export default function GuestProfileCard({ me, onChange }: { me: DjGuestMe; onChange: (me: DjGuestMe) => void }) {
   const inputClass = useInputClass();
   const adminFetch = useAdminFetch();
-  const [draft, setDraft] = useState<ProfileDraft>(() => draftFrom(me));
+  const [draft, setDraft] = useState<PageDraft>(() => draftFrom(me));
   const [saving, setSaving] = useState(false);
   const [triedSave, setTriedSave] = useState(false);
   const [flash, showFlash] = useFlash();
   const changed = JSON.stringify(draftBody(draft)) !== JSON.stringify(draftBody(draftFrom(me)));
   const problem = draftProblem(draft);
-  const update = (fields: Partial<ProfileDraft>) => setDraft((current) => ({ ...current, ...fields }));
+  const update = (fields: Partial<PageDraft>) => setDraft((current) => ({ ...current, ...fields }));
   useWarnBeforeLeaving(changed);
 
   const save = async (event: FormEvent) => {

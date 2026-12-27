@@ -9,7 +9,8 @@ import AlertSignup from "./AlertSignup";
 import styles from "./hifi.module.css";
 import SegmentText from "./SegmentText";
 import { RangeOverlay } from "./SliderBar";
-import { BAR_PITCH_PX, resamplePeaks, useElementWidth, useHoverFraction, WaveBars } from "./Waveform";
+import { resamplePeaks } from "./wavePeaks";
+import { BAR_PITCH_PX, useElementWidth, useHoverFraction, WaveBars } from "./Waveform";
 
 // as often as the section checks the status. the room itself polls much quicker
 const CHAT_POLL_INTERVAL_MS = 15000;

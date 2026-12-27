@@ -1,5 +1,5 @@
 """
-DJ alerts router -- emails telling people the dj stream's live.
+DJ alerts router -- emails and push notifications telling people the dj stream's live.
 
 Anyone can sign up from the live room with just an email address, and they're on the
 list straight away, no confirmation email. They pick every dj (the default) or only one;
@@ -10,17 +10,20 @@ and take off anyone who shouldn't be there. Alerts never go out on their own: th
 does from their booth (opiumden.live/booth), once per set and only while they're on air. DJs never
 see who's on the list. Sending one while a set's recording also makes its subject and
 message that set's title and description, since they're usually the same thing (editable
-later like any set). Every email is html styled like the den with a plain text fallback
+later like any set). The same alert goes to phones with the app (routers/den_push.py), which
+works without any email set up. Every email is html styled like the den with a plain text fallback
 (app/dj_alert_email.py), and carries an unsubscribe link (to the site's
 opiumden.live/alerts page) and one-click unsubscribe headers for mail apps.
 """
 
 import logging
 import secrets
+from dataclasses import dataclass
 from urllib.parse import urlencode
 
 from app.config import settings
 from app.database import get_db
+from app.den_push import ROOM_LINK, PushMessage, alert_devices, send_pushes, shorten
 from app.dependencies import DjActor, require_admin, require_dj_or_admin
 from app.dj_alert_email import alert_html, alert_text
 from app.dj_stream import LiveStream, watcher
@@ -112,6 +115,11 @@ def live_room_url(room: str | None) -> str:
     """
     url = f"{settings.DEN_SITE_URL}{LIVE_ROOM_PATH}"
     return f"{url}?{urlencode({LIVE_ROOM_PARAM: room})}" if room is not None else url
+
+
+def push_room_link(room: str | None) -> str:
+    """live_room_url's page, as a link inside the app."""
+    return f"{ROOM_LINK}?{urlencode({LIVE_ROOM_PARAM: room})}" if room is not None else ROOM_LINK
 
 
 def alert_email(subscriber: DjAlertSubscriber, subject: str, heading: str, body: str, room: str | None) -> OutgoingEmail:
@@ -438,10 +446,31 @@ def get_audience(
     Returns:
         DjAlertAudience: How many it'd go to.
     """
-    return DjAlertAudience(subscribers=len(alert_recipients(db, alert_dj(db, actor))))
+    dj = alert_dj(db, actor)
+    phones = len(alert_devices(db, dj))
+    return DjAlertAudience(subscribers=len(alert_recipients(db, dj)) + phones, phones=phones)
 
 
-def _prepare_send(db: Session, alert: DjAlertSend, actor: DjActor) -> tuple[list[OutgoingEmail], int | None, str, DjSet | None]:
+@dataclass(frozen=True)
+class PreparedAlert:
+    """
+    An alert ready to go out.
+
+    Attributes:
+        emails: Each subscriber's copy.
+        pushes: Each phone's.
+        labelled_set_id: The set that got its title and description from it, if any.
+        summary: Who's sending what, for the log.
+        guest_set: The guest's set it's for, None for the admin.
+    """
+    emails: list[OutgoingEmail]
+    pushes: list[PushMessage]
+    labelled_set_id: int | None
+    summary: str
+    guest_set: DjSet | None
+
+
+def _prepare_send(db: Session, alert: DjAlertSend, actor: DjActor) -> PreparedAlert:
     """
     Everything an alert needs from the db before it goes out: checks a guest may send,
     labels the live set, builds each subscriber's email, and marks a guest's alert as
@@ -453,8 +482,7 @@ def _prepare_send(db: Session, alert: DjAlertSend, actor: DjActor) -> tuple[list
         actor: Who's sending.
 
     Returns:
-        The emails, the id of the set that got labelled (if any), who's sending (for
-        the log), and the guest's set (None for the admin).
+        PreparedAlert: The emails and pushes, and what sending them needs to know.
 
     Raises:
         HTTPException: 409 with nobody signed up, or for a guest who's off air or already
@@ -462,8 +490,10 @@ def _prepare_send(db: Session, alert: DjAlertSend, actor: DjActor) -> tuple[list
     """
     guest_set = None if actor.is_admin else guest_alert_set(db, actor)
     labelled_set_id = label_live_set(db, alert, actor)
-    subscribers = alert_recipients(db, alert_dj(db, actor))
-    if not subscribers:
+    dj = alert_dj(db, actor)
+    subscribers = alert_recipients(db, dj)
+    devices = alert_devices(db, dj)
+    if not subscribers and not devices:
         raise HTTPException(status_code=409, detail="nobody's signed up for this dj yet, so there's no one to send to")
     default_subject = default_alert_subject(db, actor)
     heading = alert.subject or default_subject
@@ -477,8 +507,15 @@ def _prepare_send(db: Session, alert: DjAlertSend, actor: DjActor) -> tuple[list
     stream = alert_stream(actor)
     room = stream.room if stream is not None else None
     emails = [alert_email(subscriber, subject, heading, alert.body, room) for subscriber in subscribers]
+    pushes = [PushMessage(device.token, subject, shorten(alert.body), push_room_link(room)) for device in devices]
     sender = "admin" if actor.is_admin else actor.guest.username
-    return emails, labelled_set_id, f"{sender} sent {subject!r}", guest_set
+    return PreparedAlert(
+        emails=emails,
+        pushes=pushes,
+        labelled_set_id=labelled_set_id,
+        summary=f"{sender} sent {subject!r}",
+        guest_set=guest_set,
+    )
 
 
 def _undo_guest_mark(db: Session, guest_set: DjSet) -> None:
@@ -500,11 +537,12 @@ async def send_alert(
     db: Session = Depends(get_db),
 ) -> DjAlertSendResult:
     """
-    Emails every subscriber (the admin, or a guest dj while they're on air,
+    Emails every subscriber and pushes to every phone that wants it (the admin, or a guest dj while they're on air,
     once per set). Each gets their own copy with their own unsubscribe link. Takes about
     SEND_INTERVAL_S per subscriber, so the request stays open until they've all gone. If
     a set's recording, the subject and message become its title and description first
-    (label_live_set), whether or not the emails then go out. The db work runs in the
+    (label_live_set), whether or not it then goes out. Phones go first, since they're
+    quick, and once any have it the alert counts as sent even if the emails then fail. The db work runs in the
     threadpool (_prepare_send); only the mail sending is awaited here.
 
     Args:
@@ -518,21 +556,28 @@ async def send_alert(
 
     Raises:
         HTTPException: 409 with nobody signed up, or for a guest who's off air or already
-            sent one this set, 503 if mail isn't configured, 502 if the mail server can't
-            be reached.
+            sent one this set. With no phones to reach, 503 if mail isn't configured, 502 if
+            the mail server can't be reached.
     """
-    emails, labelled_set_id, summary, guest_set = await run_in_threadpool(_prepare_send, db, alert, actor)
+    prepared = await run_in_threadpool(_prepare_send, db, alert, actor)
+    pushed = await send_pushes(prepared.pushes)
     try:
-        failed = await send_or_raise(emails)
+        failed = await send_or_raise(prepared.emails) if prepared.emails else []
     except HTTPException:
-        # nothing went out, so the guest gets to try again
-        if guest_set is not None:
-            await run_in_threadpool(_undo_guest_mark, db, guest_set)
-        raise
-    logger.info(f"dj alerts: {summary} to {len(emails) - len(failed)} of {len(emails)}")
+        if pushed == 0:
+            # nothing went out, so the guest gets to try again
+            if prepared.guest_set is not None:
+                await run_in_threadpool(_undo_guest_mark, db, prepared.guest_set)
+            raise
+        failed = [email.to for email in prepared.emails]
+    emailed = len(prepared.emails) - len(failed)
+    logger.info(
+        f"dj alerts: {prepared.summary} to {emailed} of {len(prepared.emails)} emails, {pushed} of {len(prepared.pushes)} phones"
+    )
     return DjAlertSendResult(
-        sent=len(emails) - len(failed),
+        sent=emailed + pushed,
+        pushed=pushed,
         failed=failed if actor.is_admin else [],
         failed_count=len(failed),
-        labelled_set_id=labelled_set_id,
+        labelled_set_id=prepared.labelled_set_id,
     )

@@ -25,10 +25,14 @@ tyler-schwenk.com; the live section is its own site, opiumden.live (`DEN_SITE.md
   - `opiumden.live/booth`: the DJ booth, where DJs log in (Tyler with the admin login).
     `?join` opens it on making an account, and `/guide` is the setup guide.
   - `opiumden.live/artists`: everyone who plays here, and the way in for DJs.
-  - `opiumden.live/about`: what the station is (`DEN_SITE.md`).
+  - `opiumden.live/about`: what the station is, with the house rules (`/rules`) and privacy notes
+    (`/privacy`) off it (`DEN_SITE.md`).
   - `opiumden.live/admin`: Tyler's DJ admin (sets, alerts, DJs, chat, room
     pictures), on the admin login. The live section's top bar links to it only while the
     browser's signed in as the admin. See `website/docs/ADMIN.md#dj-admin`.
+- **The phone app** (`mobile/docs/APP.md`): the live section as an app, on the same backend. It imports
+  this section's React-free files as they are (the API types, replay rotation, set-up text and so on), so
+  changing one changes both. Search `mobile/` for `@/` to see which.
 - The old addresses (`/opium-den/live/*`, `/opium-den/set`, `/guest-dj`) forward to opiumden.live.
 
 `app/opium-den/layout.tsx` wraps the two on the main site: the home button and the den's look
@@ -467,7 +471,8 @@ The pages:
 
 ## Live Alerts
 
-People can sign up for an email when we go live ("Get an email when we go live"). Alerts
+People can sign up for an email when we go live ("Get an email when we go live"), or turn on
+notifications in the phone app; an alert goes to both. Alerts
 are never automatic: Tyler writes and sends each one from the DJ admin page, or a
 DJ from their booth while they're on (DJs below). The
 backend, the emails and the mail setup are in `pi/docs/services/dj-stream.md#live-alerts`.
@@ -694,9 +699,9 @@ title matches but the mix or edit doesn't.
 | `website/components/opium-den/ReplayHero.tsx` | The monitor while nobody's live: a past set partway through, marked as a replay |
 | `website/components/opium-den/replayRotation.ts` | Which set is on while nobody's live, and how far in, from the time |
 | `website/components/opium-den/DisplayHero.tsx` | The live section's logo and indicators |
-| `website/components/opium-den/PoppyMeter.tsx` | The logo's poppy and wires |
+| `website/components/opium-den/PoppyMeter.tsx`, `poppyShape.ts` | The logo's poppy and wires, and their shape (shared with the app) |
 | `website/components/opium-den/DisplaySection.tsx` | One section of the display, named in a bracket line |
-| `website/components/opium-den/SegmentText.tsx` | Text on a 14 segment display |
+| `website/components/opium-den/SegmentText.tsx`, `segments.ts` | Text on a 14 segment display, and the segments and letters (shared with the app) |
 | `website/components/opium-den/hifi.module.css` | The live section's display styles |
 | `website/components/opium-den/LiveTrace.tsx` | The monitor's chart paper: the set so far traced with the room's chat, the latest messages pinned on; and the live room's stage (`LiveRoomStage`), whose trace is a seek bar (`TraceSeek`) |
 | `website/components/opium-den/RoomEntry.tsx` | The live room's way in: name, character picker, picture upload |
@@ -704,7 +709,8 @@ title matches but the mix or edit doesn't.
 | `website/components/opium-den/roomCharacters.ts` | The room's twelve characters, and which one an avatar number is |
 | `website/components/opium-den/useRoomLook.ts` | Remembers the character or picture you picked, in this browser |
 | `website/app/admin/RoomPhotosPanel.tsx` | The DJ admin page's list of uploaded room pictures, with Remove |
-| `website/components/opium-den/RoomPeople.tsx` | The live room's people, live and replayed: characters, name tags, chat bubbles, who was in at a point in a set |
+| `website/components/opium-den/RoomPeople.tsx` | The live room's people, live and replayed: characters, name tags, chat bubbles |
+| `website/components/opium-den/roomStage.ts` | Where people stand, their bubbles, and who was in at a point in a set (shared with the app) |
 | `website/components/opium-den/LiveStatus.tsx` | The "Live now / Off air" line for one stream or several, shared by the den's link, the room and the room list |
 | `website/components/opium-den/LiveRoom.tsx` | A live room: which room, header, stage and chat |
 | `website/components/opium-den/LiveRoomList.tsx` | Live rooms to go into: the picker when several are on, and "Also live" |
@@ -716,7 +722,8 @@ title matches but the mix or edit doesn't.
 | `website/components/opium-den/SetArt.tsx` | A set's cover, or the placeholder tile |
 | `website/components/opium-den/CoverViewer.tsx` | A cover full screen, from the set page |
 | `website/components/opium-den/SetReplay.tsx` | The set page: header, where it starts (`?t=` or where you left off), copy link, waveform, chat replay |
-| `website/components/opium-den/Waveform.tsx` | The set page's waveform seek bar with chat markers, plus the shared bars (`WaveBars`) and helpers |
+| `website/components/opium-den/Waveform.tsx` | The set page's waveform seek bar with chat markers, plus the shared bars (`WaveBars`) |
+| `website/components/opium-den/wavePeaks.ts` | Squeezing a waveform into fewer bars, and the flat ones while it loads (shared with the app) |
 | `website/components/opium-den/ChatLine.tsx` | One chat line, shared by the room and the replay |
 | `website/components/opium-den/useDjSetTraces.ts` | Loads each listed set's waveform and chat once, for the to-scale list |
 | `website/lib/useNow.ts` | The current time, ticking, for the monitor's elapsed clock |
@@ -746,16 +753,19 @@ title matches but the mix or edit doesn't.
 | `website/components/opium-den/DjProfile.tsx` | A DJ's page: header, links and their sets |
 | `website/den/app/artists/page.tsx`, `website/components/opium-den/ArtistsPage.tsx` | The artists page: everyone's bio and the way in for DJs |
 | `website/components/opium-den/GuestEntry.tsx` | The booth logged out: log in or make an account tabs (in the url) |
-| `website/components/opium-den/GuestJoinForm.tsx` | Making an account, which logs them in |
+| `website/components/opium-den/GuestJoinForm.tsx`, `handles.ts` | Making an account, which logs them in, and what makes a good handle (shared with the app) |
 | `website/components/opium-den/GuestSetup.tsx` | The booth's "Setup": the checklist |
 | `website/components/opium-den/djSetup.ts` | What's on the setup checklist, done, locked and next (tested in `djSetup.test.ts`) |
-| `website/components/opium-den/DjSetupSteps.tsx` | The setup instructions the checklist and the guide share |
+| `website/components/opium-den/DjSetupSteps.tsx`, `djSetupText.ts` | The setup instructions the checklist and the guide share, and their words (shared with the app) |
 | `website/components/opium-den/DenForm.tsx` | Den-styled form pieces for the booth: `DEN_INPUT_CLASS`, `DenField` (with its error, `fieldErrorProps`), `PasswordInput`, `CharCount`, `DenButton`, and the tab bar (`DenTabs`, `tabPanelProps`) |
 | `website/components/opium-den/GuestBooth.tsx` | The booth: the way in or their booth, the header and who's logged in, the waiting banner, and the tabs |
 | `website/components/opium-den/GuestButtSettings.tsx` | The checklist's butt server settings, and renewing the stream password |
-| `website/components/opium-den/GuestProfileCard.tsx` | The booth's "Your page": photo, name, bio, links |
+| `website/components/opium-den/GuestProfileCard.tsx`, `djPageDraft.ts` | The booth's "Your page": photo, name, bio, links, and tidying and checking the edits (shared with the app, tested in `djPageDraft.test.ts`) |
 | `website/components/opium-den/GuestAccountCard.tsx` | The booth's "Account": handle, email, login password (with emailing a reset link), log out |
-| `website/components/opium-den/GuestPasswordReset.tsx` | Asking for a password reset link (`ResetLinkRequest`) and setting a new password from one (`ResetPasswordPanel`) |
+| `website/components/opium-den/GuestPasswordReset.tsx` | Asking for a password reset link (`ResetLinkRequest`) and setting a new password from one (`ResetPasswordPanel`, `NewPasswordForm`) |
+| `website/components/opium-den/MemberPasswordReset.tsx` | The same for an app account, on `/reset` |
+| `website/components/opium-den/PolicyPage.tsx`, `denPolicies.ts` | The house rules and privacy pages, and their text (shared with the app) |
+| `website/app/admin/ReportsPanel.tsx` | The DJ admin page's reports and banned list |
 | `website/components/opium-den/CoverPicker.tsx` | An image you tap or drop onto to replace: set covers and DJ photos |
 | `website/app/admin/DjGuestsPanel.tsx` | The DJ admin page's DJs: approve or turn down requests, on or off, password reset, a note while the shared invite isn't set |
 | `website/app/opium-den/djApi.ts` | Types, fetchers, urls and limits for the `/dj` endpoints (chat, covers, live alerts, DJs), the live section's paths, and sets and the stream as player tracks (`djSetTrack`, `djLiveTrack`), shared with the admin tab |

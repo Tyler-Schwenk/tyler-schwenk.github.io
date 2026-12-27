@@ -1,7 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { BOOTH_GUIDE_PATH, BOOTH_JOIN_PATH, BOOTH_PATH, DJ_STREAM_SERVER, LIVE_SECTION_PATH } from "@/app/opium-den/djApi";
+import { BOOTH_GUIDE_PATH, BOOTH_JOIN_PATH, BOOTH_PATH, LIVE_SECTION_PATH } from "@/app/opium-den/djApi";
 import { ButtCommonSettings, InstallTailscale, SettingsTable, SoundIntoButt } from "@/components/opium-den/DjSetupSteps";
+import { buttServerSettings, GOOD_TO_KNOW, GUIDE_INTRO, SETUP_FIXES } from "@/components/opium-den/djSetupText";
 import { denPageMetadata } from "@/den/denMetadata";
 
 export const metadata = denPageMetadata({
@@ -12,15 +13,8 @@ export const metadata = denPageMetadata({
 
 const LINK_CLASS = "border-b border-den-accent text-den-ink transition-colors hover:text-den-accent-soft";
 
-/** butt's settings, as label and value. the personal ones point at the booth. */
-const BUTT_SERVER_SETTINGS: [string, ReactNode][] = [
-  ["Type", "Icecast"],
-  ["Address", DJ_STREAM_SERVER.host],
-  ["Port", String(DJ_STREAM_SERVER.port)],
-  ["Password", "your stream password, from your booth"],
-  ["Icecast mountpoint", "your handle, no slash"],
-  ["Icecast user", DJ_STREAM_SERVER.user],
-];
+/** butt's settings. the personal ones point at the booth. */
+const BUTT_SERVER_SETTINGS = buttServerSettings("your stream password, from your booth", "your handle, no slash");
 
 /**
  * one numbered step of the guide, with an id (#step-n) to link to.
@@ -69,9 +63,7 @@ export default function GuidePage() {
         DJ setup<span className="text-den-accent">.</span>
       </h1>
       <p className="mt-6 max-w-2xl text-base leading-relaxed text-den-muted sm:text-[17px]">
-        You play on your own decks, a small free app called butt sends what you play to the den&apos;s streaming
-        server, and the site does the rest: it plays you live in the room with your name on it, records the set, and
-        puts it on your page. Setup takes about twenty minutes, once.
+        {GUIDE_INTRO}
       </p>
 
       <section className="mt-10 border border-den-ink bg-den-raised p-5 text-sm leading-relaxed">
@@ -85,20 +77,9 @@ export default function GuidePage() {
             . Tyler approves it, and your booth&apos;s Setup tab has all of this as a checklist, with your own settings
             to copy.
           </li>
-          <li>
-            Installing Tailscale and getting your sound into butt can be done in any order, even before you&apos;re
-            approved. The invite and butt&apos;s server settings come after.
-          </li>
-          <li>
-            butt goes live by itself when there&apos;s sound and stops after a minute of quiet, so practicing is going
-            live. Every session over two minutes gets recorded and shows on your page. You can delete any of them from
-            your booth, or start butt by hand if you&apos;d rather choose.
-          </li>
-          <li>
-            Someone else being on doesn&apos;t stop you: you get your own live room next to theirs, and listeners can join
-            either.
-          </li>
-          <li>Listeners hear you about 5 to 15 seconds behind the decks.</li>
+          {GOOD_TO_KNOW.map((note) => (
+            <li key={note}>{note}</li>
+          ))}
         </ul>
       </section>
 
@@ -145,38 +126,12 @@ export default function GuidePage() {
       <section className="mt-14 border-t border-den-ink pt-6">
         <h2 className="text-lg sm:text-xl">If it doesn&apos;t work</h2>
         <dl className="mt-4 flex flex-col gap-4 text-sm leading-relaxed">
-          <div>
-            <dt className="font-semibold">butt can&apos;t connect at all</dt>
-            <dd className="text-den-muted">
-              Tailscale is off on your laptop, or the invite wasn&apos;t accepted. With Tailscale on,
-              fart-pi should be in its list of machines.
-            </dd>
-          </div>
-          <div>
-            <dt className="font-semibold">butt says 401 or the password&apos;s wrong</dt>
-            <dd className="text-den-muted">
-              Copy the stream password from your booth again (not your login password), and check the mountpoint is
-              your handle with no slash. If you made a new stream password, butt needs that one.
-            </dd>
-          </div>
-          <div>
-            <dt className="font-semibold">&quot;too many sources connected&quot;</dt>
-            <dd className="text-den-muted">Four DJs are on air already, which is the most at once. butt keeps trying; you go on when one stops.</dd>
-          </div>
-          <div>
-            <dt className="font-semibold">butt&apos;s meter doesn&apos;t move</dt>
-            <dd className="text-den-muted">It&apos;s listening to the wrong device. Go back over step 2.</dd>
-          </div>
-          <div>
-            <dt className="font-semibold">Forgot your password</dt>
-            <dd className="text-den-muted">
-              &quot;Forgot your password?&quot; on the booth&apos;s log in emails you a link to set a new one.
-            </dd>
-          </div>
-          <div>
-            <dt className="font-semibold">Still stuck</dt>
-            <dd className="text-den-muted">Message Tyler.</dd>
-          </div>
+          {SETUP_FIXES.map(({ problem, fix }) => (
+            <div key={problem}>
+              <dt className="font-semibold">{problem}</dt>
+              <dd className="text-den-muted">{fix}</dd>
+            </div>
+          ))}
         </dl>
       </section>
     </main>

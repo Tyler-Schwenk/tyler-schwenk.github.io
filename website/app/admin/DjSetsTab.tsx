@@ -27,6 +27,7 @@ import { adminRequest, errorMessage, jsonBody, useAdminData, useAdminFetch, type
 import DjAlertsPanel from "./DjAlertsPanel";
 import DjGuestsPanel from "./DjGuestsPanel";
 import DjSetTrimmer from "./DjSetTrimmer";
+import ReportsPanel from "./ReportsPanel";
 import RoomPhotosPanel from "./RoomPhotosPanel";
 import SetDjsEditor from "./SetDjsEditor";
 import { formatBytes, formatDate, formatDuration, plural } from "./format";
@@ -722,6 +723,7 @@ export default function DjSetsTab() {
   return (
     <div>
       <OnAirCard />
+      <ReportsPanel />
       <DjAlertsPanel onLabelledSet={sets.reload} />
       <DjGuestsPanel />
       <ChatModeration />

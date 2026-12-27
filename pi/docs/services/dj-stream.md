@@ -27,13 +27,14 @@ rekordbox (DDJ-400 master, also sent to the laptop's own output by PC MASTER OUT
        - keeps the room's chat, replayed per set -> GET /dj/sets/{id}/chat
        - keeps who was in the room, replayed per set -> GET /dj/sets/{id}/people
        - keeps each set's cover image -> PUT/GET /dj/sets/{id}/image
-       - keeps the live alerts list, and emails it when the admin (or a dj) sends one -> /dj/alerts
+       - keeps the live alerts list, and emails it (and pushes to phones with the app) when the admin (or a dj) sends one -> /dj/alerts
        - djs: sign-ups, approval, logins, profiles, photos, stream passwords -> /dj/guests
   -> the live section (opiumden.live): past sets, and a way into each live room
      (opiumden.live/room?room=<room>), which has the stream, a character for everyone in the
      room (POST /dj/room) and a chat (GET/POST /dj/chat). each past set has its own page (opiumden.live/set?id=)
      with its waveform and its chat replaying, each dj their own (opiumden.live/dj?name=),
      and djs have their booth (opiumden.live/booth)
+  -> the phone app (mobile/docs/APP.md): all of that too, over the same endpoints
 ```
 
 Icecast never goes through the Cloudflare tunnel. Listeners only ever reach the backend's
@@ -64,11 +65,14 @@ problem, the fallback is moving icecast to a small VPS and having the laptop sen
 | `pi/services/website-backend/app/routers/dj_room.py` | Who's in each live room, `/dj/room` (check-ins and leaving, saved as visits; uploaded pictures under `DJ_SETS_DIR/room-photos`) |
 | `pi/services/website-backend/app/dj_room.py` | A live room's people, in memory: timeouts, names, characters and pictures |
 | `pi/services/website-backend/app/routers/dj_alerts.py` | Live alerts, `/dj/alerts`: signup, unsubscribe, and the admin's list and send |
+| `pi/services/website-backend/app/den_push.py`, `routers/den_push.py` | Push notifications to phones with the app, and which ones each phone wants |
+| `pi/services/website-backend/app/den_members.py`, `routers/den_members.py` | The app's accounts, `/den`, and keeping them the same as a DJ's |
+| `pi/services/website-backend/app/routers/dj_moderation.py`, `moderation.py`, `word_filter.py` | Reports, bans and blocked words |
 | `pi/services/website-backend/app/dj_alert_email.py` | What an alert email looks like, html and plain text |
 | `pi/services/website-backend/app/mailer.py` | Sends email over SMTP, one message per recipient |
 | `pi/services/website-backend/app/routers/dj_guests.py` | DJs, `/dj/guests`: sign-ups, approval, login, profile, links, photo, public pages, icecast's stream password check |
-| `pi/services/website-backend/app/dj_guest_email.py` | The DJ emails: a new request (to Tyler), approved, and a password reset link (to them) |
-| `pi/services/website-backend/app/dj_password_reset.py` | Password reset links: signed, one hour, spent once the password changes |
+| `pi/services/website-backend/app/dj_guest_email.py` | The DJ emails: a new request or a report (to Tyler), approved, and password reset links (to them) |
+| `pi/services/website-backend/app/dj_password_reset.py` | Password reset links, DJs' and app accounts': signed, one hour, spent once the password changes |
 | `pi/services/website-backend/scripts/create_dj_guest.py` | Makes a DJ by hand, resets its password, sets its stream password, turns it off or on |
 | `website/components/opium-den/GuestBooth.tsx` | The DJ booth (`opiumden.live/booth`): login, setup checklist, on air or not, alerts, profile, their sets |
 | `website/components/opium-den/GuestEntry.tsx` | The DJ page before login: log in or make an account |
@@ -194,9 +198,14 @@ docker exec -it website-backend-api python scripts/create_dj_guest.py --admin --
    They're logged straight in, but until they're approved the login only opens their own
    profile and setup ticks: no invite, no stream password, nothing public, and their photo
    only loads with a key their booth has.
+   Someone with an account in the app asks from its You tab instead (DJ name, handle, note),
+   and it's the same request. Either way it's one login: their handle or email and one password
+   work in the app and at the booth.
 2. **Tyler approves.** DJ admin page (`opiumden.live/admin`), DJs: Approve. They're on, their
    stream password is made, and they get an email with their booth, the setup guide and the
-   Tailscale invite. Turning one down deletes the account, and its login stops working.
+   Tailscale invite. In the app they get a
+   notification too, if they've them on. Turning one down deletes the DJ account, and its login
+   stops working (an app account stays, without it).
 3. **The Tailscale invite is the same for everyone**: one reusable fart-pi share link, set
    once as `DJ_GUEST_TAILSCALE_INVITE_URL` in the backend's `.env` (Tailscale admin console,
    Machines, fart-pi, Share, copy a reusable invite link; then `docker compose up -d`). It's
@@ -251,7 +260,7 @@ Nothing about a DJ touches `dj-stream/.env` or needs a container rebuilt.
   (the DJ admin page still lists it, marked Private). "Make public" puts it back. It's a
   flag on the set (`dj_sets.is_private`, added by the `m0006` migration); the file stays
   where it is. Details: `pi/docs/api.md#dj-stream`.
-- **Alerts**: a DJ can email the alerts list once per set, only while they're on air.
+- **Alerts**: a DJ can send a live alert (email and phones) once per set, only while they're on air.
   The default subject is "<name>'s live in the den". They see how many people it goes to,
   never who.
 - **Auto start**: butt going live whenever there's sound means a DJ's practice goes
@@ -267,6 +276,10 @@ All from the DJ admin page (`opiumden.live/admin`), DJs:
   for an hour (`app/dj_password_reset.py`). It needs mail set up (Live alerts below) and an
   email on their profile. Without those, Reset password here shows a new one once; send it
   to them, and they can change it in their booth.
+  In the app it's "Forgot your password?" on its log in, with the link landing on
+  `opiumden.live/reset`.
+- **They delete it themselves**: in the app, under You, a DJ can delete their DJ account or their
+  whole account. Their sets and recordings go with it, for good.
 - **Their stream password got out**: they make a new one in their booth ("New stream
   password") and put it in butt.
 - **Turning them off**: Turn off. Their login and tokens stop straight away, and icecast
@@ -296,9 +309,26 @@ DJs made before sign-ups existed (Tommy) were marked approved by the `m0004` mig
 with no stream password. Theirs used to live in `dj-stream/.env` as `ICECAST_GUEST_MOUNTS`;
 copy it over once with `--stream-password`, so their butt settings keep working.
 
+## Reports and bans
+
+The rooms and chat are open to anyone, so they've a few things to keep them ok, for the site and the app
+alike. The rules people see are at `opiumden.live/rules`.
+
+- **Blocked words**: a name or message with a slur in it isn't taken. Add one, a word a line, to
+  `app/assets/blocked_words.txt`.
+- **Reports**: from the app, on a message or someone in a room. Tyler gets an email (to
+  `DJ_GUEST_REQUEST_EMAIL`), and they're listed on the DJ admin page. The rules promise a look
+  within a day.
+- **Bans**: from a report on the DJ admin page. They can't chat, come into a room or listen.
+  Someone with an account is banned on every device; without one it's that browser, so it's
+  a nuisance to get around rather than a wall. The same card lets them back in.
+
+Endpoints: `pi/docs/api.md#dj-stream`.
+
 ## Live alerts
 
-People can ask for an email when the stream's live. Nothing goes out on its own (butt
+People can ask for an email when the stream's live, or a notification on their phone in the
+app. Nothing goes out on its own (butt
 starts the stream for any practice): each alert is written and sent by hand from the
 DJ admin page, or by a DJ from their page while they're on air (DJs above).
 
@@ -309,8 +339,11 @@ DJ admin page, or by a DJ from their page while they're on air (DJs above).
   only one DJ (whoever's on air is listed first). There's no confirmation email: they're on
   the list straight away, and nothing's sent until the next alert. Anyone who shouldn't
   be there gets removed from the admin tab, which shows who each person's on for.
+- **On a phone**: the app's Notifications screen (You), or "Notify me" on a DJ's page. No account or
+  email needed. Expo's push service carries them, so the Pi needs no setup, but the app's build
+  does (`mobile/docs/RELEASE.md`).
 - **Who gets one**: everyone on for any DJ, plus the followers of the DJ it's about (the
-  one on air, or before anyone is, whoever's sending). The send button's count is that.
+  one on air, or before anyone is, whoever's sending). The send button's count is that, emails and phones together.
 - **Sending**: DJ admin page, "Live alerts" (or a DJ's booth). An optional
   subject (default "<name>'s live in the den", named for whoever's on air, or the sender
   before anyone is; "Live in the den" if neither has a DJ profile),

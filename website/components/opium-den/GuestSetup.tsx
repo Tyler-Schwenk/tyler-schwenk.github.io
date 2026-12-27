@@ -8,6 +8,7 @@ import { BOOTH_GUIDE_PATH, DJ_GUEST_ME_PATH, type DjGuestMe, type DjSetupHandSte
 import { DEN_LINK_CLASS } from "./DenForm";
 import { djSetupItems, nextDjSetupItem, type DjSetupItem, type DjSetupItemId } from "./djSetup";
 import { ButtCommonSettings, InstallTailscale, SoundIntoButt } from "./DjSetupSteps";
+import { PLAY_FIRST_SET, TEST_BUTT } from "./djSetupText";
 import GuestButtSettings from "./GuestButtSettings";
 
 const SETUP_PATH = `${DJ_GUEST_ME_PATH}/setup`;
@@ -147,19 +148,11 @@ function StepBody({
           <p>In butt&apos;s Settings, add a server (Main, Server, Add) with these:</p>
           <GuestButtSettings me={me} onChange={onChange} />
           <ButtCommonSettings />
-          <p>
-            To test it, with Tailscale on, press butt&apos;s play button. This ticks itself once butt connects. That&apos;s
-            live, but anything under two minutes isn&apos;t kept.
-          </p>
+          <p>{TEST_BUTT}</p>
         </>
       );
     case "play":
-      return (
-        <p>
-          Play something. butt goes live by itself after about five seconds of sound, and the booth says you&apos;re on
-          air. Stop for a minute and it ends; if it ran over two minutes, the set&apos;s on your page.
-        </p>
-      );
+      return <p>{PLAY_FIRST_SET}</p>;
   }
 }
 

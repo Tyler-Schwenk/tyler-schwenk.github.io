@@ -16,7 +16,7 @@ live in `/docs` only. Don't copy them back in here, they go stale.
 
 ## Auth model
 
-Five kinds of credential. Every token below is a JWT signed with `JWT_SECRET`, sent as
+Six kinds of credential. Every token below is a JWT signed with `JWT_SECRET`, sent as
 `Authorization: Bearer <token>`, and valid for 30 days (`JWT_EXPIRATION_MINUTES`). Code:
 `app/dependencies.py`, `app/routers/auth.py`.
 
@@ -25,17 +25,19 @@ Five kinds of credential. Every token below is a JWT signed with `JWT_SECRET`, s
 | Admin (Tyler) | `POST /auth/login`, form fields `username` (the email) and `password` | no `scope` | everything; on the DJ endpoints it's also Tyler's own DJ profile (the one linked to the admin account), and in the music library Tyler's membership |
 | Kiln editor (Jude) | `POST /kiln/auth/login` | `scope: kiln`, `sub: kiln-editor:<username>` | the kiln journal's write endpoints, and reads that include private notes and photos |
 | DJ | `POST /dj/guests/login`, or `POST /dj/guests/signup` | `scope: dj`, `sub: dj-guest:<id>` | their own profile, their own sets, live alerts while they're on air; only their own profile and setup until Tyler approves them (`require_dj_profile`) |
+| Den member (the app) | `POST /den/login`, or `POST /den/signup` | `scope: member`, `sub: member:<id>` | their own account (`/den/me`), and everything a DJ's login does if they've a DJ account. Tyler's is his own DJ here, not the admin |
 | Music library member | `POST /music/login` | `scope: music`, `sub: music:<id>` | the music library (`/music`) |
 | Device token | a shared secret in the backend's `.env`, sent in a header (table below) | none | one machine-to-backend endpoint group each |
 
 - There's one admin account and no registration or `/auth/me` endpoint. Make or reset it with
   `scripts/create_admin.py`.
-- Admin-only endpoints (`require_admin`) answer a scoped token (kiln, dj, music) with `403`, and a
+- Admin-only endpoints (`require_admin`) answer a scoped token (kiln, dj, member, music) with `403`, and a
   missing, bad or expired one with `401`.
-- Kiln editor, DJ and music tokens are checked against their login on every request. Removing
+- Kiln editor, DJ, member and music tokens are checked against their login on every request. Removing
   a kiln login (`scripts/create_kiln_editor.py --remove`) or turning a DJ off (the DJ admin
   page, or `scripts/create_dj_guest.py --disable`) or a library member off (the library's Settings tab) kills their tokens straight away. Admin tokens are
-  checked against the secret only. Resetting a password doesn't log anyone out.
+  checked against the secret only. Changing or resetting
+  a password only logs out den members (every other phone); the rest stay logged in.
 - Public endpoints that show more to some logins (`is_admin`, `is_kiln_editor`) treat a bad
   or expired token as no token, so a stale login never breaks a public page. Hidden things
   (private galleries, videos, kiln notes and photos) answer `404`, not `403`, to anyone who
@@ -83,10 +85,13 @@ One row per file in `app/routers/`. Every router is included in `app/main.py`.
 | `presence` | `/presence` | who's home, pushed by the presence agent | admin page, presence agent | admin, and `X-Presence-Token` |
 | `fly_kills` | `/fly-kills` | the house fly kill counter | `/flies` | none (rate limited) |
 | `dj` | `/dj` | on-air status, live relay, recorded sets, set covers | `opiumden.live`, admin, DJ booth, site-wide player | reads public, edits admin or DJ |
+| `den_members` | `/den` | app accounts: sign-up, login, name, dancer, picture, becoming a DJ, deleting | the app; the site's reset page | signup, login and reset public, rest member |
+| `den_push` | `/den/push` | which live alerts a phone wants | the app | public (a login ties the phone to its member) |
 | `dj_guests` | `/dj/guests` | DJ sign-ups, approval, login, profile, links, photo, passwords, public pages, icecast's stream password check | DJ booth, join page, DJ pages, admin, icecast | signup, public pages and stream check public; profile DJ; approving admin |
 | `dj_chat` | `/dj/chat` | live room chat | live room | read and send public, delete admin |
 | `dj_room` | `/dj/room` | who's in the live room, room pictures | live room, admin | public, picture list and delete admin |
-| `dj_alerts` | `/dj/alerts` | "it's live" emails | live alerts page, admin, DJ booth | signup public, rest admin or DJ |
+| `dj_moderation` | `/dj/reports`, `/dj/bans` | reports about messages and people, and bans | the app, admin | reporting public, rest admin |
+| `dj_alerts` | `/dj/alerts` | "it's live" emails and pushes | live alerts page, admin, DJ booth | signup public, rest admin or DJ |
 | `monitor` | `/monitor` | each machine's storage, memory, cpu, temperature | `/monitor`, display kiosk, monitor agents | reads public, report `X-Monitor-Token` |
 | `library` | `/library` | "can I borrow this?" requests, emailed to Tyler | `/library` | public (rate limited) |
 | `music` | `/music` | the music library: songs, their audio and art, tags, playlists and saved mixes | `/opium-den/library` | library member or admin; audio and art a `?key=` |
@@ -102,9 +107,14 @@ low-traffic site. Tighten them only if abuse shows up.
 
 | Endpoint | Limit |
 |---|---|
-| Any password login (`/auth/login`, `/kiln/auth/login`, `/dj/guests/login`, `/music/login`, `PUT /dj/guests/me/password`, `PUT /music/me/password`) | 5/minute (`LOGIN_RATE_LIMIT`, `app/rate_limit.py`) |
+| Any password login (`/auth/login`, `/kiln/auth/login`, `/dj/guests/login`, `/den/login`, `/music/login`, `PUT /dj/guests/me/password`, `PUT /music/me/password`), and the app account changes that take a password (`PUT /den/me/email` and `/password`, `POST /den/me/delete` and `/den/me/dj/delete`) | 5/minute (`LOGIN_RATE_LIMIT`, `app/rate_limit.py`) |
 | `POST /dj/guests/signup` | 5/hour (`SIGNUP_RATE_LIMIT`), and at most 20 requests waiting at once (`429` past that) |
 | `POST /dj/guests/password-reset` | 5/hour (`RESET_REQUEST_RATE_LIMIT`); its `/confirm` is a password login, 5/minute |
+| `POST /den/signup`, `POST /den/me/dj` | 5/minute and 10/hour each |
+| `POST /den/password-reset` | 5/hour; its `/confirm` is 5/minute |
+| `PUT /den/me/photo` | 6/minute and 30/hour |
+| `PUT /den/push` | 30/minute and 300/hour |
+| `POST /dj/reports` | 5/minute and 20/hour |
 | `POST /analytics/views` | 60/minute |
 | `POST /public-square/posts` | 5/hour |
 | `POST /public-square/posts/{id}/comments` | 20/hour |
@@ -438,6 +448,51 @@ read fresh on every request. A missing or invalid manifest is `503` with what to
 record whose file is missing is `404` on its own and left out of the zip. Files go out with
 `Cache-Control: private, no-store`. See `pi/docs/services/dental-records.md`.
 
+### Den app
+
+What the phone app (`mobile/`, `mobile/docs/APP.md`) has of its own; everything else it
+shows is the DJ stream endpoints below, same as the site. Code: `app/routers/den_members.py`,
+`app/den_members.py`, `app/routers/den_push.py`, `app/den_push.py`.
+
+**Member accounts** (`/den`, table `den_members`). Optional: listening and alerts work
+without one. The backend only needs a login for the account itself; asking for one before chatting is
+the app's rule, and the site's rooms stay open to anyone with a name.
+- `POST /den/signup` (`{email, password, name, avatar}`, `201`) and `POST /den/login` (form,
+  `username` and `password`) answer `{access_token, token_type, member}`. `member`
+  (`DenMemberMe`) is `id`, `email`, `name`, `avatar`, `photo_id`, `owner_key`,
+  `is_admin_member` and `dj`, their DJ account (the `/dj/guests/me` shape) or null.
+- **One login for everything.** The username is a member's email, a DJ's handle or email, or
+  Tyler's admin email. A DJ from the site gets a member the first time they log in here,
+  with the same password. A sign-up with a DJ's email is `409`, never joined to it: DJ emails
+  aren't checked, so only knowing the password joins the two. A member and their DJ
+  account always have the same password, wherever it's changed or reset.
+- `POST /den/refresh` swaps a login that still works for a fresh 30 day one (the app does it
+  as it opens). Changing or resetting the password ends every other login (`logins_since`).
+- `owner_key` is the key a member uses in the rooms and chat instead of one their phone makes
+  up, so they're the same person on every device. It's worked out from their id.
+- `PATCH /den/me` changes `name` and `avatar`. `PUT /den/me/photo` sets the picture they stand in
+  the rooms as (a live room picture, max 15 MB, any time rather than only while someone's live)
+  and `DELETE` goes back to their dancer.
+- `PUT /den/me/email` and `/den/me/password` take `current_password` and change the DJ account's
+  too. `POST /den/password-reset` takes `{login}`, always `204`, and emails a link to
+  `opiumden.live/reset?reset=<token>`; `/confirm` sets the password and logs in. The token
+  works like the DJs' (below) with a scope of its own. A DJ with no member yet gets the booth's link.
+- `POST /den/me/dj` (`{name, handle, note}`) asks to DJ, like the site's sign-up but on the login
+  they have. `409` if they already are one or the handle's taken.
+- **Deleting.** `POST /den/me/dj/delete` and `POST /den/me/delete` take `current_password` and are for
+  good. The first deletes the DJ account and the sets on its own stream, mp3s and all (sets they were
+  only added to stay, without them). The second does that, then their messages, visits,
+  pictures and account. `409` while they're on air.
+- Tyler's own member can't change its email or password or be deleted from here (`409`).
+
+**Push** (`/den/push`, tables `den_push_devices` and `den_push_follows`). A phone is known by its Expo
+push token; no account needed.
+- `PUT /den/push` with `{token, all_djs, dj_ids}` replaces what it wants. Sent logged in, it also ties
+  the phone to that member, who gets a push when their DJ request is approved. `POST /den/push/off`
+  forgets it.
+- Sending is `POST /dj/alerts/send` (Live alerts below), through Expo's push service, which needs
+  no key on the Pi. A phone Expo says is gone (`DeviceNotRegistered`) is dropped.
+
 ### DJ stream
 
 butt on a DJ's laptop sends to icecast on fart-pi (Tyler to `/live`, each DJ to their
@@ -578,7 +633,8 @@ up end to end: `pi/docs/services/dj-stream.md#djs`.
 - **Approving** (admin). `GET /dj/guests` lists everyone (`DjGuestAdminRead`: email, note,
   on or off, `approved_at`, `has_stream_password`, and the shared `tailscale_invite_url`),
   waiting requests first. `POST /dj/guests/{id}/approve` (no body) turns them on,
-  sets `approved_at`, makes a stream password (32 hex characters) and emails the DJ; `409`
+  sets `approved_at`, makes a stream password (32 hex characters), emails the DJ and pushes to
+  any phone they're logged in to the app on; `409`
   if already approved. `DELETE /dj/guests/{id}` turns a waiting request down (deletes it);
   `409` for an approved DJ, whose sets point at them. `PATCH /dj/guests/{id}` sets
   `is_active` (`409` turning on a waiting request).
@@ -680,8 +736,26 @@ and it empties when its set ends. Each stay is also saved in `dj_room_visits` wi
   it drops off whoever's standing in as it (their next check-in gets `403`), out of every
   replay (those stays show their character number), and off the disk.
 
-**Live alerts** (`app/routers/dj_alerts.py`, `app/mailer.py`). Emails saying the stream is
-live, to `dj_alert_subscribers`. Setup: `pi/docs/services/dj-stream.md#live-alerts`.
+**Moderation** (`app/routers/dj_moderation.py`, `app/moderation.py`, `app/word_filter.py`). For the
+site's rooms and the app's alike.
+- **Who's who.** Chat messages, people in a room and stays carry `author_id`, 16 hex characters worked
+  out from the hashed `owner_key`: the same for one browser or member everywhere, and no use for anything
+  but telling them apart. The app blocks by it. Null on rows from before it was kept.
+- **Blocked words.** A name or message with a slur in it (`app/assets/blocked_words.txt`, whole words,
+  lookalike digits undone) is `422`. Swearing isn't on the list.
+- **Reports.** `POST /dj/reports` (public) with `reason` (`harassment`, `hate`, `sexual`, `spam`, `other`), an
+  optional `note` (max 500), and either `message_id` or `author_id` and `room`. It keeps its own copy of
+  what was said and emails `DJ_GUEST_REQUEST_EMAIL` when that's set. `404` once the message or person's gone.
+  `GET /dj/reports` (admin) lists the latest 200; `message_id` and `photo_id` are null once those are
+  deleted. `DELETE /dj/reports/{id}` takes one off the list.
+- **Bans.** `POST /dj/reports/{id}/ban` (admin) bans whoever it's about: `403` on chat, on coming into a room
+  and on listening, and they're out of any room they're in. `409` for a message too old to tell.
+  `GET /dj/bans` lists them, `DELETE /dj/bans/{id}` lets one back in. A ban is on the owner key, so it's one
+  browser for someone without an account.
+
+**Live alerts** (`app/routers/dj_alerts.py`, `app/mailer.py`, `app/den_push.py`). Emails saying the
+stream is live, to `dj_alert_subscribers`, and the same alert as a push to phones with the app
+(`den_push_devices`, Den app above). Setup: `pi/docs/services/dj-stream.md#live-alerts`.
 - Signup (`POST /dj/alerts/signup`, `{email, dj_id}`) is immediate with no confirmation
   email, and always answers the same `202` whether the address is new or already there, so
   the form can't be used to check who's signed up. No `dj_id` means every DJ
@@ -689,16 +763,16 @@ live, to `dj_alert_subscribers`. Setup: `pi/docs/services/dj-stream.md#live-aler
   `dj_alert_follows`. Signing up again only widens it: all wins, and another DJ is added to
   the ones they follow. The admin's list (`GET /dj/alerts/subscribers`) has `all_djs` and
   `followed_dj_ids`, and removes anyone who shouldn't be there. DJs only ever see the count
-  (`GET /dj/alerts/audience`), never who.
+  (`GET /dj/alerts/audience`: `subscribers`, emails and phones together, and `phones`), never who.
 - What an alert's about: the sender's own live set if they're on air, or for the admin when
   he isn't, the earliest set on air; with nobody on, the sender's own DJ profile. It goes to
   everyone on for all DJs plus that set's DJ's followers (the audience count is the same set),
   and its "Join the room" link is that set's live room (`opiumden.live/room?room=<room>`;
   the plain room page with nobody on).
-- Nothing sends automatically. `POST /dj/alerts/send` (admin or DJ) emails those
-  subscribers. A DJ can only send while their own set is recording and once per set
-  (`dj_set_guests.alert_sent_at`, marked as the send starts and cleared if the mail server
-  can't be reached).
+- Nothing sends automatically. `POST /dj/alerts/send` (admin or DJ) sends to those
+  phones, then emails those subscribers. A DJ can only send while their own set is recording and once per set
+  (`dj_set_guests.alert_sent_at`, marked as the send starts and cleared if nothing
+  went out).
 - Subject is optional, max 120, one line; blank means "<name>'s live in the den", for the
   DJ it's about, or "Live in the den" when it's about nobody. A written subject's subject line is "Live now: <subject>" (the
   html heading and the set's title stay just the subject). Body is required, max 2000, line breaks kept. Each subscriber gets
@@ -710,7 +784,8 @@ live, to `dj_alert_subscribers`. Setup: `pi/docs/services/dj-stream.md#live-aler
 - The unsubscribe link goes to `opiumden.live/alerts?unsubscribe=<token>` and that page makes
   the `POST /dj/alerts/unsubscribe?token=` call, so a mail scanner opening the link doesn't
   unsubscribe anyone. The POST is `204` whether or not the token matched.
-- Statuses: `409` with nobody signed up or a DJ who isn't on air or already sent one,
-  `502` mail server unreachable or login refused (nothing sent), `503` when `SMTP_HOST` or
-  `MAIL_FROM` is empty. The response lists `failed` addresses for the admin only (a DJ gets
+- Statuses: `409` with nobody signed up or a DJ who isn't on air or already sent one. If no phone
+  got it either, `502` for a mail server that's unreachable or refuses the login and `503` when `SMTP_HOST` or
+  `MAIL_FROM` is empty; once a phone has it, it counts as sent and every address is a failed one.
+  The response has `sent` (emails and phones), `pushed` (phones), and lists `failed` addresses for the admin only (a DJ gets
   `failed_count`).

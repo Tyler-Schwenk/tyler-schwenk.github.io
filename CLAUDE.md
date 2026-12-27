@@ -2,10 +2,11 @@
 
 - `website/`: Next.js static site. A push to main deploys it to GitHub Pages (`.github/workflows/deploy.yml`, builds from `website/`).
 - `website/den/`: a second Next.js app, opiumden.live (the opium den's live section), sharing `website/`'s components. The same push deploys it: `website/docs/DEN_SITE.md`.
+- `mobile/`: the opium den's iPhone and Android app (Expo), on the same backend and importing `website/`'s React-free den files. Nothing deploys it: `mobile/docs/APP.md`, `mobile/docs/RELEASE.md`.
 - `pi/`: FastAPI backend and Docker Compose services for the fart-pi home server. The Pi pulls this repo and runs them.
 - `input/`: gitignored source media, one folder per feature (`input/disco/`, `input/opium-den/`...): full-size art, raw video, copyrighted songs. New source files go here, not the repo root. Each feature's docs say what was cut from them.
 
-Rules for one side load when you touch it: `.claude/rules/website.md`, `.claude/rules/pi.md`.
+Rules for one side load when you touch it: `.claude/rules/website.md`, `.claude/rules/mobile.md`, `.claude/rules/pi.md`.
 
 ## Privacy
 
@@ -13,7 +14,7 @@ The repo is public. `input/dental/` holds Tyler's dental records and their `reco
 
 ## Docs
 
-`website/docs/` and `pi/docs/` describe how each feature works. Read the relevant doc before changing a feature, and update it in the same change. If a doc disagrees with the code, the code is right: fix the doc and say so. Docs describe current behavior (data formats, APIs, how things fit together), never change history.
+`website/docs/`, `mobile/docs/` and `pi/docs/` describe how each feature works. Read the relevant doc before changing a feature, and update it in the same change. If a doc disagrees with the code, the code is right: fix the doc and say so. Docs describe current behavior (data formats, APIs, how things fit together), never change history.
 
 ## Code
 

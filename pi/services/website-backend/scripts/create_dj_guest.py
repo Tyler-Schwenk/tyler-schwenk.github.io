@@ -38,6 +38,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from app.config import settings
 from app.database import SessionLocal, init_db
+from app.den_members import set_password
 from app.models import DjGuest, DjSet, DjSetGuest, User
 from app.routers.auth import hash_password
 from app.routers.dj_guests import check_handle_free, new_stream_password
@@ -225,7 +226,7 @@ def set_dj_guest(username: str, password: str, name: str | None, mount: str | No
             )
             print(f"guest dj created: {username} ({name}), streaming to /{mount} with stream password {stream_password}")
         else:
-            guest.hashed_password = hashed
+            set_password(guest.member, guest, password)
             guest.name = name or guest.name
             guest.mount = mount or guest.mount
             print(f"guest dj already existed, password reset: {username} ({guest.name}, /{guest.mount})")

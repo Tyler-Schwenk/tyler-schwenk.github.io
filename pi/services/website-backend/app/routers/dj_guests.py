@@ -38,6 +38,8 @@ from pathlib import Path
 
 from app.config import settings
 from app.database import get_db
+from app.den_members import set_password
+from app.den_push import BOOTH_LINK, member_pushes, send_pushes
 from app.dependencies import (
     DJ_GUEST_SCOPE,
     dj_guest_subject,
@@ -48,7 +50,7 @@ from app.dependencies import (
 from app.dj_guest_email import approved_notice, request_notice, reset_notice, send_quietly
 from app.dj_password_reset import can_reset, guest_for_reset_token
 from app.image_utils import delete_photo_files, store_photo
-from app.models import DjGuest, DjGuestPhoto, DjSet, DjSetCoDj, DjSetGuest
+from app.models import DenMember, DjGuest, DjGuestPhoto, DjSet, DjSetCoDj, DjSetGuest
 from app.models.dj import dj_photo_access_key
 from app.rate_limit import LOGIN_RATE_LIMIT, limiter
 from app.routers.auth import create_access_token, hash_password, verify_password
@@ -113,6 +115,8 @@ RESET_PASSWORD_BYTES = 9
 # pi/services/dj-stream/icecast.xml.template)
 ICECAST_AUTH_HEADER = "icecast-auth-user"
 ICECAST_AUTH_ACCEPT = "1"
+APPROVED_PUSH_TITLE = "You're in"
+APPROVED_PUSH_BODY = "You're approved to dj in the den. Your booth has what you need to stream."
 
 
 def guest_photos_dir() -> Path:
@@ -281,6 +285,39 @@ def sign_up(
     Side effects:
         Adds a dj_guests row, and emails DJ_GUEST_REQUEST_EMAIL about it when that's set.
     """
+    guest = add_request(
+        db,
+        name=signup.name,
+        handle=signup.handle,
+        email=str(signup.email),
+        note=signup.note,
+        hashed_password=hash_password(signup.password),
+    )
+    background_tasks.add_task(send_quietly, request_notice(guest))
+    return login_token(guest)
+
+
+def add_request(
+    db: Session, *, name: str, handle: str, email: str | None, note: str | None, hashed_password: str, member: DenMember | None = None
+) -> DjGuest:
+    """
+    Adds a dj account waiting on Tyler, for a sign-up on the site or a member in the app.
+
+    Args:
+        db: Database session.
+        name: What the site calls them.
+        handle: Their login, mount and page's address.
+        email: How to reach them.
+        note: What they said to Tyler.
+        hashed_password: Their password's hash.
+        member: The member asking, None from the site.
+
+    Returns:
+        DjGuest: The account, saved.
+
+    Raises:
+        HTTPException: 409 if the handle's taken, 429 if too many requests are already waiting.
+    """
     waiting = db.query(DjGuest).filter(DjGuest.approved_at.is_(None)).count()
     if waiting >= MAX_WAITING_REQUESTS:
         logger.warning(f"dj guests: turned a request away, {waiting} already waiting")
@@ -288,15 +325,16 @@ def sign_up(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="there are a lot of requests waiting already -- try again in a few days, or message Tyler",
         )
-    check_handle_free(db, signup.handle)
+    check_handle_free(db, handle)
     guest = DjGuest(
-        username=signup.handle,
-        mount=signup.handle,
-        hashed_password=hash_password(signup.password),
-        name=signup.name,
-        email=str(signup.email),
-        signup_note=signup.note,
+        username=handle,
+        mount=handle,
+        hashed_password=hashed_password,
+        name=name,
+        email=email,
+        signup_note=note,
         is_active=False,
+        member=member,
     )
     db.add(guest)
     try:
@@ -305,11 +343,10 @@ def sign_up(
         # someone took the handle between the check and the insert
         db.rollback()
         raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT, detail=f"{signup.handle!r} is taken -- pick another handle"
+            status_code=status.HTTP_409_CONFLICT, detail=f"{handle!r} is taken -- pick another handle"
         ) from err
     logger.info(f"dj guests: {guest.username} asked to join")
-    background_tasks.add_task(send_quietly, request_notice(guest))
-    return login_token(guest)
+    return guest
 
 
 @router.post("/login")
@@ -412,7 +449,7 @@ def confirm_password_reset(request: Request, confirm: DjGuestResetConfirm, db: S
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="this reset link's expired or already been used -- ask for a new one from the booth's log in",
         )
-    guest.hashed_password = hash_password(confirm.new_password)
+    set_password(guest.member, guest, confirm.new_password)
     db.commit()
     logger.info(f"dj guests: {guest.username} set a new password from a reset link")
     return login_token(guest)
@@ -597,7 +634,7 @@ def change_my_password(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="your current password's wrong -- forgot it? ask Tyler to reset it",
         )
-    guest.hashed_password = hash_password(change.new_password)
+    set_password(guest.member, guest, change.new_password)
     db.commit()
     logger.info(f"dj guests: {guest.username} changed their password")
 
@@ -755,6 +792,8 @@ def approve_guest(
     db.refresh(guest)
     logger.info(f"dj guests: approved {guest.username}")
     background_tasks.add_task(send_quietly, approved_notice(guest))
+    if guest.member is not None:
+        background_tasks.add_task(send_pushes, member_pushes(db, guest.member, APPROVED_PUSH_TITLE, APPROVED_PUSH_BODY, BOOTH_LINK))
     return guest
 
 
@@ -830,7 +869,7 @@ def reset_guest_password(guest_id: int, db: Session = Depends(get_db)) -> DjGues
     """
     guest = get_guest_or_404(db, guest_id)
     password = secrets.token_urlsafe(RESET_PASSWORD_BYTES)
-    guest.hashed_password = hash_password(password)
+    set_password(guest.member, guest, password)
     db.commit()
     logger.info(f"dj guests: admin reset {guest.username}'s password")
     return DjGuestPasswordReset(password=password)

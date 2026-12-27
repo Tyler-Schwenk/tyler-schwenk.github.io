@@ -1,10 +1,9 @@
 import Link from "next/link";
 import { ABOUT_PATH, LIVE_SECTION_PATH } from "@/app/opium-den/djApi";
+import { CONTACT_EMAIL, PRIVACY_PATH, RULES_PATH } from "@/components/opium-den/denPolicies";
 import { DenLogo } from "@/components/opium-den/DisplayHero";
 import { denPageMetadata } from "@/den/denMetadata";
 import { SITE_NAME, SITE_URL } from "@/lib/siteMetadata";
-
-const CONTACT_EMAIL = "tylerschwenk1@yahoo.com";
 
 export const metadata = denPageMetadata({
   title: "About",
@@ -48,6 +47,14 @@ export default function AboutPage() {
         >
           {CONTACT_EMAIL}
         </a>
+        <br />
+        <Link href={RULES_PATH} className="transition-colors hover:text-den-accent-soft">
+          House rules
+        </Link>
+        {" / "}
+        <Link href={PRIVACY_PATH} className="transition-colors hover:text-den-accent-soft">
+          Privacy
+        </Link>
       </p>
     </main>
   );

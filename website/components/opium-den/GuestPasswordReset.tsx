@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { errorMessage } from "@/app/admin/adminApi";
 import {
+  DJ_GUESTS_PATH,
   DJ_GUEST_PASSWORD_MIN_LENGTH,
-  confirmDjPasswordReset,
+  confirmPasswordReset,
   requestDjPasswordReset,
 } from "@/app/opium-den/djApi";
 import {
@@ -112,24 +113,26 @@ export function ResetLinkRequest({
 }
 
 /**
- * setting a new password from a reset email's link (the booth's ?reset=). the new one
- * twice; what's wrong shows when they try. it logs them straight in. a link that's expired
- * or been used says so, with the way back to asking for another.
+ * setting a new password from a reset email's link: the new one twice. what's wrong shows
+ * when they try, including a link that's expired or been used.
  *
  * @param {object} props
- * @param {string} props.token - the token from the link.
- * @param {(token: string) => void} props.onToken - keeps the login it hands back, opening their booth.
- * @param {() => void} props.onCancel - back to logging in.
+ * @param {string} props.intro - what it's the password for.
+ * @param {string} props.submitLabel - the button.
+ * @param {(password: string) => Promise<void>} props.onSave - sets it. what it throws is shown.
+ * @param {ReactNode} [props.children] - anything next to the button.
  * @returns {JSX.Element} the form.
  */
-export function ResetPasswordPanel({
-  token,
-  onToken,
-  onCancel,
+export function NewPasswordForm({
+  intro,
+  submitLabel,
+  onSave,
+  children,
 }: {
-  token: string;
-  onToken: (token: string) => void;
-  onCancel: () => void;
+  intro: string;
+  submitLabel: string;
+  onSave: (password: string) => Promise<void>;
+  children?: ReactNode;
 }) {
   const [next, setNext] = useState("");
   const [again, setAgain] = useState("");
@@ -148,7 +151,7 @@ export function ResetPasswordPanel({
     if (found) return;
     setBusy(true);
     try {
-      onToken(await confirmDjPasswordReset(token, next));
+      await onSave(next);
     } catch (err) {
       setProblem(errorMessage(err));
       setBusy(false);
@@ -159,9 +162,7 @@ export function ResetPasswordPanel({
     <form onSubmit={submit} noValidate className="flex max-w-md flex-col gap-5">
       <div>
         <h2 className="text-2xl font-bold tracking-tight">Set a new password.</h2>
-        <p className="mt-1 text-den-muted">
-          Pick a new one for logging in to your booth. You&apos;ll go straight in.
-        </p>
+        <p className="mt-1 text-den-muted">{intro}</p>
       </div>
       <DenField
         label="New password"
@@ -190,15 +191,44 @@ export function ResetPasswordPanel({
         </p>
       )}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-        <DenButton disabled={busy}>{busy ? "Saving..." : "Set password and log in"}</DenButton>
-        <button
-          type="button"
-          onClick={onCancel}
-          className="font-den-mono text-[11px] uppercase text-den-muted transition-colors hover:text-den-accent-soft"
-        >
-          Back to log in
-        </button>
+        <DenButton disabled={busy}>{busy ? "Saving..." : submitLabel}</DenButton>
+        {children}
       </div>
     </form>
+  );
+}
+
+/**
+ * a dj's new password, from the booth's ?reset=. it logs them straight in.
+ *
+ * @param {object} props
+ * @param {string} props.token - the token from the link.
+ * @param {(token: string) => void} props.onToken - keeps the login it hands back, opening their booth.
+ * @param {() => void} props.onCancel - back to logging in.
+ * @returns {JSX.Element} the form.
+ */
+export function ResetPasswordPanel({
+  token,
+  onToken,
+  onCancel,
+}: {
+  token: string;
+  onToken: (token: string) => void;
+  onCancel: () => void;
+}) {
+  return (
+    <NewPasswordForm
+      intro="Pick a new one for logging in to your booth. You'll go straight in."
+      submitLabel="Set password and log in"
+      onSave={async (password) => onToken(await confirmPasswordReset(DJ_GUESTS_PATH, token, password))}
+    >
+      <button
+        type="button"
+        onClick={onCancel}
+        className="font-den-mono text-[11px] uppercase text-den-muted transition-colors hover:text-den-accent-soft"
+      >
+        Back to log in
+      </button>
+    </NewPasswordForm>
   );
 }

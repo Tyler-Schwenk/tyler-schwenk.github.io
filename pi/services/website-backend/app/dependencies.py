@@ -1,6 +1,6 @@
 """FastAPI dependencies for auth.
 
-Four kinds of token, all JWTs signed with JWT_SECRET (see app/routers/auth.py):
+Five kinds of token, all JWTs signed with JWT_SECRET (see app/routers/auth.py):
 
 - admin (tyler): no `scope` claim. Passes everything. On the dj endpoints it's also
   Tyler as a dj: his own dj profile is the one linked to the admin account.
@@ -9,6 +9,9 @@ Four kinds of token, all JWTs signed with JWT_SECRET (see app/routers/auth.py):
 - dj: `scope` is DJ_GUEST_SCOPE, `sub` is "dj-guest:<id>". Only passes their own
   profile, their own sets, and live alerts while they're on air. One whose account is
   still waiting on Tyler only passes their own profile (require_dj_profile).
+- member: `scope` is MEMBER_SCOPE, `sub` is "member:<id>". The app's login. Passes their
+  own account, and as a dj token would if they've a dj account. Tyler's is his own dj
+  here, not the admin.
 - music: `scope` is MUSIC_SCOPE, `sub` is "music:<id>". Only passes the music library. The
   admin's in there too, as his own member row.
 
@@ -27,7 +30,7 @@ from datetime import UTC, datetime
 import jwt
 from app.config import settings
 from app.database import get_db
-from app.models import DjGuest, KilnEditor, MusicMember, User
+from app.models import DenMember, DjGuest, KilnEditor, MusicMember, User
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
@@ -42,6 +45,11 @@ DJ_GUEST_SUBJECT_PREFIX = "dj-guest:"
 # the same for music library members (the member's id follows)
 MUSIC_SCOPE = "music"
 MUSIC_SUBJECT_PREFIX = "music:"
+# and for den members, the app's logins
+MEMBER_SCOPE = "member"
+MEMBER_SUBJECT_PREFIX = "member:"
+# the logins a dj can use: the site's booth and the app
+DJ_SCOPES = (DJ_GUEST_SCOPE, MEMBER_SCOPE)
 
 bearer_scheme = HTTPBearer()
 # same, but a missing header isn't an error, for endpoints anyone can read
@@ -337,7 +345,57 @@ def _is_from_before(payload: dict, guest: DjGuest) -> bool:
     if issued_at is None:
         return False
     # created_at is naive UTC to the second, and so is iat
-    return datetime.fromtimestamp(issued_at, UTC).replace(tzinfo=None) < guest.created_at.replace(microsecond=0)
+    return _naive_utc(issued_at) < guest.created_at.replace(microsecond=0)
+
+
+def _naive_utc(timestamp_s: float) -> datetime:
+    """a token's time claim, like the times in the database."""
+    return datetime.fromtimestamp(timestamp_s, UTC).replace(tzinfo=None)
+
+
+def _member(db: Session, payload: dict) -> DenMember:
+    """
+    Looks up the member a member token belongs to.
+
+    Args:
+        db: Database session.
+        payload: Verified token claims with the member scope.
+
+    Returns:
+        DenMember: The member.
+
+    Raises:
+        HTTPException: 401 if they're gone, or their password's changed since.
+    """
+    member = db.get(DenMember, int(str(payload["sub"]).removeprefix(MEMBER_SUBJECT_PREFIX)))
+    if member is None:
+        raise _unauthorized("this account's gone -- make a new one, or log in to another")
+    if _naive_utc(payload["iat"]) < member.logins_since:
+        raise _unauthorized("your password's changed since you logged in -- log in again")
+    return member
+
+
+def _member_dj(db: Session, payload: dict) -> DjGuest:
+    """
+    The dj account of a logged-in member, waiting on Tyler or approved.
+
+    Args:
+        db: Database session.
+        payload: Verified token claims with the member scope.
+
+    Returns:
+        DjGuest: Their dj account.
+
+    Raises:
+        HTTPException: 403 if they haven't got one or it's turned off (not 401, their
+            login's still good), plus whatever _member raises.
+    """
+    guest = _member(db, payload).dj
+    if guest is None:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="you haven't got a dj account yet -- set one up from your profile")
+    if not guest.is_active and not guest.is_waiting:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="your dj account's been turned off -- ask Tyler if that's a mistake")
+    return guest
 
 
 def _dj_login(db: Session, payload: dict) -> DjGuest:
@@ -347,14 +405,17 @@ def _dj_login(db: Session, payload: dict) -> DjGuest:
 
     Args:
         db: Database session.
-        payload: Verified token claims with the dj scope.
+        payload: Verified token claims with the dj or member scope.
 
     Returns:
         DjGuest: The dj.
 
     Raises:
-        HTTPException: 401 if the subject's malformed, the dj's gone, or their login's off.
+        HTTPException: 401 if the subject's malformed, the dj's gone, or their login's
+            off, plus whatever _member_dj raises.
     """
+    if payload.get("scope") == MEMBER_SCOPE:
+        return _member_dj(db, payload)
     subject = str(payload["sub"])
     guest_id = subject.removeprefix(DJ_GUEST_SUBJECT_PREFIX)
     if subject == guest_id or not guest_id.isdigit():
@@ -424,7 +485,7 @@ def _dj_actor(db: Session, payload: dict) -> DjActor:
     scope = payload.get("scope")
     if scope is None:
         return DjActor(guest=_admin_dj(db, payload), is_admin=True)
-    if scope != DJ_GUEST_SCOPE:
+    if scope not in DJ_SCOPES:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=f"this login is only for {scope} -- log in as a dj or the admin for this",
@@ -524,9 +585,33 @@ def require_dj_profile(
             scoped to something else or the admin has no dj profile yet.
     """
     payload = decode_token(credentials.credentials)
-    if payload.get("scope") == DJ_GUEST_SCOPE:
+    if payload.get("scope") in DJ_SCOPES:
         return _dj_login(db, payload)
     return require_dj_guest(_dj_actor(db, payload))
+
+
+def require_member(
+    credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
+) -> DenMember:
+    """Lets a logged-in den member through, and says which."""
+    payload = decode_token(credentials.credentials)
+    if payload.get("scope") != MEMBER_SCOPE:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="this needs a den account -- log in to the app for this")
+    return _member(db, payload)
+
+
+def optional_member(
+    credentials: HTTPAuthorizationCredentials | None = Depends(optional_bearer_scheme),
+    db: Session = Depends(get_db),
+) -> DenMember | None:
+    """The logged-in member, or None for nobody or a login that's no good any more."""
+    if credentials is None:
+        return None
+    try:
+        return require_member(credentials, db)
+    except HTTPException:
+        return None
 
 
 def admin_music_member(db: Session, email: str) -> MusicMember:
