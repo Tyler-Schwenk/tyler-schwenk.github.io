@@ -47,7 +47,7 @@ export const PRIVACY_NOTES: PolicySection[] = [
   {
     heading: "Who else is involved",
     paragraphs: [
-      "It runs on a small home server. Traffic gets there through Cloudflare. Notifications go through Expo and then Apple or Google, and emails go through an email provider. They only get what they need to deliver it.",
+      "It runs on a small home server. Traffic gets there through Cloudflare. The app gets its updates from Expo. Notifications go through Expo and then Apple or Google, and emails go through an email provider. They only get what they need to deliver it.",
     ],
   },
   {

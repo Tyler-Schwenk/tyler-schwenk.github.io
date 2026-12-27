@@ -13,20 +13,10 @@ New settings on the Pi: none. Password reset and report emails use the mail set-
 
 The site and the older backend get along until then: the reports card just can't load.
 
-## 2. An Expo project
+## 2. The Expo project
 
-From `mobile/`, on an Expo account that isn't somebody else's company:
-
-```bash
-npx eas-cli@latest login
-npx eas-cli@latest init    # prints a project id
-```
-
-Put it in `app.config.ts`, which `init` can't edit itself. Notifications need it too:
-
-```ts
-extra: { eas: { projectId: "<id>" } },
-```
+It's `@tyler-schwenk/opium-den` on expo.dev; its id is `EAS_PROJECT_ID` in `app.config.ts`. Run everything below from `mobile/`, logged in with
+`npx eas-cli@latest login`.
 
 `eas.json` has three builds: `development` (with the dev server), `preview` (installs straight on a phone) and `production` (for the
 stores, numbering itself).
@@ -126,4 +116,15 @@ npx eas-cli@latest submit --platform all
   pages keep theirs.
 - **Play's personal accounts** made since November 2023 need a closed test with 12 people for 14 days before anything's public.
 
-Every release after: raise `version` in `app.config.ts` and run the two commands again.
+## 7. After that
+
+**A fix over the air** reaches phones without a store review. It can only change the javascript and images:
+
+```bash
+npx eas-cli@latest update --channel production --environment production --message "what changed"
+```
+
+Phones fetch it as the app opens and use it the next time it's opened. It only goes to builds with the same `version`. Try it on a `preview` build first (`--channel preview --environment preview`).
+
+**A new store build** is for anything native: a package with native code, a permission, an icon, a plugin or an Expo SDK. Raise `version` in `app.config.ts`
+in the same change, so an update that needs the new build can't land on an old one, and run section 6's two commands.
