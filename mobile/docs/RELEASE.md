@@ -21,6 +21,10 @@ It's `@tyler-schwenk/opium-den` on expo.dev; its id is `EAS_PROJECT_ID` in `app.
 `eas.json` has three builds: `development` (with the dev server), `preview` (installs straight on a phone) and `production` (for the
 stores, numbering itself).
 
+What gets uploaded to build is the repo root's `.easignore`, which only lets in the app and the site code it shares. Expo ignores `.gitignore` once it's there, so
+keep it a list of what's allowed: the repo's folder has private files in it. If the app starts using another folder, add it, and check with
+`npx eas-cli@latest build:inspect --platform android --profile preview --stage archive --output <an empty folder>`.
+
 ## 3. Notifications
 
 - **Android**: the Firebase project `opium-den`. Its `google-services.json` (Project settings, Your apps) goes in `mobile/` for local builds, where it's

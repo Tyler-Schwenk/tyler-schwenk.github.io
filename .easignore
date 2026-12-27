@@ -1,0 +1,23 @@
+# what goes to expo's servers to build mobile/. with this file here they don't read .gitignore,
+# so it leaves everything out and lets back in only what the app needs: a new private file
+# anywhere else in the repo can't go along
+/*
+!/mobile
+!/website
+/website/*
+!/website/app
+!/website/components
+!/website/lib
+
+node_modules/
+.expo/
+/mobile/android/
+/mobile/ios/
+/mobile/dist/
+/mobile/google-services.json
+.env*
+*.jks
+*.p8
+*.p12
+*.mobileprovision
+*firebase-adminsdk*
