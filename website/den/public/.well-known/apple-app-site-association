@@ -1,0 +1,21 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["RBL58224MG.live.opiumden.app"],
+        "components": [
+          { "/": "/" },
+          { "/": "/set" },
+          { "/": "/dj" },
+          { "/": "/room" },
+          { "/": "/artists" },
+          { "/": "/about" },
+          { "/": "/rules" },
+          { "/": "/privacy" },
+          { "/": "/booth*" },
+          { "/": "/reset" }
+        ]
+      }
+    ]
+  }
+}
