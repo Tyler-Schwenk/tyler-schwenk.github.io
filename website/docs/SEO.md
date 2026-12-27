@@ -16,14 +16,18 @@ The root layout defines the following defaults:
 - Twitter card metadata
 - Robots directives for indexing and link following
 
+## Homepage in Google
+The homepage's only text is button and object labels, which make a bad search snippet. `app/page.tsx` marks the whole page `data-nosnippet`, so Google can't quote them and uses the meta description (`DEFAULT_DESCRIPTION` in `app/layout.tsx`) instead. It also has `WebSite` JSON-LD, which tells Google to call the site "Tyler Schwenk" rather than the bare domain. Neither changes how the page looks.
+
 ## Sitemap
 A static sitemap is generated with:
 - Core site routes
 - Music page route (`/opium-den`)
 - Public discussion route (`/public-square`)
 - Library route (`/library`)
-- Gallery trip routes
-- Gallery people routes
+- Every event in `app/events/data.ts`
+
+New pages go in `STATIC_ROUTES` in `app/sitemap.ts`; events are added on their own. Only list pages that exist and are their own canonical url. Gallery albums aren't listed, since they open on `/gallery` itself (`/gallery#slug`).
 
 The sitemap is exposed at:
 - https://tyler-schwenk.com/sitemap.xml

@@ -191,7 +191,7 @@ const PLAYER_BAR_HIDDEN_PATHS = ["/display", "/admin"];
 const DEFAULT_TITLE = "Tyler Schwenk - Personal Website";
 const TITLE_TEMPLATE = "%s | Tyler Schwenk";
 const DEFAULT_DESCRIPTION =
-  "Lots of fun projects on here. Welcome to the small web";
+  "Tyler Schwenk's corner of the small web: biking every street in San Diego, live DJ sets, frogs, a kiln, solar power, recipes and lots of other fun projects.";
 const KEYWORDS = [
   "software developer",
   "full-stack",

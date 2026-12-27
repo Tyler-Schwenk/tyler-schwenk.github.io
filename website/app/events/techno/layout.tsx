@@ -10,6 +10,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: EVENT_TITLE,
   description: EVENT_DESCRIPTION,
+  alternates: { canonical: "/events/techno" },
   openGraph: {
     type: "website",
     url: `${SITE_URL}/events/techno`,
