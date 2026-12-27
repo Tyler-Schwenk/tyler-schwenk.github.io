@@ -56,8 +56,13 @@ Apple's App Privacy and Play's Data safety ask the same things. All of it is for
 | Photos | Using one as a picture, page photo or cover | Yes |
 | User id | Having a profile, or being in a room | Yes |
 | Push token (a device id) | Turning on notifications | Yes, if logged in |
+| When they were in a room (Play: app interactions, Apple: product interaction) | Being in one, for its replay | Yes |
+| Bios, links, set descriptions (other user content) | Being a DJ | Yes |
+| Crash errors, with a random id for the install | A crash: expo-updates sends it to Expo the next time the app opens | No |
 
-Not collected: location, contacts, anything about how the app's used, crash reports.
+On Play it's all "collected", not "shared", for app functionality, with account management too for name, email and user ids. Crash logs are required, the rest optional.
+
+Not collected: location, contacts, payments, anything for analytics or ads.
 
 ## Age rating
 
