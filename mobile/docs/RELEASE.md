@@ -83,6 +83,8 @@ What an emulator can't show, in the order it's likely to go wrong:
 
 ## 6. The stores
 
+The text to paste in is in `STORE_LISTING.md`.
+
 ```bash
 npx eas-cli@latest build --profile production --platform all
 npx eas-cli@latest submit --platform all
