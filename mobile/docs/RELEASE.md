@@ -34,23 +34,10 @@ Check with a real phone: turn on You, Notifications, then send an alert from the
 ## 4. Links to opiumden.live
 
 The app asks both phones to open the site's links in it, and they check with the site first. It needs two files in
-`website/den/public/.well-known/`, which the den's deploy puts online as they are. Until they're there, links just open the browser.
+`website/den/public/.well-known/`, which the den's deploy puts online as they are. Without its one, a phone opens links in the browser.
 
-`assetlinks.json`, with the SHA-256 fingerprint of the key that signs the store's build (Play Console, App signing; add the EAS build key's too, from
-`eas credentials`, for `preview` builds):
-
-```json
-[
-  {
-    "relation": ["delegate_permission/common.handle_all_urls"],
-    "target": {
-      "namespace": "android_app",
-      "package_name": "live.opiumden.app",
-      "sha256_cert_fingerprints": ["<AA:BB:...>"]
-    }
-  }
-]
-```
+`assetlinks.json` is for Android. It has the SHA-256 fingerprint of the key Expo signs with. Builds from the Play Store are signed by Google instead, so
+theirs (Play Console, App signing) has to be added next to it.
 
 `apple-app-site-association` (no extension), with the Apple team ID. The paths are `LINKED_PATHS` in `app.config.ts` and the front page:
 

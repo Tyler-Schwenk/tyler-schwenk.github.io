@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "live.opiumden.app",
+      "sha256_cert_fingerprints": [
+        "40:B9:1B:83:18:89:B1:ED:AD:67:7B:44:79:29:92:E5:69:48:33:1B:4B:2A:A1:63:83:1A:CE:A7:42:1F:CA:CF"
+      ]
+    }
+  }
+]
