@@ -5,8 +5,14 @@ export const CONTACT_EMAIL = "tylerschwenk1@yahoo.com";
 
 export const RULES_PATH = "/rules";
 export const PRIVACY_PATH = "/privacy";
+/** the play store links here from the app's listing. */
+export const DELETE_ACCOUNT_PATH = "/delete-account";
 
 export type PolicySection = { heading: string; paragraphs: string[] };
+
+// how long pi/services/offsite-backup and peer-watch keep what's been deleted
+const BACKUPS_NOTE =
+  "Private backups, there in case a disk dies, can still have a copy. The automatic ones drop it within about 6 months. One at the house is only cleared by hand, so say if you want yours taken out of that sooner.";
 
 export const HOUSE_RULES: PolicySection[] = [
   {
@@ -53,7 +59,8 @@ export const PRIVACY_NOTES: PolicySection[] = [
   {
     heading: "Deleting it",
     paragraphs: [
-      "In the app, You, then Account, then Delete your account. Your profile, picture, messages and time in the rooms are deleted right away, and for DJs their page and sets too. Backups are overwritten as new ones are made.",
+      "In the app, You, then Account, then Delete your account. Your profile, picture, messages and time in the rooms are deleted right away, and for DJs their page and sets too.",
+      BACKUPS_NOTE,
       `No app, or can't get in? Email ${CONTACT_EMAIL} from the address on your account and it'll be done for you.`,
       "Without a profile, anything you said as a guest isn't tied to you. Email with roughly when it was and your name in the room to have it taken down.",
     ],
@@ -65,5 +72,36 @@ export const PRIVACY_NOTES: PolicySection[] = [
   {
     heading: "Questions",
     paragraphs: [`Email ${CONTACT_EMAIL}.`],
+  },
+];
+
+export const DELETING_AN_ACCOUNT: PolicySection[] = [
+  {
+    heading: "In the Opium Den app",
+    paragraphs: [
+      "1. Open the You tab and log in.",
+      "2. Tap Account, then Delete your account.",
+      "3. Type your password and confirm. It's deleted right away, and it can't be undone.",
+      "If you're a DJ, you can delete just your DJ account there instead and keep the rest. You can't do either while you're on air.",
+    ],
+  },
+  {
+    heading: "Without the app",
+    paragraphs: [`Email ${CONTACT_EMAIL} from the address on your account and ask for it to be deleted. Tyler Schwenk, who runs the Opium Den, will do it for you.`],
+  },
+  {
+    heading: "What's deleted",
+    paragraphs: [
+      "Your email, password, name and pictures, every message you've sent in the chat with your account, and the record of which live rooms you were in.",
+      "If you're a DJ, also your page, your photo and links, and every set you've streamed, with its recording. Sets on someone else's stream that you were added to stay, without your name.",
+    ],
+  },
+  {
+    heading: "What's kept",
+    paragraphs: [
+      "A phone with notifications on keeps getting them, no longer tied to anyone. Turn them off in the app first, or in the phone's settings. Emails about live sets are separate too: each one has an unsubscribe link.",
+      "Anything you said as a guest, before you had an account, isn't tied to you. Email with roughly when it was and the name you used to have it taken down.",
+      BACKUPS_NOTE,
+    ],
   },
 ];

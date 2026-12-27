@@ -68,7 +68,7 @@ npx eas-cli@latest submit --platform all
 ```
 
 - **Privacy policy**: `https://opiumden.live/privacy`. **Support**: `https://opiumden.live/about`.
-- **Deleting an account**: You, Account, Delete your account. Play also asks for a web address for it: the privacy page says how.
+- **Deleting an account**: You, Account, Delete your account. Play also asks for a web address for it: `https://opiumden.live/delete-account`.
 - **What's collected**, for both forms: email, name, chat messages, photos, a user id and a push token. All for the app to work, tied to the person, none for
   tracking or ads.
 - **Age rating**: it has a public chat between strangers and unedited music. Say so.

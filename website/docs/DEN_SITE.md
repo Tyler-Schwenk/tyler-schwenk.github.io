@@ -39,6 +39,8 @@ the station is, and links to the house rules and privacy notes.
 
 - `/rules` and `/privacy` (`PolicyPage`): their text is in `components/opium-den/denPolicies.ts`, which the
   phone app draws too, so there's one copy to keep true. The app stores need the privacy page's address.
+- `/delete-account`: how to delete an app account and what's kept, from the same file. Only the Play Store's listing links to it, which
+  Google asks for. If what deleting does or how long backups keep things changes, change it here too.
 - `/reset` (`MemberPasswordReset`): where an app account's password reset email lands. With the app installed
   the link can open there instead. `noindex`, not in the sitemap. DJs from the site reset theirs at the
   booth (`OPIUM_DEN.md`).

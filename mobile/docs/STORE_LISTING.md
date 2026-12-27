@@ -11,6 +11,7 @@ What to paste into App Store Connect and Play Console. Lengths are the stores' l
 | Category | Music. Second, Apple: Entertainment |
 | Privacy policy | https://opiumden.live/privacy |
 | Support | https://opiumden.live/about |
+| Delete account, Play | https://opiumden.live/delete-account |
 
 ## Description
 
