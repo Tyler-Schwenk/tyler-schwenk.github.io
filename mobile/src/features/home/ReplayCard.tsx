@@ -8,7 +8,7 @@ import { DjNames } from "~/features/artists/DjNames";
 import { go } from "~/lib/go";
 import { useNow } from "~/lib/useNow";
 import type { FollowWith } from "~/player/engine";
-import { player, usePlayer } from "~/player/player";
+import { player, usePlayer, usePlayerInFront } from "~/player/player";
 import { PlayerProblem } from "~/player/PlayerProblem";
 import { AMBER, GAP, PaletteContext } from "~/theme/theme";
 import { Button } from "~/ui/Button";
@@ -37,7 +37,7 @@ function ReplayPlayer({ set, clockS, sets }: { set: DjSet; clockS: number; sets:
   const { peaks, messages } = useSetTrace(set.id);
   const isPlaying = usePlayer((state) => state.playing && state.track?.id === djSetTrackId(set.id));
   const loading = usePlayer((state) => state.loading) && isPlaying;
-  const playedS = usePlayer((state) => state.positionS);
+  const playedS = usePlayerInFront((state) => (isPlaying ? state.positionS : 0));
   const positionS = isPlaying && !loading ? playedS : clockS;
   const play = (seconds: number) => player.play(djSetTrack(set), seconds, followIn(sets));
 

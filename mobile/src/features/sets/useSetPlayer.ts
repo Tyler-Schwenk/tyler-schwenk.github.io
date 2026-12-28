@@ -1,12 +1,12 @@
 import * as Haptics from "expo-haptics";
 import { djSetTrack, type DjSet } from "@/app/opium-den/djApi";
-import { player, usePlayer, useTrackState } from "~/player/player";
+import { player, usePlayerInFront, useTrackState } from "~/player/player";
 
 /** a set and the player: whether it's the one playing, where it's got to, and playing it. */
 export function useSetPlayer(set: DjSet) {
   const track = djSetTrack(set);
   const trackState = useTrackState(track.id);
-  const positionS = usePlayer((state) => (state.track?.id === track.id ? state.positionS : null));
+  const positionS = usePlayerInFront((state) => (state.track?.id === track.id ? state.positionS : null));
   return {
     ...trackState,
     /** null while it isn't the one loaded. */

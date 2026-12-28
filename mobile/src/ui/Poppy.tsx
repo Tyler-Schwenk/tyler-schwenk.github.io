@@ -1,3 +1,4 @@
+import { useIsFocused } from "expo-router";
 import { memo, useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, {
@@ -62,17 +63,18 @@ const Drawing = memo(function Drawing({ level }: { level: SharedValue<number> })
 export function Poppy({ playing }: { playing: boolean }) {
   const swing = useSharedValue(RESTING_LEVEL);
   const reducedMotion = useReducedMotion();
+  const swinging = useIsFocused() && playing && !reducedMotion;
   // whole steps, like a meter's segments, so the drawing only redraws a few times a second
   const level = useDerivedValue(() => Math.round(swing.get()));
 
   useEffect(() => {
-    if (!playing || reducedMotion) {
+    if (!swinging) {
       swing.set(withTiming(RESTING_LEVEL));
       return;
     }
     const steps = SWING.map((to) => withTiming(to, { duration: SWING_STEP_MS, easing: Easing.inOut(Easing.quad) }));
     swing.set(withRepeat(withSequence(...steps), -1, true));
-  }, [playing, reducedMotion, swing]);
+  }, [swinging, swing]);
 
   return (
     <View style={styles.poppy} accessible={false} importantForAccessibility="no-hide-descendants">

@@ -4,7 +4,7 @@ import { session, signOut } from "~/session/session";
 import { fakeBackend, LOGIN } from "~/test/backend";
 import { JoinScreen } from "./JoinScreen";
 
-jest.mock("expo-router", () => ({ router: { back: jest.fn(), push: jest.fn() }, Stack: { Screen: () => null } }));
+jest.mock("expo-router", () => ({ router: { back: jest.fn(), push: jest.fn() }, Stack: { Screen: () => null }, useIsFocused: () => true }));
 
 const press = (name: string) => fireEvent.press(screen.getByRole("button", { name }));
 const type = (label: string, text: string) => fireEvent.changeText(screen.getByLabelText(label), text);

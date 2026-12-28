@@ -2,7 +2,7 @@ import * as Haptics from "expo-haptics";
 import { djLiveStartedMs, djLiveThumbUrl, djLiveTrackId, liveRoomPath, type DjLiveStream } from "@/app/opium-den/djApi";
 import { go } from "~/lib/go";
 import { useNow } from "~/lib/useNow";
-import { player, usePlayer, useTrackState } from "~/player/player";
+import { player, usePlayer, usePlayerInFront, useTrackState } from "~/player/player";
 import { listenLive, presence } from "./presence";
 
 const CLOCK_TICK_MS = 1000;
@@ -12,7 +12,7 @@ const MS_PER_S = 1000;
 export function useLiveStream(stream: DjLiveStream) {
   const trackState = useTrackState(djLiveTrackId(stream.room));
   const rewound = usePlayer((state) => state.rewound) && trackState.current;
-  const positionS = usePlayer((state) => state.positionS);
+  const positionS = usePlayerInFront((state) => (rewound ? state.positionS : 0));
   const nowMs = useNow(CLOCK_TICK_MS);
   const startMs = djLiveStartedMs(stream);
   const elapsedS = startMs === null ? null : Math.max(0, (nowMs - startMs) / MS_PER_S);

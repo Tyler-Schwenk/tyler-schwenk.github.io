@@ -1,3 +1,4 @@
+import { useIsFocused } from "expo-router";
 import { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
@@ -22,10 +23,11 @@ function EqBar({ from, to, ms, moving }: { from: number; to: number; ms: number;
 /** little bouncing bars on whatever's playing. */
 export function EqBars({ moving }: { moving: boolean }) {
   const reducedMotion = useReducedMotion();
+  const focused = useIsFocused();
   return (
     <View style={styles.bars} accessible={false}>
       {BARS.map((bar) => (
-        <EqBar key={bar.ms} {...bar} moving={moving && !reducedMotion} />
+        <EqBar key={bar.ms} {...bar} moving={moving && focused && !reducedMotion} />
       ))}
     </View>
   );

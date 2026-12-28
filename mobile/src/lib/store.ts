@@ -25,7 +25,9 @@ export function createStore<T extends object>(initial: T): Store<T> {
   };
 }
 
-/** a piece of a store. select has to return something stable (a field, not a new object). */
-export function useStore<T, S>(store: Readable<T>, select: (state: T) => S): S {
-  return useSyncExternalStore(store.subscribe, () => select(store.getState()));
+const deaf = () => () => {};
+
+/** a piece of a store. select has to return something stable (a field, not a new object). while not listening, changes don't redraw. */
+export function useStore<T, S>(store: Readable<T>, select: (state: T) => S, listening = true): S {
+  return useSyncExternalStore(listening ? store.subscribe : deaf, () => select(store.getState()));
 }

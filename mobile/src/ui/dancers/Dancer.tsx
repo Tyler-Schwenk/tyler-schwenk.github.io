@@ -1,3 +1,4 @@
+import { useIsFocused } from "expo-router";
 import { memo, useEffect } from "react";
 import { StyleSheet } from "react-native";
 import Animated, { cancelAnimation, Easing, makeMutable, useAnimatedStyle, useReducedMotion, withRepeat, withTiming } from "react-native-reanimated";
@@ -50,7 +51,8 @@ const Frame = memo(function Frame({ art, mirrored, height, ink, bg }: { art: Dan
 export function Dancer({ avatar, height, dance = false }: { avatar: number; height: number; dance?: boolean }) {
   const palette = usePalette();
   const isStill = useReducedMotion();
-  const moving = dance && !isStill;
+  const focused = useIsFocused();
+  const moving = dance && focused && !isStill;
   useStep(moving);
   const art = dancerFor(avatar);
   const bob = useAnimatedStyle(() => ({

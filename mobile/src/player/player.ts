@@ -1,3 +1,4 @@
+import { useIsFocused } from "expo-router";
 import { AppState } from "react-native";
 import type { SavedPositions } from "@/components/opium-den/setPositions";
 import { useStore } from "~/lib/store";
@@ -18,6 +19,11 @@ export const player = new PlayerEngine({
 
 export function usePlayer<S>(select: (state: PlayerState) => S): S {
   return useStore(player, select);
+}
+
+/** usePlayer for what moves as it plays, like the position. pages stay mounted behind the one you're on, so those hold still. */
+export function usePlayerInFront<S>(select: (state: PlayerState) => S): S {
+  return useStore(player, select, useIsFocused());
 }
 
 /** how one track's doing in the player, for its buttons. */

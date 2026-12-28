@@ -64,6 +64,8 @@ src/test/         stand-ins for the phone and the backend
   when one of those folders changes.
 - **State.** Backend data is in react-query (`src/api/queries.ts`). The rest is a few small stores (`src/lib/store.ts`): player, session,
   presence, push, blocks. Logins and room keys are in the phone's keychain, preferences in AsyncStorage.
+- **Pages behind the one you're on** stay mounted, in every tab. Anything that ticks or animates has to stop there, or they all redraw at
+  once while something plays: `usePlayerInFront` for the position, `useNow` for clocks, `useIsFocused` for animations.
 - **Dancers.** The app has twelve of its own (`src/ui/dancers/`), drawn in code. Numbers 0 to 11 are the same slots as the site's
   characters, so someone has a character on both, a different one.
 - **Icons and splash** are drawn from the poppy: `node scripts/make-icons.mjs`.
